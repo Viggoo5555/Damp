@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import {
   LowPolyBuilder, handQuaternion, torsoMaterial, accessoryMaterial
 } from './lowpoly.js';
+import { buildHead } from './head.js';
 
 const FINGER_NAMES = ['index', 'middle', 'ring', 'pinky'];
 const FINGER_X = [0.031, 0.010, -0.011, -0.032];
@@ -336,40 +337,6 @@ function addTorso(builder, skeleton, palette, look) {
   );
 }
 
-function addHead(builder, skeleton, palette, look) {
-  const bones = skeleton.byName;
-  const dy = skeleton.absolute.get('head').y - 1.17;
-  const P = (x, y, z) => [x, y + dy, z];
-  const head = [[bones.head, 1]];
-  // skull
-  builder.blob(P(0, 1.295, 0.02), [0.104, 0.126, 0.106], palette.skin, head);
-  // angular jaw
-  builder.prism(
-    P(0, 1.17, 0.038), P(0, 1.245, 0.026), [0.06, 0.058], [0.086, 0.09], 6,
-    palette.skin, head, head, { capStart: true, capEnd: false }
-  );
-  // cheek plane
-  builder.blob(P(0, 1.243, 0.06), [0.06, 0.042, 0.03], palette.skin, head);
-  // ears
-  for (const side of [-1, 1]) {
-    builder.blob(P(side * 0.105, 1.268, 0.015), [0.017, 0.03, 0.014], palette.skin, head);
-    if (look.earrings) builder.blob(P(side * 0.107, 1.225, 0.02), [0.009, 0.011, 0.009], palette.gold, head);
-  }
-  // recessed sockets, brow ridge and nose
-  builder.box(P(-0.039, 1.284, 0.096), [0.044, 0.024, 0.008], palette.skinShade, head);
-  builder.box(P(0.039, 1.284, 0.096), [0.044, 0.024, 0.008], palette.skinShade, head);
-  builder.box(P(0, 1.322, 0.108), [0.12, 0.012, 0.022], palette.skin, head);
-  builder.blob(P(0, 1.277, 0.111), [0.014, 0.024, 0.018], palette.skin, head);
-  builder.box(P(-0.043, 1.326, 0.114), [0.038, 0.007, 0.01], palette.hair, head, new THREE.Euler(0, 0, 0.07));
-  builder.box(P(0.043, 1.326, 0.114), [0.038, 0.007, 0.01], palette.hair, head, new THREE.Euler(0, 0, -0.07));
-  // mouth
-  builder.box(P(0, 1.208, 0.108), [0.046, 0.006, 0.008], palette.mouth, head);
-  if (look.beard) {
-    builder.blob(P(0, 1.187, 0.06), [0.086, 0.07, 0.075], palette.beard, head);
-    builder.box(P(0, 1.228, 0.114), [0.062, 0.012, 0.012], palette.beard, head);
-  }
-}
-
 function buildBodyGeometry(skeleton, look, palette) {
   const builder = new LowPolyBuilder(skeleton.bones);
   addTorso(builder, skeleton, palette, look);
@@ -377,7 +344,6 @@ function buildBodyGeometry(skeleton, look, palette) {
     addArm(builder, skeleton.arms[side], skeleton.byName, palette, look);
     addLeg(builder, skeleton.legs[side], skeleton.byName, palette, look, skeleton.pose);
   }
-  addHead(builder, skeleton, palette, look);
   return builder.build();
 }
 
@@ -494,7 +460,7 @@ function addEyes(head, look, materials) {
   const eyes = [];
   for (const side of [-1, 1]) {
     const group = new THREE.Group();
-    group.position.set(side * 0.039, 0.101, 0.103);
+    group.position.set(side * 0.039, 0.101, 0.108);
     const white = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), materials.eyeWhite);
     white.scale.set(0.0125, 0.0085, 0.0068);
     group.add(white);
@@ -565,6 +531,7 @@ export function buildCharacterModel(look, pose = 'seated') {
   };
 
   addHair(skeleton.head, look, materials);
+  skeleton.head.add(buildHead(look));
   const eyes = addEyes(skeleton.head, look, materials);
 
   return {

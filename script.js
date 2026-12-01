@@ -294,10 +294,11 @@ function showGames() {
   $("count").textContent = list.length + (list.length === 1 ? " game" : " games");
 
   if (loadFailed) {
-    $("empty").textContent = "The games list didn't load. Open the site through its web address.";
+    $("empty-text").textContent = "The games list didn't load. Open the site through its web address.";
   } else {
-    $("empty").textContent = source.length === 0 ? "No games yet. Check back soon." : "No games match your search.";
+    $("empty-text").textContent = source.length === 0 ? "No games yet. Check back soon." : "No games match your search.";
   }
+  $("empty-clear").hidden = !searching && category === "All";
   $("empty").hidden = list.length > 0;
   showShelf();
   showHero();
@@ -334,6 +335,15 @@ function showChips() {
 }
 
 search.addEventListener("input", showGames);
+
+// The empty state offers the way back out of a search or an empty category
+$("empty-clear").addEventListener("click", function () {
+  search.value = "";
+  category = "All";
+  showChips();
+  showGames();
+  search.focus();
+});
 
 function playRandom() {
   const list = liveGames();
@@ -466,6 +476,8 @@ function openPlayer(game) {
     playerLanguageReady = false;
     startLoading(game);
     addRecent(game);
+    // Theme coins: pays out the first play of the day, and the game of the day.
+    if (window.DampCoins) window.DampCoins.play(game);
     // Gets the saved progress from the account first, then starts the game
     const id = playing;
     const saved = window.dampSaves ? dampSaves.load(game) : Promise.resolve();
@@ -1252,6 +1264,8 @@ async function start() {
   syncAdmin();
   showChips();
   showGames();
+  // Theme coins draws the game of the day once the catalogue is here
+  if (window.DampCoins) window.DampCoins.refresh();
   route();
 }
 

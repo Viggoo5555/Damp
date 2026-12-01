@@ -13,7 +13,16 @@
   <link rel="modulepreload" href="vendor/firebase/firebase-app.js">
   <link rel="modulepreload" href="vendor/firebase/firebase-auth.js">
   <link rel="modulepreload" href="vendor/firebase/firebase-firestore.js">
+  <link rel="preload" href="fonts/schibsted-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/big-shoulders-display.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
+  <script>
+    // Wear the saved theme before the first frame, so there is no flash of the house look.
+    try {
+      var savedTheme = JSON.parse(localStorage.getItem("damp-coins-v1"));
+      if (savedTheme && savedTheme.theme) document.documentElement.setAttribute("data-theme", savedTheme.theme);
+    } catch (error) { /* storage off */ }
+  </script>
 </head>
 <body>
 
@@ -27,6 +36,10 @@
         <kbd class="search-key" aria-hidden="true">/</kbd>
       </div>
       <div class="bar-actions">
+        <button id="wallet" type="button" aria-label="Theme coins" title="Theme coins — spend them on themes">
+          <svg class="coin-icon" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10" cy="10" r="8.1"/><circle cx="10" cy="10" r="3.3" fill="currentColor" stroke="none" opacity=".55"/></svg>
+          <b id="wallet-count" aria-live="polite">0</b>
+        </button>
         <button id="random" type="button" aria-label="Random game"><span class="random-label">Random game</span><span class="random-die" aria-hidden="true">✦</span></button>
         <button id="account" type="button" hidden>Log in</button>
         <button id="people" type="button" hidden aria-label="People" title="People"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M9 12.4c-3.1 0-5.6 1.7-5.6 3.8 0 .8.6 1.4 1.4 1.4h8.4c.8 0 1.4-.6 1.4-1.4 0-2.1-2.5-3.8-5.6-3.8Z"/><circle cx="16.8" cy="9.2" r="2.4"/><path d="M16.6 12.6c-.4 0-.8.05-1.2.15 1 .8 1.6 1.85 1.6 3.05 0 .3-.05.6-.13.9h2.13c.66 0 1.2-.54 1.2-1.2 0-1.7-1.6-2.9-3.6-2.9Z"/></svg><span id="people-dot" class="header-dot" hidden></span></button>
@@ -62,6 +75,20 @@
     </a>
   </section>
 
+  <section class="daily wrap" id="daily" aria-labelledby="daily-game" hidden>
+    <a class="daily-link" id="daily-link" href="#games-grid">
+      <span class="daily-copy">
+        <span class="daily-kicker">Game of the day</span>
+        <strong class="daily-title" id="daily-game"></strong>
+        <span class="daily-note" id="daily-note"></span>
+      </span>
+      <span class="daily-side">
+        <img class="daily-art" id="daily-art" alt="" width="192" height="120" loading="lazy" decoding="async">
+        <span class="daily-go" aria-hidden="true">↗</span>
+      </span>
+    </a>
+  </section>
+
   <main class="wrap" id="main">
     <div id="chips" class="chips" role="group" aria-label="Categories"></div>
 
@@ -84,7 +111,10 @@
       </div>
     </div>
 
-    <p id="empty" class="empty" hidden>No games match your search.</p>
+    <div id="empty" class="empty" hidden>
+      <p id="empty-text">No games match your search.</p>
+      <button class="empty-clear" id="empty-clear" type="button">Clear search</button>
+    </div>
     <div id="games-results" class="grid" hidden></div>
     <div id="games-grid" class="groups"></div>
 
@@ -295,9 +325,26 @@
   </dialog>
 
 
+  <dialog id="shop" aria-labelledby="shop-title">
+    <div class="dlg-head">
+      <h2 id="shop-title">Themes</h2>
+      <button id="shop-close" type="button">Close</button>
+    </div>
+
+    <div class="shop-summary">
+      <p class="shop-coins"><span class="coin-dot" aria-hidden="true"></span><b id="shop-coins">0</b> coins</p>
+      <p class="shop-daily" id="shop-daily"></p>
+    </div>
+
+    <div id="theme-grid" class="theme-grid"></div>
+    <p id="shop-msg" class="note" aria-live="polite"></p>
+    <p class="note shop-fine">Coins are saved on this device. You get 10 for showing up each day, plus 2 more for every day of your streak, 5 for each game you play (five games a day), and 25 the first time you play the game of the day.</p>
+  </dialog>
+
   <script src="ads.js"></script>
   <script src="accounts.js"></script>
   <script src="script.js"></script>
+  <script src="themes.js"></script>
   <script src="feedback.js"></script>
 </body>
 </html>

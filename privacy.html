@@ -7,25 +7,27 @@
   <meta name="description" content="Hvordan Damp behandler data, cookies og reklamer.">
   <meta name="theme-color" content="#071116">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230e171d'/%3E%3Cpath d='M32 9c8 12 14 19 14 28a14 14 0 0 1-28 0c0-9 6-16 14-28z' fill='%23e9b44c'/%3E%3C/svg%3E">
+  <link rel="preload" href="fonts/schibsted-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/big-shoulders-display.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
-  <style>
-    .page { max-width: 760px; padding: 40px 0 64px; }
-    .page h1 { font-family: var(--display); font-size: clamp(2rem, 5vw, 3rem); letter-spacing: .01em; }
-    .page h2 { font-family: var(--display); font-size: 1.4rem; margin-top: 32px; }
-    .page p, .page li { color: var(--fog); margin-top: 10px; }
-    .page li { margin-top: 4px; }
-    .page a { color: var(--lamp); }
-    .page .meta { font-size: .875rem; }
-  </style>
+  <script>
+    // The same saved theme as the catalogue, worn before the first frame.
+    try {
+      var savedTheme = JSON.parse(localStorage.getItem("damp-coins-v1"));
+      if (savedTheme && savedTheme.theme) document.documentElement.setAttribute("data-theme", savedTheme.theme);
+    } catch (error) { /* storage off */ }
+  </script>
 </head>
 <body>
+  <a class="skip" href="#main">Spring til indholdet</a>
+
   <header class="top">
     <div class="wrap bar">
       <a class="logo" href="./" aria-label="Damp home"><svg viewBox="0 0 20 24" aria-hidden="true"><path d="M10 0c3 5 10 9.500 10 14.500a10 10 0 0 1-20 0C0 9.500 7 5 10 0z"/></svg><span>damp</span></a>
     </div>
   </header>
 
-  <main class="wrap page">
+  <main class="wrap page" id="main">
     <h1>Privatliv og cookies</h1>
     <p class="meta">Sidst opdateret: 14. november 2026</p>
 
@@ -33,7 +35,9 @@
     <p>Damp er en samling gratis browserspil på dampgames.dk. Siden har ingen brugerbetaling og ingen abonnementer.</p>
 
     <h2>Data der gemmes i din browser</h2>
-    <p>Spillet husker lokalt på din enhed, hvilke spil du sidst har åbnet, og hvilket sprog du har valgt. Det ligger i din browsers localStorage under navnene <code>damp-recent</code> og <code>damp.lang</code> og sendes ikke til os. Du kan slette det ved at rydde browserens webstedsdata.</p>
+    <p>Spillet husker lokalt på din enhed, hvilke spil du sidst har åbnet, hvordan du sorterer listen, og hvilket sprog du har valgt. Det ligger i din browsers localStorage under navnene <code>damp-recent</code>, <code>damp-sort</code> og <code>damp.lang</code> og sendes ikke til os.</p>
+    <p>Dine temamønter og de temaer, du har købt, ligger også kun på din enhed, i <code>damp-coins-v1</code>. Mønterne tjenes ved at spille, har ingen reel værdi og kan ikke veksles til penge eller overføres til andre.</p>
+    <p>Du kan slette det hele ved at rydde browserens webstedsdata. Så starter du forfra med standardtemaet og nul mønter.</p>
 
     <h2>Konto</h2>
     <p>Hvis du vælger at logge ind, bruges en konto hos Google Firebase til at gemme din e-mailadresse og dine gemte resultater, så de kan vises på tværs af enheder. Uden en konto gemmes der ikke noget om dig på vores servere.</p>
@@ -53,6 +57,11 @@
   </main>
 
   <footer class="wrap foot">&copy; <span id="year"></span> Damp</footer>
-  <script>document.getElementById("year").textContent = new Date().getFullYear();</script>
+  <script>
+    document.getElementById("year").textContent = new Date().getFullYear();
+    // Keep the browser's own chrome in the same key as the page
+    var themeColor = getComputedStyle(document.documentElement).getPropertyValue("--deep").trim();
+    if (themeColor) document.querySelector('meta[name="theme-color"]').setAttribute("content", themeColor);
+  </script>
 </body>
 </html>

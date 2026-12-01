@@ -3078,3 +3078,581 @@ body.searching #chips { display: none; }
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
+
+/* ============================================================
+   Theme coins: looks bought with what you play.
+   A theme only swaps tokens; the chrome rules further down keep
+   the header, windows and player bar in the same key as the new
+   palette, so no theme ever fights the markup.
+   ============================================================ */
+
+/* ---------- The wallet in the header ---------- */
+#wallet {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 44px;
+  padding: 0 15px;
+  border: 1px solid rgba(215, 233, 236, 0.17);
+  border-radius: 999px;
+  background: rgba(15, 31, 39, 0.3);
+  color: var(--lamp);
+  font-size: 0.9rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  flex: none;
+  transition: border-color 0.2s, background 0.2s, color 0.2s;
+}
+
+#wallet:hover { border-color: rgba(242, 198, 94, 0.52); background: rgba(25, 48, 59, 0.72); }
+#wallet .coin-icon { width: 17px; height: 17px; flex: none; }
+
+.coin-bump {
+  position: absolute;
+  top: -7px;
+  right: 9px;
+  color: var(--lamp);
+  font-size: 0.74rem;
+  font-weight: 800;
+  pointer-events: none;
+  animation: coin-rise 1s ease-out forwards;
+}
+
+@keyframes coin-rise {
+  0% { opacity: 0; transform: translateY(5px); }
+  25% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-16px); }
+}
+
+/* ---------- The theme shop ---------- */
+#shop { width: min(720px, calc(100% - 32px)); }
+
+#shop-close {
+  padding: 7px 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--mist);
+  font: inherit;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+#shop-close:hover { border-color: var(--fog); background: var(--pane-hi); }
+
+.shop-summary {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 16px;
+  flex-wrap: wrap;
+  margin: -4px 0 15px;
+}
+
+.shop-coins {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--lamp);
+  font-family: var(--display);
+  font-size: 1.5rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.shop-coins .coin-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--lamp);
+  box-shadow: 0 0 0 3px rgba(242, 198, 94, 0.16);
+}
+
+.shop-daily { color: var(--fog); font-size: 0.86rem; }
+
+.theme-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px; }
+
+.theme-card {
+  display: grid;
+  grid-template-columns: 100px minmax(0, 1fr);
+  gap: 13px;
+  align-items: center;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--pane) 55%, transparent);
+}
+
+.theme-card.is-active { border-color: var(--lamp); }
+
+.theme-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  height: 74px;
+  padding: 9px;
+  border: 1px solid color-mix(in srgb, var(--t-mist) 22%, transparent);
+  border-radius: 9px;
+  background: var(--t-deep);
+}
+
+.theme-preview-top { display: flex; align-items: center; gap: 5px; }
+.theme-preview-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--t-lamp); flex: none; }
+.theme-preview-bar { flex: 1; height: 5px; border-radius: 99px; background: color-mix(in srgb, var(--t-mist) 55%, transparent); }
+.theme-preview-line { width: 74%; height: 4px; border-radius: 99px; background: var(--t-pane); }
+.theme-preview-line.short { width: 48%; }
+.theme-preview-pill { margin-top: auto; width: 40px; height: 11px; border-radius: 99px; background: var(--t-lamp); }
+
+.theme-meta h3 { font-family: var(--display); font-size: 1.22rem; font-weight: 800; line-height: 1; }
+.theme-meta p { margin: 5px 0 9px; color: var(--fog); font-size: 0.82rem; line-height: 1.35; }
+
+.theme-meta button {
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--mist);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s, color 0.2s;
+}
+
+.theme-meta button:hover:not(:disabled) { border-color: var(--lamp); color: var(--lamp); }
+.theme-meta button:disabled { opacity: 0.5; cursor: default; }
+.theme-meta button.is-buy { border-color: transparent; background: var(--lamp); color: var(--lamp-ink); }
+.theme-meta button.is-buy:hover:not(:disabled) { background: #ffd477; color: var(--lamp-ink); }
+.theme-meta button.is-buy:disabled { border-color: var(--line); background: transparent; color: var(--fog); }
+.theme-meta button.is-active { border-color: var(--lamp); color: var(--lamp); }
+
+.shop-fine { margin-top: 14px; font-size: 0.78rem; line-height: 1.5; }
+
+@media (max-width: 620px) {
+  .theme-grid { grid-template-columns: minmax(0, 1fr); }
+  .theme-card { grid-template-columns: 84px minmax(0, 1fr); }
+  .theme-preview { height: 66px; }
+}
+
+@media (max-width: 760px) {
+  #wallet { height: 42px; padding: 0 11px; font-size: 0.84rem; gap: 5px; }
+  #wallet .coin-icon { width: 15px; height: 15px; }
+}
+
+/* ---------- The palettes ---------- */
+html[data-theme="moss"] {
+  --night: #071a12;
+  --deep: #050f0b;
+  --pane: #0f2318;
+  --pane-hi: #173526;
+  --line: rgba(210, 240, 216, 0.14);
+  --mist: #e9f4e7;
+  --fog: #93ab97;
+  --lamp: #a8d96b;
+  --lamp-ink: #0d1a06;
+  --bad: #f0899b;
+  --cool: #8fd6c4;
+  --glass: rgba(5, 15, 11, 0.74);
+  --glass-edge: rgba(210, 240, 216, 0.15);
+  --glow-a: rgba(168, 217, 107, 0.12);
+  --glow-b: rgba(143, 214, 196, 0.10);
+  --glow-c: rgba(74, 143, 106, 0.10);
+}
+
+html[data-theme="sodium"] {
+  --night: #1c1109;
+  --deep: #140d08;
+  --pane: #241710;
+  --pane-hi: #332014;
+  --line: rgba(246, 224, 200, 0.14);
+  --mist: #f6e8d6;
+  --fog: #ad9a85;
+  --lamp: #ff9a3c;
+  --lamp-ink: #1c0f03;
+  --bad: #f08e7f;
+  --cool: #e0b58a;
+  --glass: rgba(20, 13, 8, 0.76);
+  --glass-edge: rgba(246, 224, 200, 0.16);
+  --glow-a: rgba(255, 154, 60, 0.15);
+  --glow-b: rgba(224, 181, 138, 0.10);
+  --glow-c: rgba(160, 88, 34, 0.12);
+}
+
+html[data-theme="vapor"] {
+  --night: #130b23;
+  --deep: #0b0715;
+  --pane: #170f2b;
+  --pane-hi: #241640;
+  --line: rgba(226, 214, 255, 0.15);
+  --mist: #efe8ff;
+  --fog: #a99bc9;
+  --lamp: #ff5fa2;
+  --lamp-ink: #1c0413;
+  --bad: #ff7d8f;
+  --cool: #6ff2ff;
+  --glass: rgba(11, 7, 21, 0.76);
+  --glass-edge: rgba(226, 214, 255, 0.16);
+  --glow-a: rgba(255, 95, 162, 0.16);
+  --glow-b: rgba(111, 242, 255, 0.12);
+  --glow-c: rgba(126, 88, 214, 0.16);
+}
+
+html[data-theme="arcade"] {
+  --night: #071109;
+  --deep: #050a06;
+  --pane: #0b1710;
+  --pane-hi: #12261a;
+  --line: rgba(196, 255, 214, 0.14);
+  --mist: #e7ffe9;
+  --fog: #7fa98a;
+  --lamp: #4dffa6;
+  --lamp-ink: #03170b;
+  --bad: #ff7d7d;
+  --cool: #8cf3ff;
+  --glass: rgba(5, 10, 6, 0.78);
+  --glass-edge: rgba(196, 255, 214, 0.16);
+  --glow-a: rgba(77, 255, 166, 0.13);
+  --glow-b: rgba(140, 243, 255, 0.10);
+  --glow-c: rgba(38, 143, 88, 0.12);
+}
+
+html[data-theme="paper"] {
+  color-scheme: light;
+  --night: #f6eedf;
+  --deep: #efe6d6;
+  --pane: #fffaf0;
+  --pane-hi: #f2e6d3;
+  --line: rgba(60, 44, 32, 0.18);
+  --mist: #241d16;
+  --fog: #6d5f4d;
+  --lamp: #b04a2a;
+  --lamp-ink: #fff8ef;
+  --bad: #a83232;
+  --cool: #2f6f7a;
+  --glass: rgba(255, 250, 240, 0.8);
+  --glass-edge: rgba(60, 44, 32, 0.16);
+  --glow-a: rgba(176, 74, 42, 0.10);
+  --glow-b: rgba(47, 111, 122, 0.08);
+  --glow-c: rgba(120, 90, 60, 0.08);
+}
+
+/* ---------- Chrome follows the palette ---------- */
+html[data-theme]:not([data-theme="damp"]) {
+  --wash:
+    radial-gradient(ellipse 70% 38% at 50% -8%, var(--glow-a), transparent 65%),
+    radial-gradient(ellipse 46% 34% at 100% 8%, var(--glow-b), transparent 70%),
+    radial-gradient(ellipse 40% 38% at 0% 66%, var(--glow-c), transparent 72%),
+    linear-gradient(180deg, var(--night) 0%, var(--deep) 58%);
+}
+
+html[data-theme]:not([data-theme="damp"]) body {
+  background-image: var(--wash);
+  background-attachment: fixed;
+}
+
+@media (min-width: 761px) {
+  html[data-theme]:not([data-theme="damp"]) .top {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--deep) 88%, transparent), color-mix(in srgb, var(--deep) 58%, transparent));
+    border-bottom-color: var(--glass-edge);
+  }
+}
+
+html[data-theme]:not([data-theme="damp"]) #search {
+  background-color: color-mix(in srgb, var(--pane) 72%, transparent);
+  border-color: var(--line);
+}
+
+html[data-theme]:not([data-theme="damp"]) #search:hover { background-color: color-mix(in srgb, var(--pane) 88%, transparent); }
+html[data-theme]:not([data-theme="damp"]) #search:focus-visible { background-color: color-mix(in srgb, var(--pane) 96%, transparent); }
+
+html[data-theme]:not([data-theme="damp"]) #account,
+html[data-theme]:not([data-theme="damp"]) #add-game,
+html[data-theme]:not([data-theme="damp"]) #people,
+html[data-theme]:not([data-theme="damp"]) #wallet {
+  background: color-mix(in srgb, var(--pane) 45%, transparent);
+  border-color: var(--line);
+}
+
+html[data-theme]:not([data-theme="damp"]) dialog {
+  background: linear-gradient(158deg, color-mix(in srgb, var(--pane-hi) 92%, transparent) 0%, color-mix(in srgb, var(--deep) 95%, transparent) 100%);
+}
+
+html[data-theme]:not([data-theme="damp"]) .player-bar,
+html[data-theme]:not([data-theme="damp"]) #toast {
+  background: color-mix(in srgb, var(--deep) 88%, transparent);
+}
+
+html[data-theme]:not([data-theme="damp"]) .player-actions {
+  background: color-mix(in srgb, var(--deep) 96%, transparent);
+}
+
+html[data-theme]:not([data-theme="damp"]) .game .cat,
+html[data-theme]:not([data-theme="damp"]) .has-lead > .item:first-child .cat {
+  color: var(--fog);
+}
+
+html[data-theme]:not([data-theme="damp"]) .hero-feature {
+  background: linear-gradient(155deg, color-mix(in srgb, var(--pane-hi) 90%, transparent) 0%, color-mix(in srgb, var(--deep) 97%, transparent) 100%);
+  border-color: var(--line);
+  box-shadow: 0 30px 90px rgba(0, 0, 0, 0.22), 0 1px 0 rgba(255, 255, 255, 0.06) inset;
+}
+
+html[data-theme]:not([data-theme="damp"]) .hero-feature .hero-play { border-color: var(--line); }
+
+html[data-theme]:not([data-theme="damp"]) #sort {
+  background-color: color-mix(in srgb, var(--pane) 72%, transparent);
+  border-color: var(--line);
+}
+
+html[data-theme]:not([data-theme="damp"]) #sort:hover,
+html[data-theme]:not([data-theme="damp"]) #sort:focus-visible {
+  background-color: var(--pane);
+  border-color: var(--lamp);
+}
+
+html[data-theme="paper"] #sort {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236d5f4d' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+
+@media (max-width: 760px) {
+  html[data-theme]:not([data-theme="damp"]) .chip {
+    background: color-mix(in srgb, var(--pane) 30%, transparent);
+  }
+  html[data-theme]:not([data-theme="damp"]) .chip .n { color: var(--fog); }
+  html[data-theme]:not([data-theme="damp"]) .chip[aria-pressed="true"] { background: var(--lamp); }
+  html[data-theme]:not([data-theme="damp"]) .chip[aria-pressed="true"] .n { color: var(--lamp-ink); opacity: 0.66; }
+}
+
+/* Paper is the one light theme: the few dark values the chrome hardcodes
+   are lifted here so text and fields never sit on glass they cannot read. */
+html[data-theme="paper"] #search::placeholder { color: var(--fog); }
+html[data-theme="paper"] .search-key { background: rgba(60, 44, 32, 0.06); }
+html[data-theme="paper"] dialog::backdrop { background: rgba(48, 36, 26, 0.42); }
+html[data-theme="paper"] .skip { box-shadow: 0 14px 34px rgba(60, 44, 32, 0.28); }
+html[data-theme="paper"] .theme-card { background: color-mix(in srgb, var(--pane) 72%, transparent); }
+html[data-theme="paper"] .theme-meta button.is-buy:not(:disabled) { background: var(--lamp); color: var(--lamp-ink); }
+
+/* ============================================================
+   Interface pass: glass that behaves like a material, focus you
+   can see, and motion that answers the pointer instead of
+   performing on its own.
+   ============================================================ */
+
+/* ---------- Focus: one visible ring for everything ---------- */
+a:focus-visible,
+button:focus-visible,
+select:focus-visible,
+input:focus-visible,
+summary:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--lamp);
+  outline-offset: 3px;
+}
+
+/* The game tile draws its own ring on the artwork, not the wrapper. */
+.game:focus-visible { outline: none; }
+
+/* The search field rings in amber: its border glow alone is too quiet for a keyboard. */
+#search:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
+
+/* ---------- Press: feedback lands on pointer-down ---------- */
+#wallet:active,
+#random:active,
+.hero-random:active,
+.button:active,
+.chip:active,
+.theme-meta button:active,
+#shop-close:active,
+#account:active,
+#people:active,
+.daily-link:active {
+  transform: scale(0.975);
+}
+
+#wallet, #shop-close, .theme-meta button, .chip { transition: transform 110ms ease-out, border-color 0.2s, background 0.2s, color 0.2s, box-shadow 0.2s; }
+
+/* ---------- Chrome: thicker glass, softer edge ---------- */
+@media (min-width: 761px) {
+  .top {
+    -webkit-backdrop-filter: blur(22px) saturate(1.5);
+    backdrop-filter: blur(22px) saturate(1.5);
+    box-shadow: 0 1px 0 var(--glass-edge), 0 24px 50px -34px rgba(0, 0, 0, 0.7);
+  }
+}
+
+/* Windows materialise: blur, scale and fade arrive together. */
+dialog {
+  transition: opacity 0.18s ease, transform 0.24s cubic-bezier(0.22, 0.9, 0.3, 1.15);
+}
+
+@starting-style {
+  dialog[open] { opacity: 0; transform: scale(0.97) translateY(8px); }
+}
+
+/* ---------- Type: tracking and leading that follow size ---------- */
+.hero h1 { letter-spacing: -0.028em; }
+.head-title h2, .group-title, .shelf-title { letter-spacing: -0.02em; text-wrap: balance; }
+.hero-lede, .game .d, .page p, .shop-daily { text-wrap: pretty; }
+#count, #wallet-count, .shop-coins, .chip .n { font-variant-numeric: tabular-nums; }
+
+/* ---------- Game of the day: a quiet strip between hero and shelf ---------- */
+.daily { padding-top: 0; }
+
+.daily-link {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 20px;
+  padding: 14px 0 15px;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 0.2s;
+}
+
+.daily-link:hover { border-color: color-mix(in srgb, var(--lamp) 55%, var(--line)); }
+
+.daily-copy { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+
+.daily-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--lamp);
+  font-size: 0.63rem;
+  font-weight: 750;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.daily-kicker::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--lamp) 22%, transparent);
+}
+
+.daily-title {
+  font-family: var(--display);
+  font-size: clamp(1.35rem, 2.4vw, 1.7rem);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.012em;
+  color: var(--mist);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: color 0.2s;
+}
+
+.daily-link:hover .daily-title { color: var(--lamp); }
+
+.daily-note { color: var(--fog); font-size: 0.86rem; }
+
+.daily-side { display: flex; align-items: center; gap: 12px; }
+
+.daily-art {
+  width: 96px;
+  height: 60px;
+  border-radius: 9px;
+  object-fit: cover;
+  border: 1px solid var(--line);
+}
+
+.daily-go {
+  color: var(--fog);
+  font-size: 1.1rem;
+  transition: transform 0.2s, color 0.2s;
+}
+
+.daily-link:hover .daily-go { transform: translate(2px, -2px); color: var(--lamp); }
+
+@media (max-width: 560px) {
+  .daily-art { display: none; }
+  .daily-note { font-size: 0.8rem; }
+}
+
+/* ---------- Empty states: say what happened and offer the way out ---------- */
+.empty { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.empty p { margin: 0; }
+.empty-clear {
+  padding: 9px 16px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--mist);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.empty-clear:hover { border-color: var(--lamp); color: var(--lamp); }
+
+/* ---------- Privacy page: same shell, calmer type ---------- */
+main.page { display: block; max-width: 760px; padding: 40px 0 64px; }
+.page h1 {
+  font-family: var(--display);
+  font-size: clamp(2rem, 5vw, 3rem);
+  line-height: 0.98;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.page h2 {
+  font-family: var(--display);
+  font-size: 1.4rem;
+  margin-top: 34px;
+  letter-spacing: -0.01em;
+  scroll-margin-top: 96px;
+}
+.page p, .page li { max-width: 68ch; color: var(--fog); margin-top: 10px; text-wrap: pretty; }
+.page li { margin-top: 5px; }
+.page a { color: var(--lamp); }
+.page .meta { font-size: 0.875rem; }
+.page code { padding: 1px 5px; border-radius: 5px; background: var(--pane); color: var(--mist); font-size: 0.88em; }
+
+/* ---------- Safe areas: nothing important under a notch or home bar ---------- */
+@supports (padding: max(0px)) {
+  .wrap {
+    padding-left: max(32px, env(safe-area-inset-left));
+    padding-right: max(32px, env(safe-area-inset-right));
+  }
+  .foot { padding-bottom: max(0px, env(safe-area-inset-bottom)); }
+  @media (max-width: 760px) {
+    .wrap {
+      padding-left: max(16px, env(safe-area-inset-left));
+      padding-right: max(16px, env(safe-area-inset-right));
+    }
+  }
+}
+
+/* ---------- Settings people actually set ---------- */
+@media (prefers-reduced-transparency: reduce) {
+  .top, dialog, .player-bar, #toast, .player-actions {
+    background: var(--pane) !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+}
+
+@media (prefers-contrast: more) {
+  html[data-theme], :root {
+    --fog: #c3d2d5;
+    --line: rgba(215, 233, 236, 0.42);
+  }
+  html[data-theme="paper"] {
+    --fog: #3a3026;
+    --line: rgba(60, 44, 32, 0.42);
+  }
+  .tile, #search, #sort, dialog, .daily-art { border-color: var(--fog); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog { transition: opacity 0.15s ease; }
+  @starting-style { dialog[open] { transform: none; } }
+  .daily-go, .daily-title { transition: none; }
+}

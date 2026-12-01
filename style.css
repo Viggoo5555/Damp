@@ -3656,3 +3656,204 @@ main.page { display: block; max-width: 760px; padding: 40px 0 64px; }
   @starting-style { dialog[open] { transform: none; } }
   .daily-go, .daily-title { transition: none; }
 }
+
+/* ============================================================
+   Theme scenes: every palette gets a room, not just a tint.
+   The wash paints the sky, the scene paints the weather, and
+   every glow in the shell takes its colour from the theme.
+   ============================================================ */
+
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  background-image: var(--scene, none);
+  background-size: var(--scene-size, auto);
+  background-position: var(--scene-pos, 50% 0%);
+  background-repeat: var(--scene-repeat, repeat);
+  -webkit-mask-image: var(--scene-mask, none);
+  mask-image: var(--scene-mask, none);
+  opacity: var(--scene-opacity, 1);
+}
+
+/* Damp: rain on the window, one sodium lamp above the shelf. */
+html[data-theme="damp"] body {
+  background-image:
+    radial-gradient(ellipse 70% 38% at 50% -8%, rgba(242, 198, 94, 0.17), transparent 62%),
+    radial-gradient(ellipse 46% 34% at 100% 8%, rgba(116, 175, 193, 0.14), transparent 70%),
+    radial-gradient(ellipse 40% 38% at 0% 66%, rgba(74, 124, 143, 0.11), transparent 72%),
+    linear-gradient(180deg, #0d1a21 0%, var(--deep) 58%);
+}
+
+html[data-theme="damp"] {
+  --scene:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='420'%3E%3Cfilter id='r'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.78 0.012' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='420' height='420' filter='url(%23r)' opacity='0.6'/%3E%3C/svg%3E"),
+    linear-gradient(180deg, rgba(215, 236, 240, 0.05), transparent 24%);
+  --scene-size: 420px 420px, auto;
+  --scene-opacity: 0.4;
+}
+
+/* Moss: green light through a wet canopy. */
+html[data-theme="moss"] body {
+  background-image:
+    radial-gradient(ellipse 58% 40% at 8% -6%, rgba(168, 217, 107, 0.18), transparent 62%),
+    radial-gradient(ellipse 48% 36% at 92% 10%, rgba(143, 214, 196, 0.13), transparent 68%),
+    radial-gradient(ellipse 72% 50% at 50% 112%, rgba(46, 120, 78, 0.22), transparent 70%),
+    linear-gradient(180deg, #071a12 0%, var(--deep) 56%);
+}
+
+html[data-theme="moss"] {
+  --scene:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23g)' opacity='0.5'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse 38% 22% at 78% 78%, rgba(143, 214, 196, 0.09), transparent 70%);
+  --scene-size: 180px 180px, auto;
+  --scene-opacity: 0.2;
+}
+
+/* Sodium: a streetlight cone and the long amber smear under it. */
+html[data-theme="sodium"] body {
+  background-image:
+    radial-gradient(ellipse 34% 24% at 50% -2%, rgba(255, 154, 60, 0.36), transparent 60%),
+    radial-gradient(ellipse 92% 40% at 50% 104%, rgba(255, 120, 30, 0.16), transparent 68%),
+    radial-gradient(ellipse 46% 32% at 86% 34%, rgba(255, 154, 60, 0.10), transparent 70%),
+    linear-gradient(180deg, #1c1109 0%, var(--deep) 58%);
+}
+
+html[data-theme="sodium"] {
+  --scene:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23g)' opacity='0.5'/%3E%3C/svg%3E"),
+    linear-gradient(180deg, rgba(255, 154, 60, 0.12), transparent 28%),
+    linear-gradient(180deg, transparent 30%, rgba(255, 154, 60, 0.06) 44%, transparent 58%);
+  --scene-size: 180px 180px, auto, auto;
+  --scene-opacity: 0.22;
+}
+
+/* Vapor: a magenta sun going down behind the grid. */
+html[data-theme="vapor"] body {
+  background-image:
+    radial-gradient(circle 150px at 50% 54%, rgba(255, 95, 162, 0.30) 0 58%, transparent 60%),
+    radial-gradient(ellipse 70% 44% at 50% 62%, rgba(111, 242, 255, 0.11), transparent 66%),
+    radial-gradient(ellipse 55% 42% at 6% -4%, rgba(126, 88, 214, 0.22), transparent 68%),
+    linear-gradient(180deg, #0b0715 0%, #170f2b 60%, #0d0a1d 100%);
+}
+
+html[data-theme="vapor"] {
+  --scene:
+    repeating-linear-gradient(90deg, rgba(111, 242, 255, 0.16) 0 1px, transparent 1px 72px),
+    repeating-linear-gradient(0deg, rgba(111, 242, 255, 0.16) 0 1px, transparent 1px 58px),
+    linear-gradient(180deg, transparent 44%, rgba(255, 95, 162, 0.12) 58%, transparent 84%);
+  --scene-mask: linear-gradient(to top, #000 0%, rgba(0, 0, 0, 0.85) 24%, transparent 56%);
+}
+
+/* Arcade: phosphor scanlines behind smoked glass. */
+html[data-theme="arcade"] body {
+  background-image:
+    radial-gradient(ellipse 42% 28% at 50% 0%, rgba(77, 255, 166, 0.22), transparent 62%),
+    radial-gradient(ellipse 34% 24% at 50% 100%, rgba(77, 255, 166, 0.12), transparent 70%),
+    linear-gradient(180deg, #071109 0%, var(--deep) 60%);
+}
+
+html[data-theme="arcade"] {
+  --scene:
+    repeating-linear-gradient(0deg, rgba(77, 255, 166, 0.08) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, transparent 0 120px, rgba(140, 243, 255, 0.05) 120px 121px, transparent 121px 240px);
+  --scene-mask: radial-gradient(ellipse 120% 92% at 50% 42%, #000 38%, transparent 100%);
+  --scene-opacity: 0.85;
+}
+
+/* Paper: warm stock with real fibre in it. */
+html[data-theme="paper"] body {
+  background-image:
+    radial-gradient(ellipse 46% 34% at 10% 4%, rgba(176, 74, 42, 0.12), transparent 66%),
+    radial-gradient(ellipse 52% 30% at 92% 0%, rgba(47, 111, 122, 0.09), transparent 70%),
+    linear-gradient(180deg, #f6eedf 0%, var(--deep) 62%);
+}
+
+html[data-theme="paper"] {
+  --scene: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E");
+  --scene-size: 180px 180px;
+  --scene-opacity: 0.34;
+}
+
+/* ---------- Everything that glows borrows the accent ---------- */
+.hero::before {
+  background: radial-gradient(ellipse, color-mix(in srgb, var(--lamp) 13%, transparent), transparent 68%);
+}
+
+html[data-theme] .logo svg { filter: drop-shadow(0 0 14px color-mix(in srgb, var(--lamp) 28%, transparent)); }
+
+html[data-theme] #random { box-shadow: 0 8px 26px color-mix(in srgb, var(--lamp) 20%, transparent); }
+
+html[data-theme] #random:hover {
+  background: color-mix(in srgb, var(--lamp) 86%, white);
+  box-shadow: 0 12px 30px color-mix(in srgb, var(--lamp) 30%, transparent);
+}
+
+html[data-theme] .hero-random { box-shadow: 0 12px 32px color-mix(in srgb, var(--lamp) 22%, transparent); }
+html[data-theme] .hero-random:hover { background: color-mix(in srgb, var(--lamp) 86%, white); }
+
+html[data-theme] .hero-feature:hover { border-color: color-mix(in srgb, var(--lamp) 42%, transparent); }
+html[data-theme] .hero-feature:hover::after { box-shadow: 0 0 0 1px color-mix(in srgb, var(--lamp) 24%, transparent) inset; }
+
+html[data-theme] .game:hover .tile { border-color: color-mix(in srgb, var(--lamp) 42%, transparent); }
+
+html[data-theme] #search:focus-visible {
+  border-color: color-mix(in srgb, var(--lamp) 70%, transparent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--lamp) 12%, transparent);
+}
+
+html[data-theme] .button:hover { background: color-mix(in srgb, var(--lamp) 86%, white); }
+
+@media (min-width: 761px) {
+  html[data-theme] .chip[aria-pressed="true"] {
+    background: linear-gradient(90deg, color-mix(in srgb, var(--lamp) 14%, transparent), color-mix(in srgb, var(--lamp) 4%, transparent));
+  }
+
+  /* Light catches the top edge of the glass */
+  .top::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--lamp) 55%, transparent), transparent);
+    pointer-events: none;
+  }
+
+  /* A soft scroll edge under the sticky bar instead of a hard cut */
+  .top::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -22px;
+    height: 22px;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--deep) 72%, transparent), transparent);
+    pointer-events: none;
+  }
+}
+
+/* ---------- Shop previews wear the scene, not just the swatch ---------- */
+.theme-preview { background-image: var(--t-scene, linear-gradient(160deg, var(--t-pane), var(--t-deep))); }
+
+.theme-card[data-theme-id="damp"] .theme-preview {
+  --t-scene: radial-gradient(ellipse 70% 50% at 50% 0%, rgba(242, 198, 94, 0.35), transparent 65%), linear-gradient(160deg, #0d1a21, #071116);
+}
+.theme-card[data-theme-id="moss"] .theme-preview {
+  --t-scene: radial-gradient(ellipse 60% 50% at 20% 0%, rgba(168, 217, 107, 0.35), transparent 65%), linear-gradient(160deg, #071a12, #050f0b);
+}
+.theme-card[data-theme-id="sodium"] .theme-preview {
+  --t-scene: radial-gradient(ellipse 50% 40% at 50% 0%, rgba(255, 154, 60, 0.55), transparent 62%), linear-gradient(160deg, #1c1109, #140d08);
+}
+.theme-card[data-theme-id="vapor"] .theme-preview {
+  --t-scene: radial-gradient(circle 26px at 50% 62%, rgba(255, 95, 162, 0.75) 0 55%, transparent 62%), linear-gradient(160deg, #170f2b, #0b0715);
+}
+.theme-card[data-theme-id="arcade"] .theme-preview {
+  --t-scene: repeating-linear-gradient(0deg, rgba(77, 255, 166, 0.12) 0 1px, transparent 1px 3px), radial-gradient(ellipse 60% 45% at 50% 0%, rgba(77, 255, 166, 0.3), transparent 65%), linear-gradient(160deg, #0b1710, #050a06);
+}
+.theme-card[data-theme-id="paper"] .theme-preview {
+  --t-scene: radial-gradient(ellipse 55% 45% at 15% 0%, rgba(176, 74, 42, 0.22), transparent 66%), linear-gradient(160deg, #fffaf0, #efe6d6);
+}

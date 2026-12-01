@@ -72,6 +72,16 @@
     document.documentElement.setAttribute("data-theme", theme.id);
     var meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute("content", theme.deep);
+    // The tab wears the theme too, so a shelf of Damp tabs is readable at a glance
+    var icon = document.querySelector('link[rel="icon"]');
+    if (icon) {
+      icon.href = "data:image/svg+xml," + encodeURIComponent(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">' +
+        '<rect width="64" height="64" rx="12" fill="' + theme.deep + '"/>' +
+        '<path d="M32 9c8 12 14 19 14 28a14 14 0 0 1-28 0c0-9 6-16 14-28z" fill="' + theme.lamp + '"/>' +
+        '</svg>'
+      );
+    }
   }
 
   // A slug that matches the one script.js puts in the recent list.
@@ -199,6 +209,7 @@
 
     var card = document.createElement("article");
     card.className = "theme-card" + (active ? " is-active" : "");
+    card.dataset.themeId = theme.id;
     ["deep", "pane", "mist", "fog", "lamp"].forEach(function (key) {
       card.style.setProperty("--t-" + key, theme[key]);
     });

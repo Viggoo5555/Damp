@@ -141,38 +141,38 @@
   <div id="result-tiny" class="result-tiny" role="status" hidden></div>
   <div id="focus-vignette" class="focus-vignette" aria-hidden="true"></div>
 
+  <div id="action-bar" class="action-bar" hidden>
+    <div class="action-head">
+      <span id="turn-label">Your turn</span>
+      <strong id="hand-name">Ace high</strong>
+    </div>
+    <div class="action-controls">
+      <div id="raise-panel" class="raise-panel">
+        <div class="raise-quick" id="raise-quick">
+          <button type="button" data-fraction="0.5">½ pot</button>
+          <button type="button" data-fraction="0.75">¾ pot</button>
+          <button type="button" data-fraction="1">Pot</button>
+          <button type="button" id="btn-all-in">All-in</button>
+        </div>
+        <div class="raise-line">
+          <label for="raise-range">Raise to</label>
+          <input id="raise-range" type="range" min="200" max="2000" step="25" value="400">
+          <output id="raise-value" for="raise-range">400</output>
+        </div>
+      </div>
+      <div class="action-buttons">
+        <button id="btn-fold" class="action-button fold" type="button">Fold <kbd>F</kbd></button>
+        <button id="btn-call" class="action-button call" type="button">Check <kbd>C</kbd></button>
+        <button id="btn-raise" class="action-button raise" type="button">Raise <kbd>R</kbd></button>
+      </div>
+    </div>
+  </div>
+
   <div class="hud-bottom">
     <div class="player-panel">
       <div class="player-panel-top"><span>You</span><span id="player-state" class="player-state"></span></div>
       <div class="player-panel-stack"><span class="chip-glyph" aria-hidden="true">◉</span><strong id="player-stack">10,000</strong></div>
       <div id="player-hand" class="player-hand"><span id="player-cards" class="hole-tags"></span><span id="player-hand-name">Ace high</span></div>
-    </div>
-
-    <div id="action-bar" class="action-bar" hidden>
-      <div class="action-head">
-        <span id="turn-label">Your turn</span>
-        <strong id="hand-name">Ace high</strong>
-      </div>
-      <div class="action-controls">
-        <div id="raise-panel" class="raise-panel">
-          <div class="raise-quick" id="raise-quick">
-            <button type="button" data-fraction="0.5">½ pot</button>
-            <button type="button" data-fraction="0.75">¾ pot</button>
-            <button type="button" data-fraction="1">Pot</button>
-            <button type="button" id="btn-all-in">All-in</button>
-          </div>
-          <div class="raise-line">
-            <label for="raise-range">Raise to</label>
-            <input id="raise-range" type="range" min="200" max="2000" step="25" value="400">
-            <output id="raise-value" for="raise-range">400</output>
-          </div>
-        </div>
-        <div class="action-buttons">
-          <button id="btn-fold" class="action-button fold" type="button">Fold <kbd>F</kbd></button>
-          <button id="btn-call" class="action-button call" type="button">Check <kbd>C</kbd></button>
-          <button id="btn-raise" class="action-button raise" type="button">Raise <kbd>R</kbd></button>
-        </div>
-      </div>
     </div>
 
     <div class="hand-meta-side">

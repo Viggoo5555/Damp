@@ -9,6 +9,9 @@
   display: none !important;
 }
 
+/* the action bar lives outside .hud-bottom and floats over the immersive line */
+.immersive-table .action-bar { bottom: 54px; }
+
 .immersive-hud {
   position: absolute;
   left: 50%;
@@ -139,7 +142,10 @@ body.is-inspecting .focus-vignette { opacity: 1; }
 
 /* On small screens keep the hint above the safe area. */
 @media (max-width: 760px) {
-  .immersive-hud { bottom: 14px; gap: 12px; font-size: 8px; }
+  /* the action bar lives outside .hud-bottom and floats over the immersive line */
+.immersive-table .action-bar { bottom: 54px; }
+
+.immersive-hud { bottom: 14px; gap: 12px; font-size: 8px; }
   .immersive-chip b { font-size: 15px; }
   .mode-hint, .result-tiny { bottom: 42px; font-size: 8px; max-width: 82vw; }
 }

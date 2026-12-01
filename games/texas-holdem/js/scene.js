@@ -992,8 +992,16 @@ export function createPokerScene(canvas) {
 
   function setLook(nx, ny) {
     if (focus) return;
-    lookTarget.x = Math.max(-1, Math.min(1, nx));
-    lookTarget.y = Math.max(-1, Math.min(1, ny));
+    // dead zone in the middle and a soft gain: the camera glances towards the
+    // pointer instead of swinging the felt out of reach every time it crosses
+    const shape = (value) => {
+      const clamped = Math.max(-1, Math.min(1, value));
+      const sign = clamped < 0 ? -1 : 1;
+      const magnitude = Math.max(0, Math.abs(clamped) - 0.12) / 0.88;
+      return sign * Math.min(1, magnitude);
+    };
+    lookTarget.x = shape(nx);
+    lookTarget.y = shape(ny);
   }
 
   /* ---------- cinematic focus rig ----------------------------------- */
@@ -1304,8 +1312,8 @@ export function createPokerScene(canvas) {
       const breath = Math.sin(time * 1.15) * 0.0022 * motion;
       const idleYaw = Math.sin(time * 0.27) * 0.0045 * motion;
       const idlePitch = Math.sin(time * 0.41 + 1.4) * 0.0032 * motion;
-      let yaw = -lookCurrent.x * 0.52 * lookSensitivity + idleYaw;
-      let pitch = seatPitch - lookCurrent.y * 0.55 + idlePitch;
+      let yaw = -lookCurrent.x * 0.46 * lookSensitivity + idleYaw;
+      let pitch = seatPitch - lookCurrent.y * 0.26 + idlePitch;
       let roll = 0;
       if (cinematic) {
         yaw += Math.sin(time * 0.055) * 0.2;

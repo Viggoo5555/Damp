@@ -452,11 +452,38 @@ function showPlayerActions() {
   if (!state.game || state.paused || !state.hudVisible) return;
   const legal = state.game.legalActions(0);
   if (!legal) { hideActions(); return; }
-  hideActions();
   if (els.immersiveTurn) els.immersiveTurn.textContent = legal.canCheck ? 'Your turn' : `${fmt(legal.toCall)} to call`;
   setModeHint(legal.canCheck
-    ? 'Click cards to inspect · drag them away to fold · tap the felt to check'
-    : 'Click cards to inspect · drag to fold · chips to call or raise');
+    ? 'Tap the felt or press Check to stay · drag a card away to fold'
+    : 'Call or raise to stay in · drag a card away to fold');
+  showActionBar(legal);
+}
+
+/* The bar is the reliable way to act: it is always there on your turn, so a
+   missed tap on the felt can never leave the hand stuck. */
+function showActionBar(legal) {
+  if (!els.actionBar) return;
+  els.actionBar.hidden = false;
+  els.actionBar.classList.toggle('is-hurry', !legal.canCheck);
+  if (els.turnLabel) els.turnLabel.textContent = legal.canCheck ? 'Your turn' : `${fmt(legal.toCall)} to call`;
+  els.fold.disabled = false;
+  els.call.disabled = false;
+  els.call.innerHTML = legal.canCheck
+    ? 'Check <kbd>C</kbd>'
+    : `Call ${fmt(legal.callAmount)} <kbd>C</kbd>`;
+  els.raise.disabled = !legal.canRaise;
+  els.allIn.disabled = !legal.canRaise;
+  els.raiseRange.disabled = !legal.canRaise;
+  if (legal.canRaise) {
+    els.raiseRange.min = String(legal.minRaiseTo);
+    els.raiseRange.max = String(legal.maxRaiseTo);
+    const preferred = Math.max(legal.minRaiseTo, Math.min(legal.maxRaiseTo, Number(els.raiseRange.value) || legal.minRaiseTo));
+    els.raiseRange.value = String(preferred);
+    updateRaiseValue(preferred);
+  } else {
+    els.raiseValue.textContent = fmt(legal.callAmount);
+    els.raise.textContent = 'Raise';
+  }
 }
 
 function hideActions() {
@@ -1433,7 +1460,7 @@ function bindEvents() {
       return;
     }
     if (event.target.closest && event.target.closest('button, input, select, .modal, .result, .log-panel')) {
-      state.view.setLook(0, 0);
+      // keep the current view: reaching for the action bar should not move the camera
       hideInteractionHint();
       return;
     }

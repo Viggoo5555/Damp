@@ -2982,3 +2982,99 @@ body.searching #chips { display: none; }
 }
 #feedback-cancel:hover { color: var(--mist); border-color: var(--fog); }
 .feedback-status { min-height: 1.1em; margin: 10px 0 0; color: var(--lamp); font-size: 0.82rem; }
+
+/* ---------- The bar's right-hand controls hide behind one ⋯ button ---------- */
+
+/* The X keeps the left corner. Messages, the language switch, the link and
+   fullscreen all live in a small panel under the dots in the top-right, so the
+   game itself keeps the rest of the top edge. */
+.player-menu {
+  position: relative;
+  display: flex;
+  margin-left: auto;
+}
+
+.player-bar #player-more {
+  width: 40px;
+  height: 40px;
+  min-height: 40px;
+  padding: 0;
+  border-radius: 999px;
+  border-color: var(--line);
+  background: transparent;
+  color: var(--mist);
+}
+
+.player-bar #player-more svg { width: 20px; height: 20px; fill: currentColor; }
+.player.menu-open #player-more { background: var(--pane-hi); border-color: var(--fog); }
+
+.player-actions {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 5;
+  display: none;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  min-width: 216px;
+  margin: 0;
+  padding: 6px;
+  border: 1px solid var(--glass-edge);
+  border-radius: 14px;
+  background: rgba(11, 27, 34, 0.97);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+  -webkit-backdrop-filter: blur(18px) saturate(1.1);
+  backdrop-filter: blur(18px) saturate(1.1);
+}
+
+.player.menu-open .player-actions { display: flex; pointer-events: auto; }
+
+.player-actions > button,
+.player-actions > a {
+  justify-content: flex-start;
+  width: 100%;
+  min-height: 40px;
+  padding: 9px 11px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--mist);
+  font-size: 0.9rem;
+  text-align: left;
+}
+
+.player-actions > button:hover,
+.player-actions > a:hover { background: var(--pane-hi); border-color: transparent; }
+.player-actions > button[hidden],
+.player-actions > a[hidden] { display: none; }
+
+/* The fullscreen button sits in the list, not in the bar's corner. */
+.player-actions #player-fullscreen { position: static; width: auto; height: auto; min-height: 0; }
+
+.player-actions .player-language { margin: 4px 5px 6px; align-self: flex-start; }
+.player-actions #player-people { position: relative; }
+.player-actions #player-people .header-dot { top: 50%; right: 10px; transform: translateY(-50%); }
+
+/* A mouse slides the bar away from the top edge; an open menu keeps it there. */
+@media (hover: hover) and (pointer: fine) {
+  .player.menu-open .player-bar { transform: none; opacity: 1; }
+}
+
+/* Phones without the Fullscreen API keep one visible way out of the game. */
+.player.pseudo-fullscreen #player-more { display: none; }
+.player.pseudo-fullscreen .player-menu { margin-left: 0; }
+.player.pseudo-fullscreen .player-actions {
+  position: static;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}

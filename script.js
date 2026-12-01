@@ -482,6 +482,8 @@ function openPlayer(game) {
   document.dispatchEvent(new CustomEvent("damp-playing", { detail: game.title }));
   player.classList.remove("bar-open");
   player.classList.remove("no-close");
+  player.classList.remove("menu-open");
+  $("player-more").setAttribute("aria-expanded", "false");
   player.hidden = false;
   document.body.classList.add("locked");
   syncLanguageControls();
@@ -493,6 +495,8 @@ function closePlayer() {
   player.classList.remove("pseudo-fullscreen");
   player.classList.remove("bar-open");
   player.classList.remove("no-close");
+  player.classList.remove("menu-open");
+  $("player-more").setAttribute("aria-expanded", "false");
   syncFullscreenButton();
   if (window.dampSaves) dampSaves.stop();
   frame.src = "about:blank";
@@ -565,10 +569,12 @@ $("player-close").addEventListener("click", function () { location.hash = ""; })
     if (player.hidden || event.pointerType === "touch") return;
     const nearTop = event.clientY <= EDGE;
     if (nearTop) player.classList.toggle("no-close", inPlay() && !CLOSE_ALWAYS[playing]);
-    player.classList.toggle("bar-open", nearTop);
+    // An open menu has to stay reachable even when the pointer drops to it.
+    player.classList.toggle("bar-open", nearTop || player.classList.contains("menu-open"));
   }
 
   function hideNow() {
+    if (player.classList.contains("menu-open")) return;
     player.classList.remove("bar-open");
   }
 
@@ -599,6 +605,48 @@ $("player-share").addEventListener("click", function () {
   function ask() { prompt("Copy this link:", location.href); }
   if (navigator.clipboard) navigator.clipboard.writeText(location.href).then(copied, ask);
   else ask();
+});
+
+// ----- The ⋯ menu -----
+// The X stays on the left and the ⋯ sits in the top-right corner: messages,
+// the language switch, the link and fullscreen all wait behind it, so the game
+// keeps the top edge of the screen.
+const playerMenu = $("player-menu");
+const moreButton = $("player-more");
+const playerActions = $("player-actions");
+
+function menuOpen() { return player.classList.contains("menu-open"); }
+
+function setMenu(open) {
+  player.classList.toggle("menu-open", open);
+  moreButton.setAttribute("aria-expanded", open ? "true" : "false");
+  if (open) player.classList.add("bar-open");
+}
+
+function closeMenu() { if (menuOpen()) setMenu(false); }
+
+moreButton.addEventListener("click", function () { setMenu(!menuOpen()); });
+
+moreButton.addEventListener("keydown", function (event) {
+  if (event.key !== "ArrowDown" || menuOpen()) return;
+  event.preventDefault();
+  setMenu(true);
+  const first = playerActions.querySelector("button:not([hidden]), a[href]");
+  if (first) first.focus();
+});
+
+// A press anywhere outside the menu puts it away again.
+document.addEventListener("pointerdown", function (event) {
+  if (!menuOpen() || playerMenu.contains(event.target)) return;
+  setMenu(false);
+});
+
+// Picking something closes the menu. The language switch stays open so the
+// choice and its result can be seen together.
+playerActions.addEventListener("click", function (event) {
+  if (!event.target.closest("button, a")) return;
+  if (event.target.closest("#player-language")) return;
+  setMenu(false);
 });
 
 function syncFullscreenButton() {
@@ -708,6 +756,12 @@ document.addEventListener("keydown", function (event) {
   if (event.key === "/" && !typing && player.hidden && !ext.open && !editor.open) {
     event.preventDefault();
     search.focus();
+  }
+  // Escape closes the menu first, then the topmost thing left
+  if (event.key === "Escape" && menuOpen()) {
+    event.preventDefault();
+    setMenu(false);
+    return;
   }
   // Escape closes the topmost thing: a chat window first, then the game
   if (event.key === "Escape" && !player.hidden && !document.querySelector("dialog[open]")) {

@@ -128,8 +128,123 @@ export function highlightCard(cardObject, on = true) {
   cardObject.userData.glow.visible = on;
 }
 
-// 39 mm casino chip, 3.3 mm thick.
-const chipGeometry = new THREE.CylinderGeometry(0.0195, 0.0195, 0.0033, 20);
+/* ---------- lathed clay ------------------------------------------------
+   Chips and the dealer button are one 2D profile swept round: a rounded rim,
+   a flat ring, then a shallow recessed inlay the value sits in. That profile
+   is what makes a disc read as a chip. tools/blender/poker_models.py carries
+   the same numbers and exports models/poker-chip.glb and dealer-button.glb.
+   --------------------------------------------------------------------- */
+
+const CHIP_SPEC = {
+  radius: 0.0195, thickness: 0.0033, bevel: 0.00055,
+  inlayRadius: 0.014, inlayDepth: 0.00035, segments: 24
+};
+const PUCK_SPEC = {
+  radius: 0.025, thickness: 0.008, bevel: 0.0011,
+  inlayRadius: 0.0195, inlayDepth: 0.0004, segments: 24
+};
+const BEVEL_STEPS = 3;
+
+function bevelArc(cx, cy, radius, start, end) {
+  const points = [];
+  for (let i = 1; i <= BEVEL_STEPS; i++) {
+    const angle = start + (end - start) * (i / BEVEL_STEPS);
+    points.push([
+      cx + radius * Math.cos(angle), cy + radius * Math.sin(angle),
+      Math.cos(angle), Math.sin(angle)
+    ]);
+  }
+  return points;
+}
+
+// Bottom to top: [radius, height, normal radius, normal height].
+function latheProfile(spec) {
+  const { radius, thickness, bevel, inlayRadius, inlayDepth } = spec;
+  const half = thickness / 2;
+  return [
+    ['bottom', [[0, -half, 0, -1], [radius - bevel, -half, 0, -1]]],
+    ['side', bevelArc(radius - bevel, -half + bevel, bevel, -Math.PI / 2, 0)],
+    ['side', [[radius, -half + bevel, 1, 0], [radius, half - bevel, 1, 0]]],
+    ['side', bevelArc(radius - bevel, half - bevel, bevel, 0, Math.PI / 2)],
+    ['top', [[radius - bevel, half, 0, 1], [inlayRadius, half, 0, 1]]],
+    ['top', [[inlayRadius, half, -1, 0], [inlayRadius, half - inlayDepth, -1, 0]]],
+    ['top', [[inlayRadius, half - inlayDepth, 0, 1], [0, half - inlayDepth, 0, 1]]]
+  ];
+}
+
+function lathe(spec) {
+  const half = spec.thickness / 2;
+  const positions = [];
+  const normals = [];
+  const uvs = [];
+  const buckets = [[], [], []]; // edge, top, underside — the chip material order
+
+  const push = (r, height, nr, ny, angle, part) => {
+    const sin = Math.sin(angle);
+    const cos = Math.cos(angle);
+    const x = r * sin;
+    const z = r * cos;
+    positions.push(x, height, z);
+    normals.push(nr * sin, ny, nr * cos);
+    // same UVs the cylinder these replace used, so the painted faces still fit
+    if (part === 'side') uvs.push(angle / (Math.PI * 2), (height + half) / spec.thickness);
+    else uvs.push(0.5 + z / (2 * spec.radius), 0.5 + (part === 'top' ? x : -x) / (2 * spec.radius));
+    return positions.length / 3 - 1;
+  };
+
+  for (const [part, samples] of latheProfile(spec)) {
+    const material = part === 'side' ? 0 : part === 'top' ? 1 : 2;
+    for (let i = 0; i < spec.segments; i++) {
+      const a0 = (i / spec.segments) * Math.PI * 2;
+      const a1 = ((i + 1) / spec.segments) * Math.PI * 2;
+      for (let j = 0; j < samples.length - 1; j++) {
+        const p0 = samples[j];
+        const p1 = samples[j + 1];
+        const v0 = push(p0[0], p0[1], p0[2], p0[3], a0, part);
+        const v1 = push(p1[0], p1[1], p1[2], p1[3], a0, part);
+        const v2 = push(p1[0], p1[1], p1[2], p1[3], a1, part);
+        const v3 = push(p0[0], p0[1], p0[2], p0[3], a1, part);
+        if (p0[0] === 0) buckets[material].push(v1, v2, v3);
+        else if (p1[0] === 0) buckets[material].push(v0, v1, v3);
+        else buckets[material].push(v0, v1, v2, v0, v2, v3);
+      }
+    }
+  }
+
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+
+  const indices = [];
+  const axis = new THREE.Vector3();
+  const edgeA = new THREE.Vector3();
+  const edgeB = new THREE.Vector3();
+  const facing = new THREE.Vector3();
+  buckets.forEach((bucket, material) => {
+    for (let i = 0; i < bucket.length; i += 3) {
+      const a = bucket[i];
+      const b = bucket[i + 1];
+      const c = bucket[i + 2];
+      // face the triangles the same way as the analytic normals
+      edgeA.fromArray(positions, b * 3).sub(axis.fromArray(positions, a * 3));
+      edgeB.fromArray(positions, c * 3).sub(axis.fromArray(positions, a * 3));
+      facing.crossVectors(edgeA, edgeB);
+      const dot = facing.x * (normals[a * 3] + normals[b * 3] + normals[c * 3])
+        + facing.y * (normals[a * 3 + 1] + normals[b * 3 + 1] + normals[c * 3 + 1])
+        + facing.z * (normals[a * 3 + 2] + normals[b * 3 + 2] + normals[c * 3 + 2]);
+      const start = indices.length;
+      indices.push(a, dot < 0 ? c : b, dot < 0 ? b : c);
+      if (i === 0) geometry.addGroup(start, bucket.length, material);
+    }
+  });
+  geometry.setIndex(indices);
+  geometry.computeBoundingSphere();
+  return geometry;
+}
+
+const chipGeometry = lathe(CHIP_SPEC);
+const puckGeometry = lathe(PUCK_SPEC);
 const chipMaterials = new Map();
 function materialsFor(value) {
   if (!chipMaterials.has(value)) {
@@ -236,7 +351,8 @@ export function createPuck(text, radius = 0.025) {
   const textures = makePuckTexture(text);
   const side = new THREE.MeshStandardMaterial({ color: '#dfd2b8', roughness: 0.45 });
   const top = new THREE.MeshStandardMaterial({ map: textures, roughness: 0.4 });
-  const puck = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, 0.008, 24), [side, top, top]);
+  const puck = new THREE.Mesh(puckGeometry, [side, top, top]);
+  puck.scale.setScalar(radius / PUCK_SPEC.radius);
   puck.castShadow = true;
   puck.receiveShadow = true;
   return puck;
@@ -249,7 +365,7 @@ export function createBlindMarker(text) {
     new THREE.MeshStandardMaterial({ color: '#b09056', metalness: 0.75, roughness: 0.3 })
   );
   rim.rotation.x = -Math.PI / 2;
-  rim.position.y = 0.005;
+  rim.position.y = PUCK_SPEC.thickness / 2; // sits in the flat ring around the inlay
   puck.add(rim);
   return puck;
 }

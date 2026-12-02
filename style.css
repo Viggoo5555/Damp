@@ -3169,8 +3169,6 @@ body.searching #chips { display: none; }
   box-shadow: 0 0 0 3px rgba(242, 198, 94, 0.16);
 }
 
-.shop-daily { color: var(--fog); font-size: 0.86rem; }
-
 .theme-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px; }
 
 .theme-card {
@@ -3466,8 +3464,7 @@ summary:focus-visible,
 .theme-meta button:active,
 #shop-close:active,
 #account:active,
-#people:active,
-.daily-link:active {
+#people:active {
   transform: scale(0.975);
 }
 
@@ -3494,88 +3491,8 @@ dialog {
 /* ---------- Type: tracking and leading that follow size ---------- */
 .hero h1 { letter-spacing: -0.028em; }
 .head-title h2, .group-title, .shelf-title { letter-spacing: -0.02em; text-wrap: balance; }
-.hero-lede, .game .d, .page p, .shop-daily { text-wrap: pretty; }
+.hero-lede, .game .d, .page p { text-wrap: pretty; }
 #count, #wallet-count, .shop-coins, .chip .n { font-variant-numeric: tabular-nums; }
-
-/* ---------- Game of the day: a quiet strip between hero and shelf ---------- */
-.daily { padding-top: 0; }
-
-.daily-link {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 20px;
-  padding: 14px 0 15px;
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-  color: inherit;
-  text-decoration: none;
-  transition: border-color 0.2s;
-}
-
-.daily-link:hover { border-color: color-mix(in srgb, var(--lamp) 55%, var(--line)); }
-
-.daily-copy { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-
-.daily-kicker {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--lamp);
-  font-size: 0.63rem;
-  font-weight: 750;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-}
-
-.daily-kicker::before {
-  content: "";
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: currentColor;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--lamp) 22%, transparent);
-}
-
-.daily-title {
-  font-family: var(--display);
-  font-size: clamp(1.35rem, 2.4vw, 1.7rem);
-  font-weight: 800;
-  line-height: 1.1;
-  letter-spacing: -0.012em;
-  color: var(--mist);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  transition: color 0.2s;
-}
-
-.daily-link:hover .daily-title { color: var(--lamp); }
-
-.daily-note { color: var(--fog); font-size: 0.86rem; }
-
-.daily-side { display: flex; align-items: center; gap: 12px; }
-
-.daily-art {
-  width: 96px;
-  height: 60px;
-  border-radius: 9px;
-  object-fit: cover;
-  border: 1px solid var(--line);
-}
-
-.daily-go {
-  color: var(--fog);
-  font-size: 1.1rem;
-  transition: transform 0.2s, color 0.2s;
-}
-
-.daily-link:hover .daily-go { transform: translate(2px, -2px); color: var(--lamp); }
-
-@media (max-width: 560px) {
-  .daily-art { display: none; }
-  .daily-note { font-size: 0.8rem; }
-}
 
 /* ---------- Empty states: say what happened and offer the way out ---------- */
 .empty { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
@@ -3648,13 +3565,12 @@ main.page { display: block; max-width: 760px; padding: 40px 0 64px; }
     --fog: #3a3026;
     --line: rgba(60, 44, 32, 0.42);
   }
-  .tile, #search, #sort, dialog, .daily-art { border-color: var(--fog); }
+  .tile, #search, #sort, dialog { border-color: var(--fog); }
 }
 
 @media (prefers-reduced-motion: reduce) {
   dialog { transition: opacity 0.15s ease; }
   @starting-style { dialog[open] { transform: none; } }
-  .daily-go, .daily-title { transition: none; }
 }
 
 /* ============================================================

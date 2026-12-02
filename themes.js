@@ -20,7 +20,7 @@
       deep: "#efe6d6", pane: "#fffaf0", mist: "#241d16", fog: "#6d5f4d", lamp: "#b04a2a" }
   ];
 
-  var EARN = { visit: 10, game: 5, gamesPerDay: 5, daily: 25, streakStep: 2, streakMax: 5 };
+  var EARN = { game: 5, gamesPerDay: 5 };
 
   function byId(id) { return document.getElementById(id); }
   function pad(n) { return n < 10 ? "0" + n : String(n); }
@@ -28,12 +28,6 @@
   function dayKey(date) {
     var d = date || new Date();
     return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
-  }
-
-  function yesterdayKey() {
-    var d = new Date();
-    d.setDate(d.getDate() - 1);
-    return dayKey(d);
   }
 
   function isTheme(id) {
@@ -45,7 +39,7 @@
   }
 
   function read() {
-    var base = { coins: 0, owned: ["damp"], theme: "damp", day: "", streak: 0, played: [], daily: false };
+    var base = { coins: 0, owned: ["damp"], theme: "damp", day: "", played: [] };
     var saved = null;
     try { saved = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (error) { saved = null; }
     if (!saved || typeof saved !== "object") return base;
@@ -55,9 +49,7 @@
     base.theme = isTheme(saved.theme) ? saved.theme : "damp";
     if (base.owned.indexOf(base.theme) < 0) base.theme = "damp";
     base.day = typeof saved.day === "string" ? saved.day : "";
-    base.streak = Math.max(0, Math.floor(Number(saved.streak) || 0));
     base.played = Array.isArray(saved.played) ? saved.played.filter(function (id) { return typeof id === "string"; }) : [];
-    base.daily = !!saved.daily;
     return base;
   }
 
@@ -94,35 +86,6 @@
       .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   }
 
-  function catalogue() {
-    try { return typeof games !== "undefined" && Array.isArray(games) ? games : []; } catch (error) { return []; }
-  }
-
-  function hash(text) {
-    var value = 2166136261;
-    for (var i = 0; i < text.length; i += 1) {
-      value ^= text.charCodeAt(i);
-      value = Math.imul(value, 16777619);
-    }
-    return value >>> 0;
-  }
-
-  // Game of the day: same pick for everyone, no server needed.
-  function dailyGame() {
-    var list = catalogue().filter(function (game) { return !game.hidden; });
-    if (!list.length) return null;
-    return list[hash(dayKey()) % list.length];
-  }
-
-  function dailyLine() {
-    var game = dailyGame();
-    if (!game) return "";
-    var parts = ["Today's game: " + game.title];
-    parts.push(state.daily ? "bonus claimed" : "+" + EARN.daily + " coins the first time you play it");
-    if (state.streak > 1) parts.push("day " + state.streak + " streak");
-    return parts.join(" \u00b7 ");
-  }
-
   function announce(text) {
     var wallet = byId("wallet");
     if (!wallet) return;
@@ -141,41 +104,21 @@
     if (box) box.textContent = text || "";
   }
 
-  function visit() {
-    var today = dayKey();
-    if (state.day === today) return;
-    var streak = state.day === yesterdayKey() ? state.streak + 1 : 1;
-    state.streak = streak;
-    state.day = today;
-    state.played = [];
-    state.daily = false;
-    var gained = EARN.visit + Math.min(streak - 1, EARN.streakMax) * EARN.streakStep;
-    state.coins += gained;
-    save();
-    render();
-    announce("+" + gained);
-  }
-
   // Called by script.js whenever a game is opened.
   function play(game) {
     if (!game) return;
-    if (state.day !== dayKey()) visit();
+    var today = dayKey();
+    if (state.day !== today) {
+      state.day = today;
+      state.played = [];
+    }
     var id = slugOf(game);
-    var gained = 0;
-    if (state.played.indexOf(id) < 0 && state.played.length < EARN.gamesPerDay) {
-      state.played.push(id);
-      gained += EARN.game;
-    }
-    var daily = dailyGame();
-    if (!state.daily && daily && slugOf(daily) === id) {
-      state.daily = true;
-      gained += EARN.daily;
-    }
-    if (!gained) return;
-    state.coins += gained;
+    if (state.played.indexOf(id) >= 0 || state.played.length >= EARN.gamesPerDay) return;
+    state.played.push(id);
+    state.coins += EARN.game;
     save();
     render();
-    announce("+" + gained);
+    announce("+" + EARN.game);
   }
 
   function equip(id) {
@@ -268,39 +211,13 @@
     grid.replaceChildren.apply(grid, THEMES.map(themeCard));
   }
 
-  // The strip between the hero and the shelf: the day's game and what it pays.
-  function renderDaily() {
-    var section = byId("daily");
-    if (!section) return;
-    var game = dailyGame();
-    if (!game) { section.hidden = true; return; }
-    section.hidden = false;
-    byId("daily-game").textContent = game.title;
-    var note = state.daily ? "Bonus claimed today \u2014 play it again anyway." : "Play it today for " + EARN.daily + " coins.";
-    if (state.streak > 1) note += " Day " + state.streak + " streak.";
-    byId("daily-note").textContent = note;
-    var link = byId("daily-link");
-    link.href = "#play=" + slugOf(game);
-    link.setAttribute("aria-label", "Game of the day: " + game.title + ". " + note);
-    var art = byId("daily-art");
-    if (game.image) {
-      art.src = encodeURI(game.image);
-      art.hidden = false;
-    } else {
-      art.hidden = true;
-    }
-  }
-
   function render() {
-    renderDaily();
     var count = byId("wallet-count");
     if (count) count.textContent = String(state.coins);
     var wallet = byId("wallet");
     if (wallet) wallet.setAttribute("aria-label", "Theme coins: " + state.coins + ". Open the theme shop");
     var shopCoins = byId("shop-coins");
     if (shopCoins) shopCoins.textContent = String(state.coins);
-    var daily = byId("shop-daily");
-    if (daily) daily.textContent = dailyLine();
     if (shop && shop.open) renderGrid();
   }
 
@@ -315,7 +232,6 @@
   }
 
   apply();
-  visit();
   render();
 
   var walletButton = byId("wallet");

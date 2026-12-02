@@ -476,7 +476,7 @@ function openPlayer(game) {
     playerLanguageReady = false;
     startLoading(game);
     addRecent(game);
-    // Theme coins: pays out the first play of the day, and the game of the day.
+    // Theme coins: pays out the first plays of the day.
     if (window.DampCoins) window.DampCoins.play(game);
     // Gets the saved progress from the account first, then starts the game
     const id = playing;
@@ -1264,7 +1264,7 @@ async function start() {
   syncAdmin();
   showChips();
   showGames();
-  // Theme coins draws the game of the day once the catalogue is here
+  // Theme coins fills in the wallet count once the catalogue is here
   if (window.DampCoins) window.DampCoins.refresh();
   route();
 }

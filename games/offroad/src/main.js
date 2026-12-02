@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import RAPIER from '../../../vendor/rapier/rapier.es.js';
 import { buildWorld, setupEnvironment } from './world.js';
-import { VEHICLES, getVehicleSpec, createVehicleModel } from './vehicles.js';
+import { VEHICLES, getVehicleSpec, createVehicleModel, preloadVehicleModels } from './vehicles.js';
 import { Vehicle } from './vehicle.js';
 
 /* ------------------------------------------------------------------ */
@@ -909,6 +909,16 @@ function renderGarage() {
     } catch {
       previewCache = {};
     }
+    // The Blender models arrive after the procedural stand-ins, so re-render the
+    // thumbnails once they are in, otherwise the garage shows the blocky trucks.
+    preloadVehicleModels().then(() => {
+      try {
+        previewCache = buildPreviews();
+      } catch {
+        return;
+      }
+      if (mode === 'garage') renderGarage();
+    });
   }
   ui.garageList.textContent = '';
   for (const v of VEHICLES) {

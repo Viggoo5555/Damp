@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/BufferGeometryUtils.js';
+import { GLTFLoader } from 'three/addons/GLTFLoader.js';
 
 /**
  * Vehicle catalogue and procedural low-poly models.
@@ -695,9 +696,95 @@ export function getVehicleSpec(id) {
   return VEHICLES.find((v) => v.id === id) || VEHICLES[0];
 }
 
+/* ------------------------------------------------------------------ */
+/*  Blender-authored models                                            */
+/* ------------------------------------------------------------------ */
+
+const DETAILED_DIR = new URL('../assets/models/', import.meta.url);
+const WHEEL_NODES = ['wheel_FL', 'wheel_FR', 'wheel_RL', 'wheel_RR'];
+const gltfLoader = new GLTFLoader();
+const detailedCache = new Map();
+
+function loadDetailed(id) {
+  if (!detailedCache.has(id)) {
+    detailedCache.set(
+      id,
+      gltfLoader.loadAsync(new URL(`${id}.glb`, DETAILED_DIR).href).catch((err) => {
+        console.warn(`[vehicles] ${id}.glb not available, keeping the procedural truck`, err);
+        return null;
+      }),
+    );
+  }
+  return detailedCache.get(id);
+}
+
+/** Load every truck's GLB up front (used before rendering garage previews). */
+export function preloadVehicleModels() {
+  return Promise.all(VEHICLES.map((v) => loadDetailed(v.id)));
+}
+
+/**
+ * Swap the procedural stand-in for the Blender model, in place, so whatever
+ * already holds model.root keeps working. The GLB carries one mesh per
+ * material plus four wheel nodes with their origins at the hub centres.
+ */
+function applyDetailedModel(model, gltf) {
+  const scene = gltf.scene.clone(true);
+  const wheels = [];
+  for (const name of WHEEL_NODES) {
+    const node = scene.getObjectByName(name);
+    if (!node) {
+      console.warn(`[vehicles] ${name} missing from the GLB`);
+      return false;
+    }
+    node.removeFromParent();
+    // vehicle.js drives the wheel group's transform, so the hub must sit at
+    // the wheel's local origin.
+    node.position.set(0, 0, 0);
+    node.quaternion.identity();
+    node.scale.set(1, 1, 1);
+    const group = new THREE.Group();
+    const spin = new THREE.Group();
+    spin.add(node);
+    group.add(spin);
+    wheels.push({ group, spin });
+  }
+
+  const head = [];
+  const brake = [];
+  scene.traverse((o) => {
+    if (!o.isMesh) return;
+    o.castShadow = true;
+    o.receiveShadow = true;
+    const name = (o.material && o.material.name || '').toLowerCase();
+    if (name.includes('headlight')) head.push(o);
+    else if (name.includes('taillight')) brake.push(o);
+  });
+
+  for (const child of [...model.root.children]) {
+    model.root.remove(child);
+    child.traverse((o) => { if (o.isMesh) o.geometry.dispose(); });
+  }
+
+  // The Blender build faces +Y (glTF -Z); the physics chassis treats +Z as forward.
+  const body = new THREE.Group();
+  body.rotation.y = Math.PI;
+  body.add(scene);
+  model.root.add(body);
+  for (const w of wheels) model.root.add(w.group);
+
+  model.body = body;
+  model.wheels = wheels;
+  model.lights = { head, brake };
+  model.detailed = true;
+  return true;
+}
+
 /**
  * Returns { root, body, lights } where body is the visual chassis that follows
- * physics, and lights.brake / lights.head are material groups.
+ * physics, and lights.brake / lights.head are meshes whose emissive is animated.
+ * The procedural truck appears immediately; the Blender model replaces it as
+ * soon as the GLB has loaded, so a missing asset can never break the game.
  */
 export function createVehicleModel(id) {
   const spec = getVehicleSpec(id);
@@ -708,5 +795,10 @@ export function createVehicleModel(id) {
   model.wheels = wheels;
   model.spec = spec;
   model.root.traverse((o) => { if (o.isMesh) o.receiveShadow = true; });
+
+  loadDetailed(id).then((gltf) => {
+    if (gltf) applyDetailedModel(model, gltf);
+  });
+
   return model;
 }

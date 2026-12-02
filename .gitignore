@@ -1,3 +1,7 @@
 artifacts/
 .wrangler/
 .watch-video-src/
+
+# local deploy builds
+dist/
+sites/

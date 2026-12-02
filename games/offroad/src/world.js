@@ -15,7 +15,9 @@ export const WORLD = {
 
 const HALF = WORLD.size / 2;
 const ROAD_SAMPLES = 220;
-const ROAD_HALF = 3.5;
+const ROAD_HALF = 4.4;
+// Nothing solid may stand closer to the trail centre-line than this.
+const ROAD_CLEAR = ROAD_HALF + 3.4;
 const LAKE = { x: -128, z: -158, r: 96 };
 
 /* ------------------------------ noise ------------------------------ */
@@ -81,6 +83,22 @@ const bridgeTangent = new THREE.Vector2().subVectors(
   roadPoints[(BRIDGE_INDEX + 1) % ROAD_SAMPLES],
   roadPoints[(BRIDGE_INDEX - 1 + ROAD_SAMPLES) % ROAD_SAMPLES],
 ).normalize();
+
+// The deck is a straight slab, so pull the trail straight across it. With the
+// road's natural curvature in place the driving line walked off the side of the
+// bridge and into the gorge; ±3 samples are dead straight, then it eases back.
+{
+  for (let k = -11; k <= 11; k++) {
+    const i = (BRIDGE_INDEX + k + ROAD_SAMPLES) % ROAD_SAMPLES;
+    const p = roadPoints[i];
+    const s = (p.x - bridgePos.x) * bridgeTangent.x + (p.y - bridgePos.y) * bridgeTangent.y;
+    const tx = bridgePos.x + bridgeTangent.x * s;
+    const tz = bridgePos.y + bridgeTangent.y * s;
+    const a = Math.abs(k);
+    const w = a <= 3 ? 1 : Math.max(0, 1 - (a - 3) / 8);
+    roadPoints[i] = new THREE.Vector2(lerp(p.x, tx, w), lerp(p.y, tz, w));
+  }
+}
 
 // River: lake -> bridge crossing -> off the map.
 const riverPoints = [];
@@ -164,14 +182,19 @@ for (let pass = 0; pass < 3; pass++) {
     roadH[i] = sum / 7;
   }
 }
-// Bridge deck follows the banks, not the gorge below.
+// The bridge is one flat slab, so the road has to be level across it and ramp
+// back to the banks either side. Leaving the grade in place put a wall at the
+// bridge mouth and the trucks launched themselves into the gorge.
 {
-  const a = roadH[(BRIDGE_INDEX - 6 + ROAD_SAMPLES) % ROAD_SAMPLES];
-  const b = roadH[(BRIDGE_INDEX + 6) % ROAD_SAMPLES];
-  for (let k = -6; k <= 6; k++) {
-    const i = (BRIDGE_INDEX + k + ROAD_SAMPLES) % ROAD_SAMPLES;
-    const t = (k + 6) / 12;
-    roadH[i] = lerp(a, b, t);
+  const idx = (k) => (BRIDGE_INDEX + k + ROAD_SAMPLES) % ROAD_SAMPLES;
+  // Sit the deck on the average of the two banks: the raw sample at the span
+  // sits down in the gorge the river carved.
+  const deckY = (roadH[idx(-6)] + roadH[idx(6)]) / 2;
+  for (let k = -4; k <= 4; k++) roadH[idx(k)] = deckY;
+  for (let k = 5; k <= 12; k++) {
+    const t = (k - 4) / 8;
+    roadH[idx(k)] = lerp(deckY, roadH[idx(k)], t);
+    roadH[idx(-k)] = lerp(deckY, roadH[idx(-k)], t);
   }
 }
 for (let i = 0; i < ROAD_SAMPLES; i++) {
@@ -225,8 +248,11 @@ function heightAt(x, z) {
 
   const near = nearestRoad(x, z);
   if (near.frame) {
-    const w = 1 - smoothstep(4.5, 13, near.d);
-    h = lerp(h, near.frame.y, w * 0.94);
+    // Flatten the whole driving surface to the road height, then blend out
+    // across the shoulders. Anything less leaves the terrain poking through
+    // the ribbon and the tyres ride a washboard.
+    const w = 1 - smoothstep(ROAD_HALF + 0.6, ROAD_HALF + 10, near.d);
+    h = lerp(h, near.frame.y, w);
   }
 
   // A short, steep gorge under the wooden bridge.
@@ -246,10 +272,10 @@ function heightAt(x, z) {
 
 export function surfaceAt(x, z) {
   const near = nearestRoad(x, z);
-  if (near.d < ROAD_HALF + 1.4) return 'dirt';
+  if (near.d < ROAD_HALF + 1.2) return 'dirt';
   const h = heightAt(x, z);
   if (h < WORLD.waterY + 1.4) return 'mud';
-  if (near.d < 11) return 'gravel';
+  if (near.d < 13) return 'gravel';
   return 'grass';
 }
 
@@ -347,6 +373,46 @@ function makeNormalTexture() {
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(60, 60);
   return tex;
+}
+
+/* ------------------- Poly Haven ground textures -------------------- */
+// CC0 textures from polyhaven.com, shipped with the game: no runtime fetch.
+const TEX_BASE = 'assets/textures/';
+
+function applyPhotoMap(material, diffuse, normal, repeatX, repeatY, lift = 0) {
+  const loader = new THREE.TextureLoader();
+  loader.load(TEX_BASE + diffuse, (img) => {
+    let tex = img;
+    if (lift > 0) {
+      // Photographic ground is darker than the hand-painted canvas it replaces;
+      // a screen lift keeps the vertex-colour tint readable in the fog.
+      const c = document.createElement('canvas');
+      c.width = img.image.width;
+      c.height = img.image.height;
+      const ctx = c.getContext('2d');
+      ctx.drawImage(img.image, 0, 0);
+      ctx.globalCompositeOperation = 'screen';
+      ctx.fillStyle = `rgb(${lift},${lift},${lift})`;
+      ctx.fillRect(0, 0, c.width, c.height);
+      tex = new THREE.CanvasTexture(c);
+    }
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(repeatX, repeatY);
+    tex.anisotropy = 8;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    material.map = tex;
+    material.needsUpdate = true;
+  }, undefined, () => {});
+  if (normal) {
+    loader.load(TEX_BASE + normal, (tex) => {
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(repeatX, repeatY);
+      tex.anisotropy = 8;
+      material.normalMap = tex;
+      material.normalScale.set(0.5, 0.5);
+      material.needsUpdate = true;
+    }, undefined, () => {});
+  }
 }
 
 /* --------------------------- environment --------------------------- */
@@ -660,7 +726,7 @@ function buildBridge(length = 30) {
   const g = new THREE.Group();
   const plankMat = new THREE.MeshStandardMaterial({ color: 0x7c5f3e, roughness: 0.94 });
   const beamMat = new THREE.MeshStandardMaterial({ color: 0x53402b, roughness: 0.95 });
-  const width = 10.4;
+  const width = 12;
   const planks = 22;
   for (let i = 0; i < planks; i++) {
     const plank = new THREE.Mesh(new THREE.BoxGeometry(width, 0.18, length / planks - 0.06), plankMat);
@@ -709,14 +775,14 @@ function buildGate(n) {
   for (const sx of [-1, 1]) {
     for (let i = 0; i < 3; i++) {
       const p = new THREE.Mesh(postGeo, i % 2 ? red : wood);
-      p.position.set(sx * 5.7, 2.1 + i * 0.05, 0);
+      p.position.set(sx * 6.8, 2.1 + i * 0.05, 0);
       p.scale.y = i === 1 ? 0.92 : 0.66;
       p.position.y = i === 1 ? 4.1 : 2.5;
       p.castShadow = true;
       g.add(p);
     }
   }
-  const beam = new THREE.Mesh(new THREE.BoxGeometry(12.1, 0.4, 0.36), wood);
+  const beam = new THREE.Mesh(new THREE.BoxGeometry(14.3, 0.4, 0.36), wood);
   beam.position.set(0, 5.6, 0);
   beam.castShadow = true;
   g.add(beam);
@@ -727,7 +793,7 @@ function buildGate(n) {
   const flagMat = new THREE.MeshStandardMaterial({ color: 0xe8b45a, roughness: 0.8, side: THREE.DoubleSide });
   for (const sx of [-1, 1]) {
     const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.5), flagMat);
-    flag.position.set(sx * 5.7, 6.1, 0);
+    flag.position.set(sx * 6.8, 6.1, 0);
     g.add(flag);
   }
   return g;
@@ -796,6 +862,7 @@ export function buildWorld(scene, RAPIER, physicsWorld) {
     metalness: 0,
     flatShading: true,
   });
+  applyPhotoMap(terrainMat, 'ground_diff.jpg', null, 120, 120, 118);
   const terrain = new THREE.Mesh(geo, terrainMat);
   terrain.receiveShadow = true;
   scene.add(terrain);
@@ -854,7 +921,9 @@ export function buildWorld(scene, RAPIER, physicsWorld) {
     }
     for (let i = 0; i < N; i++) {
       const nearBridge = Math.min(Math.abs(i - BRIDGE_INDEX), N - Math.abs(i - BRIDGE_INDEX));
-      if (nearBridge <= 3 || nearBridge >= N - 3) continue;
+      // Only leave the short span the bridge actually covers: any more and
+      // there is a hole between the last ribbon quad and the deck.
+      if (nearBridge <= 2) continue;
       const a = i * 3;
       const b = ((i + 1) % N) * 3;
       idx.push(a, a + 1, b, a + 1, b + 1, b);
@@ -865,9 +934,11 @@ export function buildWorld(scene, RAPIER, physicsWorld) {
     rg.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
     rg.setAttribute('normal', new THREE.Float32BufferAttribute(norms, 3));
     rg.setIndex(idx);
-    const road = new THREE.Mesh(rg, new THREE.MeshStandardMaterial({
-      map: dirtTex, color: 0xa98d69, roughness: 0.98, metalness: 0,
-    }));
+    const roadMat = new THREE.MeshStandardMaterial({
+      map: dirtTex, color: 0xd6c2a4, roughness: 0.96, metalness: 0,
+    });
+    applyPhotoMap(roadMat, 'road_diff.jpg', 'road_nor.jpg', 1, 1, 46);
+    const road = new THREE.Mesh(rg, roadMat);
     road.receiveShadow = true;
     scene.add(road);
 
@@ -881,7 +952,7 @@ export function buildWorld(scene, RAPIER, physicsWorld) {
         ruts.push(f.x + nx * (off - 0.28), f.y + 0.115, f.z + nz * (off - 0.28));
         ruts.push(f.x + nx * (off + 0.28), f.y + 0.115, f.z + nz * (off + 0.28));
         const nearBridge = Math.min(Math.abs(i - BRIDGE_INDEX), N - Math.abs(i - BRIDGE_INDEX));
-        if (i < N && nearBridge > 3) {
+        if (i < N && nearBridge > 2) {
           const a = i * 2;
           rind.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
         }
@@ -901,17 +972,33 @@ export function buildWorld(scene, RAPIER, physicsWorld) {
   /* ---- bridge ---- */
   const bridgeFrame = roadFrames[BRIDGE_INDEX];
   const bridgeYaw = Math.atan2(bridgeFrame.tx, bridgeFrame.tz);
-  const bridge = buildBridge(38);
+  const bridge = buildBridge(42);
   bridge.position.set(bridgeFrame.x, bridgeFrame.y + 0.12, bridgeFrame.z);
   bridge.rotation.y = bridgeYaw;
   scene.add(bridge);
+  const deckQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, bridgeYaw, 0));
   physicsWorld.createCollider(
-    RAPIER.ColliderDesc.cuboid(5.2, 0.35, 19)
+    RAPIER.ColliderDesc.cuboid(6, 0.35, 23)
       .setTranslation(bridgeFrame.x, bridgeFrame.y - 0.1, bridgeFrame.z)
-      .setRotation(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, bridgeYaw, 0)))
+      .setRotation(deckQ)
       .setFriction(1),
     staticBody,
   );
+  // Solid rails: without them a truck that drifts a metre wide on the approach
+  // slides off the deck and drops into the gorge.
+  for (const side of [-1, 1]) {
+    physicsWorld.createCollider(
+      RAPIER.ColliderDesc.cuboid(0.14, 0.55, 23)
+        .setTranslation(
+          bridgeFrame.x + Math.cos(bridgeYaw) * side * 5.8,
+          bridgeFrame.y + 1.0,
+          bridgeFrame.z - Math.sin(bridgeYaw) * side * 5.8,
+        )
+        .setRotation(deckQ)
+        .setFriction(0.5),
+      staticBody,
+    );
+  }
 
   /* ---- signpost at the trailhead ---- */
   {
@@ -975,7 +1062,7 @@ export function buildWorld(scene, RAPIER, physicsWorld) {
     const h = heightAt(x, z);
     if (h < WORLD.waterY + 1.2 || h > 104) continue;
     const near = nearestRoad(x, z);
-    if (near.d < 12.5) continue;
+    if (near.d < ROAD_CLEAR + 5.6) continue;
     if (riverDistance(x, z) < 17) continue;
     if (Math.hypot(x - bridgePos.x, z - bridgePos.y) < 32) continue;
     if (Math.hypot(x - roadFrames[0].x, z - roadFrames[0].z) < 26) continue;
@@ -1223,10 +1310,12 @@ export function buildWorld(scene, RAPIER, physicsWorld) {
       const z = Math.sin(a) * r;
       const h = heightAt(x, z);
       if (h < WORLD.waterY - 1) continue;
+      const size = 0.5 + rand() * rand() * 2.5;
       const near = nearestRoad(x, z);
-      if (near.d < 7) continue;
+      // A big rock reaches further than a small one, so clear by its radius.
+      if (near.d < ROAD_CLEAR + size * 1.1) continue;
       if (Math.hypot(x - roadFrames[0].x, z - roadFrames[0].z) < 20) continue;
-      list.push({ x, y: h, z, s: 0.5 + rand() * rand() * 2.5, rot: rand() * 6.28 });
+      list.push({ x, y: h, z, s: size, rot: rand() * 6.28 });
     }
     const mesh = new THREE.InstancedMesh(geoR, rockMat, list.length);
     const m = new THREE.Matrix4();
@@ -1261,13 +1350,13 @@ export function buildWorld(scene, RAPIER, physicsWorld) {
       const f = roadFrames[Math.floor((i / 54) * ROAD_SAMPLES + (i % 3) * 2) % ROAD_SAMPLES];
       const nx = -f.tz, nz = f.tx;
       const side = i % 2 === 0 ? 1 : -1;
-      const off = 7.4 + rand() * 5.5;
+      const size = 0.55 + rand() * rand() * 1.9;
+      const off = ROAD_CLEAR + size * 1.2 + rand() * 5.5;
       const x = f.x + nx * side * off;
       const z = f.z + nz * side * off;
       if (Math.hypot(x - bridgePos.x, z - bridgePos.y) < 26) continue;
       const h = heightAt(x, z);
       if (h < WORLD.waterY + 0.6) continue;
-      const size = 0.55 + rand() * rand() * 1.9;
       const rock = new THREE.Mesh(geos[i % 3], boulderMat);
       rock.position.set(x, h + size * 0.28, z);
       rock.rotation.set(rand() * 0.4, rand() * 6.28, rand() * 0.4);
@@ -1334,7 +1423,7 @@ export function buildWorld(scene, RAPIER, physicsWorld) {
       const h = heightAt(x, z);
       if (h < WORLD.waterY + 1) continue;
       const near = nearestRoad(x, z);
-      if (near.d < 8) continue;
+      if (near.d < ROAD_CLEAR) continue;
       list.push({ x, y: h + 0.4, z, s: 0.6 + rand() * 0.9 });
     }
     const mesh = new THREE.InstancedMesh(bushGeo, mat, list.length);
@@ -1360,7 +1449,7 @@ export function buildWorld(scene, RAPIER, physicsWorld) {
     const x = Math.cos(a) * r, z = Math.sin(a) * r;
     const h = heightAt(x, z);
     if (h < WORLD.waterY + 1) continue;
-    if (nearestRoad(x, z).d < 10) continue;
+    if (nearestRoad(x, z).d < ROAD_CLEAR + 4) continue;
     const yaw = rand() * Math.PI;
     const log = new THREE.Mesh(
       new THREE.CylinderGeometry(0.32, 0.4, 5.4, 7),
@@ -1411,8 +1500,8 @@ export function buildWorld(scene, RAPIER, physicsWorld) {
       for (let i = 0; i < 20; i++) {
         const f = roadFrames[i * 2];
         const nx = -f.tz, nz = f.tx;
-        const x = f.x + nx * side * 7.2;
-        const z = f.z + nz * side * 7.2;
+        const x = f.x + nx * side * (ROAD_CLEAR + 1.8);
+        const z = f.z + nz * side * (ROAD_CLEAR + 1.8);
         nodes.push({ x, z, h: heightAt(x, z) });
       }
       for (let i = 0; i < nodes.length; i++) {
@@ -1430,6 +1519,13 @@ export function buildWorld(scene, RAPIER, physicsWorld) {
             rail.translate((n.x + m2.x) / 2, (n.h + m2.h) / 2 + railY, (n.z + m2.z) / 2);
             fenceParts.push(rail);
           }
+          // The rails are solid, or the truck drives straight through them.
+          physicsWorld.createCollider(
+            RAPIER.ColliderDesc.cuboid(len / 2, 0.62, 0.12)
+              .setTranslation((n.x + m2.x) / 2, (n.h + m2.h) / 2 + 0.62, (n.z + m2.z) / 2)
+              .setRotation(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.atan2(-dz, dx), 0))),
+            staticBody,
+          );
         }
       }
     }
@@ -1448,7 +1544,7 @@ export function buildWorld(scene, RAPIER, physicsWorld) {
     gate.rotation.y = Math.atan2(f.tx, f.tz);
     scene.add(gate);
     const postQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.atan2(f.tx, f.tz), 0));
-    for (const sx of [-5.7, 5.7]) {
+    for (const sx of [-6.8, 6.8]) {
       physicsWorld.createCollider(
         RAPIER.ColliderDesc.cuboid(0.25, 2.6, 0.25)
           .setTranslation(f.x + Math.cos(gate.rotation.y) * sx, f.y + 2.6, f.z - Math.sin(gate.rotation.y) * sx)

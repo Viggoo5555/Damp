@@ -143,20 +143,7 @@ a { color: var(--mist); }
 #search:hover { border-color: #3d5568; }
 #search:focus-visible { outline-offset: 0; border-color: var(--lamp); }
 
-#random {
-  margin-left: auto;
-  height: 42px;
-  padding: 0 20px;
-  border: 0;
-  border-radius: 4px;
-  background: var(--lamp);
-  color: var(--lamp-ink);
-  font: inherit;
-  font-weight: 700;
-  cursor: pointer;
-}
 
-#random:hover { background: #f3c569; }
 
 #account,
 #add-game {
@@ -1266,28 +1253,7 @@ body::before {
   background-color: rgba(17, 34, 43, 0.95);
 }
 
-#random {
-  margin: 0;
-  height: 44px;
-  padding: 0 18px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--lamp);
-  color: var(--lamp-ink);
-  font-size: 0.92rem;
-  font-weight: 750;
-  letter-spacing: -0.01em;
-  white-space: nowrap;
-  box-shadow: 0 8px 26px rgba(242, 198, 94, 0.16);
-  transition: background 0.2s, transform 0.2s, box-shadow 0.2s;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-}
 
-#random:hover { background: #ffd477; transform: translateY(-1px); box-shadow: 0 12px 30px rgba(242, 198, 94, 0.22); }
-.random-die { display: none; font-size: 1.1rem; line-height: 1; }
 
 #account, #add-game {
   height: 44px;
@@ -1791,7 +1757,7 @@ dialog::backdrop { background: rgba(3, 9, 12, 0.78); -webkit-backdrop-filter: bl
 
 dialog button { border-radius: 999px; }
 
-#ext-close, #editor-close, #acc-close, #lock, #acc-create, #acc-logout, #people-close, #chat-back, #player-close, #player-share, #player-fullscreen, #player-people, #player-newtab {
+#ext-close, #editor-close, #acc-close, #lock, #acc-create, #acc-logout, #people-close, #chat-back, #player-close, #player-share, #player-people {
   min-height: 38px;
   padding: 7px 15px;
   border: 1px solid var(--line);
@@ -1952,12 +1918,8 @@ label input[type="file"] { height: auto; border-radius: 10px; }
     background-color: rgba(17, 34, 43, 0.66);
   }
 
-  #random { width: 42px; height: 42px; padding: 0; border-radius: 50%; box-shadow: none; }
-  .random-label { display: none; }
-  .random-die { display: inline; }
   #account, #add-game { height: 42px; padding: 0 12px; font-size: 0.84rem; }
   #people { width: 42px; height: 42px; }
-  .random-die { font-size: 1rem; }
 
   .hero {
     grid-template-columns: minmax(0, 1fr);
@@ -2048,9 +2010,7 @@ label input[type="file"] { height: auto; border-radius: 10px; }
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  #player-fullscreen { position: absolute; top: 8px; right: 10px; width: 40px; height: 40px; padding: 0; }
-  #player-close .player-action-label,
-  #player-fullscreen .player-action-label { display: none; }
+  #player-close .player-action-label { display: none; }
   .player-actions {
     flex: 0 0 100%;
     margin: 0;
@@ -2059,8 +2019,7 @@ label input[type="file"] { height: auto; border-radius: 10px; }
     justify-content: flex-start;
     gap: 8px;
   }
-  #player-share, #player-people, #player-newtab { height: 34px; min-height: 34px; padding: 0 13px; font-size: 0.8rem; }
-  #player-newtab { display: inline-flex; align-items: center; }
+  #player-share, #player-people { height: 34px; min-height: 34px; padding: 0 13px; font-size: 0.8rem; }
 }
 
 @media (max-width: 420px) {
@@ -2082,7 +2041,7 @@ label input[type="file"] { height: auto; border-radius: 10px; }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .tile, .tile img, .hero-feature, #hero-art, .hero-link span, .hero-random, #random, .game h3 { transition: none !important; }
+  .tile, .tile img, .hero-feature, #hero-art, .hero-link span, .hero-random, .game h3 { transition: none !important; }
 }
 
 /* ---------- Recently played: one compact utility row, not another shelf ---------- */
@@ -2176,45 +2135,11 @@ label input[type="file"] { height: auto; border-radius: 10px; }
 }
 
 /* Phones without the Fullscreen API get a maximized game with one clear exit. */
-.player.pseudo-fullscreen .player-bar {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  left: auto;
-  z-index: 2;
-  display: block;
-  width: auto;
-  height: auto;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
 
-.player.pseudo-fullscreen .player-bar > #player-close,
-.player.pseudo-fullscreen .player-title,
-.player.pseudo-fullscreen #player-share,
-.player.pseudo-fullscreen #player-newtab { display: none; }
 
-.player.pseudo-fullscreen .player-actions { display: flex; margin: 0; gap: 0; }
 
-.player.pseudo-fullscreen #player-fullscreen {
-  position: static;
-  display: inline-flex;
-  width: auto;
-  min-width: 40px;
-  height: 40px;
-  padding: 0 12px;
-  border-color: rgba(215, 233, 236, 0.3);
-  background: rgba(7, 17, 22, 0.86);
-  color: var(--mist);
-}
 
-.player.pseudo-fullscreen #player-fullscreen .player-action-label { display: inline; }
 
-#player-stage:fullscreen { width: 100vw; height: 100vh; background: var(--deep); }
-#player-stage:fullscreen #player-frame { width: 100%; height: 100%; }
 
 
 /* ---------- Language switch ---------- */
@@ -2256,7 +2181,6 @@ label input[type="file"] { height: auto; border-radius: 10px; }
 .player-language[hidden] { display: none; }
 .player-language.is-loading { opacity: 0.55; }
 
-.player.pseudo-fullscreen #player-language { display: none; }
 
 @media (max-width: 760px) {
   .bar {
@@ -2413,7 +2337,7 @@ dialog {
 
 /* ---------- Press states, so a tap answers back ---------- */
 .game:active .tile { transform: translateY(-1px) scale(0.994); }
-#random:active, .button:active, .hero-random:active { transform: translateY(0) scale(0.985); }
+.button:active, .hero-random:active { transform: translateY(0) scale(0.985); }
 .chip:active { background: rgba(242, 198, 94, 0.14); }
 
 /* ---------- Small screens ---------- */
@@ -2469,15 +2393,13 @@ dialog {
 .search-field { margin: 0 4px; }
 #search { height: 44px; }
 .bar-actions { gap: 8px; }
-.header-language, #people, #add-game, #random, #account { height: 44px; }
+.header-language, #people, #add-game, #account { height: 44px; }
 #people { width: 44px; }
 
 @media (max-width: 760px) {
   /* the mobile bar stacks, so the row gap keeps its own value */
   .bar { gap: 8px 12px; }
   .search-field { margin: 0; }
-  /* a round button needs the same width as height */
-  #random { width: 44px; }
 }
 
 /* ---------- Chat composer: photo, field and Send share one row height ---------- */
@@ -2812,10 +2734,6 @@ dialog {
   }
 
   /* The slim exit button on phones without the Fullscreen API stays put. */
-  .player.pseudo-fullscreen .player-bar {
-    transform: none;
-    opacity: 1;
-  }
 }
 
 /* ---------- One shelf, three groups: video, party, board ---------- */
@@ -2985,9 +2903,9 @@ body.searching #chips { display: none; }
 
 /* ---------- The bar's right-hand controls hide behind one ⋯ button ---------- */
 
-/* The X keeps the left corner. Messages, the language switch, the link and
-   fullscreen all live in a small panel under the dots in the top-right, so the
-   game itself keeps the rest of the top edge. */
+/* The X keeps the left corner. Messages, the language switch and the link all
+   live in a small panel under the dots in the top-right, so the game itself
+   keeps the rest of the top edge. */
 .player-menu {
   position: relative;
   display: flex;
@@ -3049,9 +2967,6 @@ body.searching #chips { display: none; }
 .player-actions > button[hidden],
 .player-actions > a[hidden] { display: none; }
 
-/* The fullscreen button sits in the list, not in the bar's corner. */
-.player-actions #player-fullscreen { position: static; width: auto; height: auto; min-height: 0; }
-
 .player-actions .player-language { margin: 4px 5px 6px; align-self: flex-start; }
 .player-actions #player-people { position: relative; }
 .player-actions #player-people .header-dot { top: 50%; right: 10px; transform: translateY(-50%); }
@@ -3062,22 +2977,6 @@ body.searching #chips { display: none; }
 }
 
 /* Phones without the Fullscreen API keep one visible way out of the game. */
-.player.pseudo-fullscreen #player-more { display: none; }
-.player.pseudo-fullscreen .player-menu { margin-left: 0; }
-.player.pseudo-fullscreen .player-actions {
-  position: static;
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 0;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  box-shadow: none;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
 
 /* ============================================================
    Interface pass: glass that behaves like a material, focus you
@@ -3103,7 +3002,6 @@ summary:focus-visible,
 #search:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
 
 /* ---------- Press: feedback lands on pointer-down ---------- */
-#random:active,
 .hero-random:active,
 .button:active,
 .chip:active,

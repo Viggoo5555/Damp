@@ -24,8 +24,6 @@ const stage = $("player-stage");
 const frame = $("player-frame");
 const ext = $("ext");
 const editor = $("editor");
-const fullscreenButton = $("player-fullscreen");
-const fullscreenLabel = fullscreenButton.querySelector(".player-action-label");
 
 let games = [];
 let loadFailed = false;
@@ -352,7 +350,6 @@ function playRandom() {
   location.hash = "play=" + slug(game);
 }
 
-$("random").addEventListener("click", playRandom);
 $("hero-random").addEventListener("click", playRandom);
 
 // ----- Recently played (remembered on this device) -----
@@ -487,7 +484,6 @@ function openPlayer(game) {
     });
   }
   $("player-title").textContent = game.title;
-  $("player-newtab").href = encodeURI(game.file);
   // Lets the account side put the open game in your entry for the people list
   document.dispatchEvent(new CustomEvent("damp-playing", { detail: game.title }));
   player.classList.remove("bar-open");
@@ -501,13 +497,10 @@ function openPlayer(game) {
 
 function closePlayer() {
   if (player.hidden) return;
-  if (document.fullscreenElement) document.exitFullscreen();
-  player.classList.remove("pseudo-fullscreen");
   player.classList.remove("bar-open");
   player.classList.remove("no-close");
   player.classList.remove("menu-open");
   $("player-more").setAttribute("aria-expanded", "false");
-  syncFullscreenButton();
   if (window.dampSaves) dampSaves.stop();
   frame.src = "about:blank";
   playing = "";
@@ -525,7 +518,8 @@ $("player-close").addEventListener("click", function () { location.hash = ""; })
 
 // The close button is a menu control: the top of the window brings the bar down
 // on a game's own menu, and once the game is actually being played only the
-// close button steps aside. Messages, fullscreen and the link stay available.
+// close button steps aside. Messages, the language switch and the link stay
+// available.
 (function () {
   const EDGE = 96;
   let checked = { at: 0, doc: null, playing: false };
@@ -619,8 +613,8 @@ $("player-share").addEventListener("click", function () {
 
 // ----- The ⋯ menu -----
 // The X stays on the left and the ⋯ sits in the top-right corner: messages,
-// the language switch, the link and fullscreen all wait behind it, so the game
-// keeps the top edge of the screen.
+// the language switch and the link all wait behind it, so the game keeps the
+// top edge of the screen.
 const playerMenu = $("player-menu");
 const moreButton = $("player-more");
 const playerActions = $("player-actions");
@@ -658,56 +652,6 @@ playerActions.addEventListener("click", function (event) {
   if (event.target.closest("#player-language")) return;
   setMenu(false);
 });
-
-function syncFullscreenButton() {
-  if (document.fullscreenElement) player.classList.remove("pseudo-fullscreen");
-  const on = Boolean(document.fullscreenElement) || player.classList.contains("pseudo-fullscreen");
-  fullscreenLabel.textContent = on ? "Exit fullscreen" : "Fullscreen";
-  fullscreenButton.setAttribute("aria-label", on ? "Exit fullscreen" : "Fullscreen");
-  fullscreenButton.setAttribute("aria-pressed", on ? "true" : "false");
-}
-
-function setPseudoFullscreen(on) {
-  player.classList.toggle("pseudo-fullscreen", on);
-  syncFullscreenButton();
-}
-
-function toggleFullscreen() {
-  if (document.fullscreenElement) {
-    if (document.exitFullscreen) document.exitFullscreen();
-    return;
-  }
-  if (player.classList.contains("pseudo-fullscreen")) {
-    setPseudoFullscreen(false);
-    return;
-  }
-
-  const request = stage.requestFullscreen || stage.webkitRequestFullscreen || stage.webkitRequestFullScreen;
-  if (request) {
-    let pending;
-    try {
-      pending = request.call(stage);
-    } catch (error) {
-      setPseudoFullscreen(true);
-      return;
-    }
-    syncFullscreenButton();
-    if (pending && pending.catch) pending.catch(function () { setPseudoFullscreen(true); });
-    // Some mobile browsers expose the API but never enter fullscreen.
-    setTimeout(function () {
-      if (!document.fullscreenElement && !player.classList.contains("pseudo-fullscreen")) {
-        setPseudoFullscreen(true);
-      }
-    }, 300);
-    return;
-  }
-
-  setPseudoFullscreen(true);
-}
-
-fullscreenButton.addEventListener("click", toggleFullscreen);
-document.addEventListener("fullscreenchange", syncFullscreenButton);
-document.addEventListener("webkitfullscreenchange", syncFullscreenButton);
 
 // The address after # decides what shows
 function route() {
@@ -775,10 +719,6 @@ document.addEventListener("keydown", function (event) {
   }
   // Escape closes the topmost thing: a chat window first, then the game
   if (event.key === "Escape" && !player.hidden && !document.querySelector("dialog[open]")) {
-    if (player.classList.contains("pseudo-fullscreen")) {
-      setPseudoFullscreen(false);
-      return;
-    }
     if (!document.fullscreenElement) location.hash = "";
   }
 });

@@ -1,5 +1,12 @@
 [
   {
+    "title": "Offroad Explorer",
+    "description": "A calm low-poly offroad sandbox: three trucks, muddy forest trails, a river gorge and lake, hidden cabins, coins and five checkpoint gates to chase.",
+    "file": "games/offroad/index.html",
+    "category": "Racing",
+    "image": "img/offroad-explorer.png"
+  },
+  {
     "title": "City Chaos",
     "description": "A 3D physics sandbox in a living city. Walk it, drive it, blow it up: spawn anything, weld your own structures and topple skyscrapers floor by floor with real debris.",
     "file": "games/city-chaos.html",

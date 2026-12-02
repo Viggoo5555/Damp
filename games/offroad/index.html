@@ -1,0 +1,667 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Offroad Explorer</title>
+<meta name="theme-color" content="#0c1410">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230c1410'/%3E%3Cpath d='M10 40h44l-6-12H24l-6 6H10z' fill='%23e8b45a'/%3E%3Ccircle cx='20' cy='44' r='6' fill='%23222'/%3E%3Ccircle cx='44' cy='44' r='6' fill='%23222'/%3E%3C/svg%3E">
+<link rel="preload" href="../../fonts/schibsted-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../../fonts/big-shoulders-display.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+  @font-face {
+    font-family: "Big Shoulders";
+    src: url("../../fonts/big-shoulders-display.woff2") format("woff2");
+    font-display: swap;
+    font-weight: 100 900;
+  }
+  @font-face {
+    font-family: "Schibsted";
+    src: url("../../fonts/schibsted-grotesk.woff2") format("woff2");
+    font-display: swap;
+    font-weight: 100 900;
+  }
+
+  :root {
+    --bg: #0c1410;
+    --panel: rgba(13, 23, 18, 0.84);
+    --panel-solid: #12201a;
+    --line: rgba(230, 238, 224, 0.14);
+    --ink: #eef3e6;
+    --muted: #a4b0a1;
+    --amber: #e8b45a;
+    --amber-ink: #21180a;
+    --green: #8cbc68;
+    --bad: #e3785f;
+    --shadow: 0 24px 70px rgba(0, 0, 0, 0.45);
+    --radius: 18px;
+    --display: "Big Shoulders", "Arial Narrow", sans-serif;
+    --text: "Schibsted", ui-sans-serif, system-ui, sans-serif;
+    color-scheme: dark;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--text);
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+  }
+
+  canvas { display: block; }
+
+  #app { position: fixed; inset: 0; }
+  #app canvas { width: 100%; height: 100%; }
+  #app::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(ellipse 82% 78% at 50% 46%, rgba(0, 0, 0, 0) 55%, rgba(4, 9, 6, 0.42) 100%);
+  }
+
+  #ui { position: fixed; inset: 0; pointer-events: none; z-index: 2; }
+  #ui button, #ui a, #ui input, #ui select, .screen { pointer-events: auto; }
+
+  button {
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible {
+    outline: 2px solid var(--amber);
+    outline-offset: 3px;
+  }
+
+  /* ---------------- Screens ---------------- */
+  .screen {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: clamp(16px, 4vw, 48px);
+    background:
+      radial-gradient(ellipse 70% 60% at 50% 0%, rgba(10, 20, 14, 0.35), rgba(6, 11, 8, 0.82) 70%),
+      linear-gradient(180deg, rgba(6, 11, 8, 0.35), rgba(6, 11, 8, 0.86));
+    overflow-y: auto;
+  }
+
+  .screen[hidden] { display: none; }
+
+  .sheet {
+    width: min(980px, 100%);
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    -webkit-backdrop-filter: blur(18px) saturate(1.15);
+    backdrop-filter: blur(18px) saturate(1.15);
+    padding: clamp(22px, 3.4vw, 38px);
+  }
+
+  .sheet.slim { width: min(520px, 100%); }
+
+  .eyebrow {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin: 0 0 14px;
+    color: var(--amber);
+    font-size: 0.66rem;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+  }
+  .eyebrow::before { content: ""; width: 22px; height: 1px; background: currentColor; opacity: 0.8; }
+
+  h1, h2, h3, p { margin: 0; }
+
+  .title {
+    font-family: var(--display);
+    font-size: clamp(3rem, 7vw, 5.6rem);
+    font-weight: 800;
+    line-height: 0.86;
+    letter-spacing: -0.01em;
+    text-transform: uppercase;
+  }
+  .title span { color: var(--amber); }
+
+  .subtitle {
+    margin-top: 14px;
+    max-width: 52ch;
+    color: var(--muted);
+    font-size: 0.98rem;
+    line-height: 1.6;
+    text-wrap: pretty;
+  }
+
+  .menu-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px; }
+
+  /* Main menu is a left-hand sheet so the truck stays in view. */
+  #menu {
+    justify-content: flex-start;
+    padding-left: clamp(20px, 6vw, 88px);
+    padding-right: clamp(20px, 6vw, 88px);
+    background:
+      linear-gradient(90deg, rgba(6, 11, 8, 0.88) 0%, rgba(6, 11, 8, 0.7) 32%, rgba(6, 11, 8, 0.08) 60%, rgba(6, 11, 8, 0.24) 100%),
+      linear-gradient(180deg, rgba(6, 11, 8, 0.02), rgba(6, 11, 8, 0.32));
+  }
+  #menu .sheet { width: min(640px, 100%); background: rgba(11, 20, 15, 0.92); }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 46px;
+    padding: 0 22px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.045);
+    color: var(--ink);
+    font-size: 0.94rem;
+    font-weight: 600;
+    transition: background 0.18s, border-color 0.18s, transform 0.12s;
+  }
+  .btn:hover { background: rgba(255, 255, 255, 0.09); border-color: rgba(230, 238, 224, 0.3); }
+  .btn:active { transform: scale(0.98); }
+  .btn.primary {
+    border-color: transparent;
+    background: var(--amber);
+    color: var(--amber-ink);
+    font-weight: 750;
+    box-shadow: 0 12px 32px rgba(232, 180, 90, 0.22);
+  }
+  .btn.primary:hover { background: #f4c979; }
+  .btn.ghost { border-color: transparent; background: transparent; color: var(--muted); }
+  .btn.ghost:hover { color: var(--ink); background: rgba(255, 255, 255, 0.05); }
+  .btn:disabled { opacity: 0.42; cursor: not-allowed; }
+
+  .menu-foot {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 22px;
+    margin-top: 28px;
+    padding-top: 18px;
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 0.8rem;
+  }
+  .menu-foot b { color: var(--ink); font-weight: 600; }
+
+  kbd {
+    display: inline-block;
+    min-width: 22px;
+    padding: 2px 6px;
+    border: 1px solid var(--line);
+    border-bottom-width: 2px;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--ink);
+    font-family: var(--text);
+    font-size: 0.74rem;
+    text-align: center;
+  }
+
+  .panel-head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 22px;
+  }
+  .panel-head h2 {
+    font-family: var(--display);
+    font-size: clamp(2.1rem, 4vw, 3rem);
+    font-weight: 800;
+    line-height: 0.9;
+    letter-spacing: -0.01em;
+    text-transform: uppercase;
+  }
+  .panel-head p { color: var(--muted); font-size: 0.84rem; margin-top: 8px; }
+
+  .close-x {
+    width: 42px;
+    height: 42px;
+    flex: none;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--muted);
+    font-size: 1.1rem;
+    line-height: 1;
+  }
+  .close-x:hover { color: var(--ink); border-color: var(--muted); }
+
+  /* ---------------- Garage ---------------- */
+  .garage-list {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  .car-card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.035);
+    text-align: left;
+  }
+  .car-card.is-selected { border-color: rgba(232, 180, 90, 0.6); background: rgba(232, 180, 90, 0.07); }
+  .car-card img {
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    object-fit: cover;
+    border-radius: 11px;
+    background: #0a120e;
+  }
+  .car-card h3 { font-family: var(--display); font-size: 1.5rem; font-weight: 800; line-height: 1; text-transform: uppercase; }
+  .car-card .spec { color: var(--muted); font-size: 0.76rem; line-height: 1.45; }
+  .car-bars { display: grid; gap: 5px; margin: 2px 0 4px; }
+  .car-bar { display: grid; grid-template-columns: 52px 1fr; align-items: center; gap: 8px; color: var(--muted); font-size: 0.62rem; letter-spacing: 0.1em; text-transform: uppercase; }
+  .car-bar i { display: block; height: 5px; border-radius: 99px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
+  .car-bar i b { display: block; height: 100%; border-radius: 99px; background: var(--amber); }
+  .car-card .btn { width: 100%; min-height: 40px; font-size: 0.82rem; }
+
+  /* ---------------- Settings ---------------- */
+  .setting {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 8px 18px;
+    padding: 15px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .setting:last-of-type { border-bottom: 0; }
+  .setting label { font-size: 0.92rem; font-weight: 600; }
+  .setting small { display: block; margin-top: 3px; color: var(--muted); font-size: 0.76rem; font-weight: 400; }
+  .setting input[type="range"] { width: 190px; accent-color: var(--amber); }
+  .setting select {
+    min-height: 38px;
+    padding: 0 12px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    background: var(--panel-solid);
+    color: var(--ink);
+    font: inherit;
+    font-size: 0.86rem;
+  }
+  .switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--muted);
+    font-size: 0.8rem;
+  }
+  .switch input { width: 18px; height: 18px; accent-color: var(--amber); }
+
+  /* ---------------- HUD ---------------- */
+  #hud { position: absolute; inset: 0; }
+  #hud[hidden] { display: none; }
+
+  .hud-panel {
+    position: absolute;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: rgba(8, 15, 11, 0.66);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28);
+  }
+
+  #minimap-wrap {
+    top: max(14px, env(safe-area-inset-top));
+    left: max(14px, env(safe-area-inset-left));
+    width: 172px;
+    padding: 7px;
+  }
+  #minimap { width: 158px; height: 158px; border-radius: 10px; display: block; }
+  #map-label {
+    display: flex;
+    justify-content: space-between;
+    padding: 5px 3px 1px;
+    color: var(--muted);
+    font-size: 0.58rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+
+  #stats {
+    top: max(14px, env(safe-area-inset-top));
+    right: max(14px, env(safe-area-inset-right));
+    display: flex;
+    gap: 16px;
+    padding: 10px 15px;
+    font-size: 0.78rem;
+  }
+  #stats b { display: block; color: var(--ink); font-size: 0.98rem; font-variant-numeric: tabular-nums; }
+  #stats span { color: var(--muted); font-size: 0.6rem; letter-spacing: 0.12em; text-transform: uppercase; }
+  #stats .coin b { color: var(--amber); }
+
+  #checkpoint {
+    top: max(16px, env(safe-area-inset-top));
+    left: 50%;
+    transform: translateX(-50%);
+    min-width: 230px;
+    padding: 9px 16px 10px;
+    text-align: center;
+  }
+  #checkpoint .cp-kicker { color: var(--amber); font-size: 0.56rem; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; }
+  #checkpoint .cp-main { margin-top: 2px; font-size: 0.92rem; font-weight: 600; }
+  #checkpoint .cp-sub { margin-top: 1px; color: var(--muted); font-size: 0.72rem; font-variant-numeric: tabular-nums; }
+
+  #gauge {
+    right: max(14px, env(safe-area-inset-right));
+    bottom: max(14px, env(safe-area-inset-bottom));
+    width: 190px;
+    padding: 10px 14px 12px;
+  }
+  #gauge svg { display: block; width: 100%; height: auto; overflow: visible; }
+  #speed {
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: 5px;
+    margin-top: -30px;
+  }
+  #speed b { font-family: var(--display); font-size: 2.5rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+  #speed span { color: var(--muted); font-size: 0.6rem; letter-spacing: 0.14em; text-transform: uppercase; }
+  #gear-row { display: flex; align-items: center; justify-content: space-between; margin-top: 7px; color: var(--muted); font-size: 0.56rem; letter-spacing: 0.14em; text-transform: uppercase; }
+  #gear { color: var(--amber); font-family: var(--display); font-size: 1.05rem; font-weight: 800; letter-spacing: 0.04em; }
+
+  #hint {
+    left: 50%;
+    bottom: max(16px, env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    padding: 7px 14px;
+    color: var(--muted);
+    font-size: 0.68rem;
+    white-space: nowrap;
+  }
+  #hint b { color: var(--ink); font-weight: 600; }
+
+  #toasts {
+    position: absolute;
+    left: 50%;
+    bottom: 96px;
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column-reverse;
+    align-items: center;
+    gap: 7px;
+    pointer-events: none;
+  }
+  .toast {
+    padding: 8px 16px;
+    border: 1px solid rgba(232, 180, 90, 0.35);
+    border-radius: 999px;
+    background: rgba(10, 18, 13, 0.9);
+    color: var(--ink);
+    font-size: 0.82rem;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
+    animation: toast-in 0.28s ease-out;
+    text-align: center;
+  }
+  .toast b { color: var(--amber); }
+  @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } }
+
+  /* ---------------- Touch ---------------- */
+  #touch { position: absolute; inset: 0; display: none; }
+  body.touch #touch { display: block; }
+  #touch button {
+    position: absolute;
+    width: 66px;
+    height: 66px;
+    border: 1px solid rgba(238, 243, 230, 0.24);
+    border-radius: 999px;
+    background: rgba(10, 18, 13, 0.55);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    color: var(--ink);
+    font-size: 1.15rem;
+    touch-action: none;
+  }
+  #touch button:active { background: rgba(232, 180, 90, 0.3); }
+  #t-left { left: 18px; bottom: 24px; }
+  #t-right { left: 96px; bottom: 24px; }
+  #t-gas { right: 18px; bottom: 24px; }
+  #t-brake { right: 96px; bottom: 24px; }
+  body.touch #gauge { bottom: 102px; }
+  body.touch #hint { display: none; }
+
+  /* ---------------- Boot ---------------- */
+  #boot {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    background: radial-gradient(ellipse at 50% 30%, #16241b, #070d09 72%);
+    transition: opacity 0.5s ease;
+  }
+  #boot.done { opacity: 0; pointer-events: none; }
+  #boot .brand { font-family: var(--display); font-size: 2.6rem; font-weight: 800; letter-spacing: 0.02em; text-transform: uppercase; }
+  #boot .bar { width: min(260px, 60vw); height: 4px; border-radius: 99px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
+  #boot .bar i { display: block; width: 8%; height: 100%; background: var(--amber); transition: width 0.3s ease; }
+  #boot p { color: var(--muted); font-size: 0.76rem; }
+
+  .screen-note { margin-top: 16px; color: var(--muted); font-size: 0.78rem; line-height: 1.5; }
+  .screen-note b { color: var(--ink); }
+
+  .best-row { display: flex; flex-wrap: wrap; gap: 18px 30px; margin-top: 16px; color: var(--muted); font-size: 0.78rem; }
+  .best-row b { display: block; color: var(--ink); font-size: 1rem; font-variant-numeric: tabular-nums; }
+
+  @media (max-width: 900px) {
+    #menu { justify-content: center; padding-left: 16px; padding-right: 16px; }
+    #menu .sheet { width: min(560px, 100%); }
+  }
+
+  @media (max-width: 760px) {
+    .garage-list { grid-template-columns: minmax(0, 1fr); }
+    .car-card { display: grid; grid-template-columns: 116px minmax(0, 1fr); grid-template-rows: auto auto auto; }
+    .car-card img { grid-row: 1 / span 3; aspect-ratio: 4 / 3; }
+    .car-bars { display: none; }
+    .car-card .btn { grid-column: 2; }
+    #minimap-wrap { width: 132px; }
+    #minimap { width: 118px; height: 118px; }
+    #stats { padding: 8px 11px; gap: 12px; }
+    #gauge { width: 154px; }
+    #speed b { font-size: 2rem; }
+    #hint { display: none; }
+    #checkpoint {
+      left: max(14px, env(safe-area-inset-left));
+      right: auto;
+      top: 176px;
+      bottom: auto;
+      transform: none;
+      min-width: 0;
+      width: 158px;
+      text-align: left;
+      padding: 8px 11px 9px;
+    }
+    #checkpoint .cp-main { font-size: 0.8rem; }
+    #checkpoint .cp-sub { font-size: 0.64rem; }
+    #stats { gap: 10px; }
+    #checkpoint .cp-kicker { font-size: 0.5rem; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  }
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<div id="ui">
+  <div id="hud" hidden>
+    <div class="hud-panel" id="minimap-wrap">
+      <canvas id="minimap" width="316" height="316" aria-label="Map"></canvas>
+      <div id="map-label"><span>Trail map</span><span id="map-north">N</span></div>
+    </div>
+
+    <div class="hud-panel" id="stats">
+      <div class="coin"><b id="hud-coins">0</b><span>Coins</span></div>
+      <div><b id="hud-distance">0 m</b><span>Trip</span></div>
+    </div>
+
+    <div class="hud-panel" id="checkpoint">
+      <div class="cp-kicker" id="cp-kicker">Next checkpoint</div>
+      <div class="cp-main" id="cp-main">Find the trail</div>
+      <div class="cp-sub" id="cp-sub"></div>
+    </div>
+
+    <div class="hud-panel" id="gauge">
+      <svg viewBox="0 0 180 104" aria-hidden="true">
+        <path d="M12 96 A 78 78 0 0 1 168 96" fill="none" stroke="rgba(238,243,230,0.14)" stroke-width="9" stroke-linecap="round"/>
+        <path id="gauge-fill" d="M12 96 A 78 78 0 0 1 168 96" fill="none" stroke="#e8b45a" stroke-width="9" stroke-linecap="round" stroke-dasharray="245 245" stroke-dashoffset="245"/>
+        <g id="gauge-ticks" stroke="rgba(238,243,230,0.25)" stroke-width="2"></g>
+      </svg>
+      <div id="speed"><b id="speed-value">0</b><span>km/h</span></div>
+      <div id="gear-row"><span>Gear</span><strong id="gear">N</strong></div>
+    </div>
+
+    <div class="hud-panel" id="hint"><b>WASD</b> drive · <b>Space</b> handbrake · <b>C</b> camera · <b>R</b> reset · <b>Esc</b> pause</div>
+    <div id="toasts" aria-live="polite"></div>
+
+    <div id="touch">
+      <button id="t-left" type="button" aria-label="Steer left">◀</button>
+      <button id="t-right" type="button" aria-label="Steer right">▶</button>
+      <button id="t-brake" type="button" aria-label="Brake and reverse">▼</button>
+      <button id="t-gas" type="button" aria-label="Accelerate">▲</button>
+    </div>
+  </div>
+
+  <section class="screen" id="menu">
+    <div class="sheet">
+      <p class="eyebrow">Damp · Trail 07</p>
+      <h1 class="title">Offroad<br><span>Explorer</span></h1>
+      <p class="subtitle">A quiet corner of pine forest, cut through with mud roads, a river and one very old bridge. Take a truck, follow the markers and see how far the trail goes.</p>
+      <div class="menu-actions">
+        <button class="btn primary" id="play" type="button">Drive</button>
+        <button class="btn" id="open-garage" type="button">Garage</button>
+        <button class="btn" id="open-settings" type="button">Settings</button>
+      </div>
+      <div class="best-row">
+        <div><b id="menu-coins">0</b>Coins</div>
+        <div><b id="menu-vehicle">Dingo 4x4</b>Vehicle</div>
+        <div><b id="menu-distance">0.0 km</b>Driven</div>
+        <div><b id="menu-best">—</b>Best run</div>
+      </div>
+      <div class="menu-foot">
+        <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> drive</span>
+        <span><kbd>Space</kbd> handbrake</span>
+        <span><kbd>C</kbd> camera</span>
+        <span><kbd>R</kbd> reset</span>
+        <span><b>Collect coins, find checkpoints.</b></span>
+      </div>
+    </div>
+  </section>
+
+  <section class="screen" id="garage" hidden>
+    <div class="sheet">
+      <div class="panel-head">
+        <div>
+          <h2>Garage</h2>
+          <p>Three trucks, three ways to get stuck. Coins unlock the bigger ones.</p>
+        </div>
+        <button class="close-x" id="garage-close" type="button" aria-label="Close garage">×</button>
+      </div>
+      <div class="garage-list" id="garage-list"></div>
+      <p class="screen-note">Coins are earned by finding them along the trail and by reaching checkpoints. Progress is saved in this browser.</p>
+    </div>
+  </section>
+
+  <section class="screen" id="settings" hidden>
+    <div class="sheet slim">
+      <div class="panel-head">
+        <div>
+          <h2>Settings</h2>
+          <p>Tune the ride, not the truck.</p>
+        </div>
+        <button class="close-x" id="settings-close" type="button" aria-label="Close settings">×</button>
+      </div>
+      <div class="setting">
+        <label for="set-quality">Graphics<small>High adds sun shadows and fuller ground detail.</small></label>
+        <select id="set-quality">
+          <option value="high">High</option>
+          <option value="low">Low</option>
+        </select>
+      </div>
+      <div class="setting">
+        <label for="set-camera">Camera distance<small>How far the chase camera sits behind the truck.</small></label>
+        <input id="set-camera" type="range" min="6" max="13" step="0.5" value="9.5">
+      </div>
+      <div class="setting">
+        <label for="set-steer">Steering sensitivity<small>Higher makes the wheel answer quicker.</small></label>
+        <input id="set-steer" type="range" min="0.7" max="1.5" step="0.05" value="1">
+      </div>
+      <div class="setting">
+        <label for="set-sound">Sound<small>Engine, tyres and pickups.</small></label>
+        <label class="switch"><input id="set-sound" type="checkbox" checked> On</label>
+      </div>
+      <div class="setting">
+        <label for="set-reset">Save data<small>Coins, trucks and trail progress in this browser.</small></label>
+        <button class="btn" id="reset-save" type="button">Reset progress</button>
+      </div>
+      <p class="screen-note">Escape pauses the game. On a phone, use the buttons at the bottom of the screen.</p>
+    </div>
+  </section>
+
+  <section class="screen" id="pause" hidden>
+    <div class="sheet slim">
+      <div class="panel-head">
+        <div>
+          <h2>Paused</h2>
+          <p>The forest can wait.</p>
+        </div>
+      </div>
+      <div class="best-row" style="margin-top:0;margin-bottom:18px">
+        <div><b id="pause-distance">0 m</b>This trip</div>
+        <div><b id="pause-coins">0</b>Coins</div>
+      </div>
+      <div class="menu-actions" style="margin-top:0">
+        <button class="btn primary" id="resume" type="button">Resume</button>
+        <button class="btn" id="pause-garage" type="button">Garage</button>
+        <button class="btn" id="pause-settings" type="button">Settings</button>
+        <button class="btn ghost" id="quit" type="button">Leave trail</button>
+      </div>
+    </div>
+  </section>
+
+  <div id="boot">
+    <div class="brand">Offroad Explorer</div>
+    <div class="bar"><i id="boot-bar"></i></div>
+    <p id="boot-text">Laying the trail…</p>
+  </div>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "../../vendor/three/three.module.js",
+    "three/addons/": "../../vendor/three/"
+  }
+}
+</script>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

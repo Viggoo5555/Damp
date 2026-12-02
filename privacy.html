@@ -10,13 +10,6 @@
   <link rel="preload" href="fonts/schibsted-grotesk.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/big-shoulders-display.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
-  <script>
-    // The same saved theme as the catalogue, worn before the first frame.
-    try {
-      var savedTheme = JSON.parse(localStorage.getItem("damp-coins-v1"));
-      if (savedTheme && savedTheme.theme) document.documentElement.setAttribute("data-theme", savedTheme.theme);
-    } catch (error) { /* storage off */ }
-  </script>
 </head>
 <body>
   <a class="skip" href="#main">Spring til indholdet</a>
@@ -36,8 +29,7 @@
 
     <h2>Data der gemmes i din browser</h2>
     <p>Spillet husker lokalt på din enhed, hvilke spil du sidst har åbnet, hvordan du sorterer listen, og hvilket sprog du har valgt. Det ligger i din browsers localStorage under navnene <code>damp-recent</code>, <code>damp-sort</code> og <code>damp.lang</code> og sendes ikke til os.</p>
-    <p>Dine temamønter og de temaer, du har købt, ligger også kun på din enhed, i <code>damp-coins-v1</code>. Mønterne tjenes ved at spille, har ingen reel værdi og kan ikke veksles til penge eller overføres til andre.</p>
-    <p>Du kan slette det hele ved at rydde browserens webstedsdata. Så starter du forfra med standardtemaet og nul mønter.</p>
+    <p>Du kan slette det hele ved at rydde browserens webstedsdata. Så starter du forfra med standardindstillingerne.</p>
 
     <h2>Konto</h2>
     <p>Hvis du vælger at logge ind, bruges en konto hos Google Firebase til at gemme din e-mailadresse og dine gemte resultater, så de kan vises på tværs af enheder. Uden en konto gemmes der ikke noget om dig på vores servere.</p>
@@ -59,9 +51,6 @@
   <footer class="wrap foot">&copy; <span id="year"></span> Damp</footer>
   <script>
     document.getElementById("year").textContent = new Date().getFullYear();
-    // Keep the browser's own chrome in the same key as the page
-    var themeColor = getComputedStyle(document.documentElement).getPropertyValue("--deep").trim();
-    if (themeColor) document.querySelector('meta[name="theme-color"]').setAttribute("content", themeColor);
   </script>
 </body>
 </html>

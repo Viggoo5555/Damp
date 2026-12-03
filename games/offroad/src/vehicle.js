@@ -86,6 +86,14 @@ export class Vehicle {
     this._prevFwd = 0;
     this._lastPosition = new THREE.Vector3();
     this._ray = null;
+    // Crash state: how bent the truck is (0..1), whether the engine is dead,
+    // and the velocity the tyres left it with, so postStep() can tell a hit
+    // from ordinary suspension work.
+    this.damage = 0;
+    this.wrecked = false;
+    this.crashCount = 0;
+    this._crashCooldown = 0;
+    this._preVel = { x: 0, y: 0, z: 0 };
 
     this._create(specId, spawn);
   }
@@ -291,7 +299,8 @@ export class Vehicle {
     // from speed must not also command engine torque.
     const wantsDrive = this.gearIndex === -1 ? input.throttle < 0 : input.throttle > 0;
     const throttle = this._shiftTimer > 0 || !wantsDrive ? 0 : Math.abs(input.throttle);
-    const maxTorque = this._torqueAt(this.rpm);
+    // Crash damage costs compression: a bent truck pulls less.
+    const maxTorque = this._torqueAt(this.rpm) * (1 - 0.55 * this.damage);
     let engineTorque = throttle * maxTorque;
 
     // Nitro is an overboost on top of the engine's own torque curve. The
@@ -315,6 +324,9 @@ export class Vehicle {
   update(dt, input) {
     const s = this.specData;
     const d = this.drivetrain;
+
+    // A wrecked truck still rolls and steers, but the engine is dead.
+    if (this.wrecked) input = { ...input, throttle: 0, boost: false, handbrake: true };
 
     const speed = this.forwardSpeed;
     const absSpeed = Math.abs(speed);
@@ -438,7 +450,10 @@ export class Vehicle {
         const surface = this.world.surfaceAt(_point.x, _point.z);
         if (i === 0) this.surface = surface;
         const mu = s.grip * 1.05 * (SURFACE_GRIP[surface] || 1);
-        const lateralScale = input.handbrake && i > 1 ? 0.45 : 1;
+        // The handbrake only takes a little lateral grip on top of what the
+        // locked wheels already lose through the friction ellipse; the old
+        // 0.45 multiplier double-counted it and span the truck on the spot.
+        const lateralScale = input.handbrake && i > 1 ? 0.78 : 1;
         const denom = Math.max(Math.abs(vLong), 2.4);
         const maxF = mu * load;
         const peak = this._tyrePeak;
@@ -449,7 +464,7 @@ export class Vehicle {
         // commanding slip still puts the force through the slip-ratio curve, so
         // the grip limit and wheelspin past the peak behave as described.
         const brakeT = input.handbrake
-          ? (c.front ? 0 : s.brakeForce * 14)
+          ? (c.front ? 0 : s.brakeForce * 9)
           : brakeTorque;
         const wantF = this.driveTorquePerWheel / R;
         let slipCmd = 0;
@@ -506,7 +521,7 @@ export class Vehicle {
     _vel.set(linvel.x, 0, linvel.z);
     const vmag = _vel.length();
     if (vmag > 0.05) {
-      const resist = this.Cdrag * vmag * vmag + this.Crr * vmag;
+      const resist = this.Cdrag * (1 + this.damage * 0.5) * vmag * vmag + this.Crr * vmag;
       _force.copy(_vel).multiplyScalar((-resist / vmag) * dt);
       this.body.applyImpulse(_force, true);
     }
@@ -558,6 +573,16 @@ export class Vehicle {
       }, true);
     }
 
+    // Yaw damping. Once the rear axle lets go, nothing in the tyre model slows
+    // the rotation, so a handbrake pull used to spin the truck past recovery in
+    // one hit. Real cars scrub that off through the rear contact patches; this
+    // ramps in past 0.6 rad/s so ordinary cornering is untouched.
+    if (this.wheelContact >= 3 && Math.abs(ang.y) > 0.6) {
+      const excess = Math.min(2, Math.abs(ang.y) - 0.6);
+      const damp = s.mass * (0.35 + 1.1 * excess) * excess * dt;
+      this.body.applyTorqueImpulse({ x: 0, y: -Math.sign(ang.y) * damp, z: 0 }, true);
+    }
+
     if (this.upDot < 0.25) this.rolloverTime += dt;
     else this.rolloverTime = 0;
 
@@ -565,6 +590,65 @@ export class Vehicle {
     this.spec.lights.brake.forEach((m) => {
       m.material.emissiveIntensity = brakeOn ? 2.4 : 0.3;
     });
+
+    // The velocity the tyres left the truck with. postStep() compares it with
+    // what the solver returns, so contact forces show up as a crash.
+    const pv = this.body.linvel();
+    this._preVel.x = pv.x;
+    this._preVel.y = pv.y;
+    this._preVel.z = pv.z;
+  }
+
+  /**
+   * Collision response, called straight after physics.step(). The tyres can only
+   * change the chassis velocity by a fraction of a m/s per step, so anything
+   * bigger came from the solver pushing back against terrain, rock or tree.
+   * Returns null, or { severity, dv, speed, damage, wrecked, point, normal }.
+   */
+  postStep() {
+    this._crashCooldown = Math.max(0, this._crashCooldown - 1 / 60);
+    const v = this.body.linvel();
+    const dvx = v.x - this._preVel.x;
+    const dvy = v.y - this._preVel.y;
+    const dvz = v.z - this._preVel.z;
+    const dv = Math.hypot(dvx, dvy, dvz);
+    if (dv < 2.4 || this._crashCooldown > 0) return null;
+
+    const travelling = Math.hypot(this._preVel.x, this._preVel.z);
+    const severity = clamp((dv - 2.4) / 13, 0, 1);
+    this._crashCooldown = 0.4;
+    this.crashCount++;
+
+    // The contact is on the side the truck was travelling towards; the normal
+    // points from whatever it hit back into the truck, so panels dent inward.
+    const t = this.body.translation();
+    const q = this.body.rotation();
+    const reach = this.specData.body.l / 2 - 0.1;
+    const hs = travelling || 1;
+    const normal = { x: -dvx / dv, y: -dvy / dv, z: -dvz / dv };
+    const point = {
+      x: t.x + (this._preVel.x / hs) * reach,
+      y: t.y - 0.05,
+      z: t.z + (this._preVel.z / hs) * reach,
+    };
+
+    this.damage = clamp(this.damage + severity * 0.5, 0, 1);
+    if (severity > 0.1) {
+      // Dents are placed in the chassis frame, not world space: the visual model
+      // follows the physics a frame behind, so a world point would land on the
+      // wrong panel (or miss the truck entirely) at speed.
+      _q.set(q.x, q.y, q.z, q.w).invert();
+      _dir.set(normal.x, normal.y, normal.z).applyQuaternion(_q);
+      _vel.set(this._preVel.x / hs, 0, this._preVel.z / hs).applyQuaternion(_q);
+      this.model.dent?.(
+        { x: _vel.x * reach, y: -0.05, z: _vel.z * reach },
+        { x: _dir.x, y: _dir.y, z: _dir.z },
+        severity,
+      );
+    }
+    if (this.damage >= 0.999 && !this.wrecked) this.wrecked = true;
+
+    return { severity, dv, speed: travelling * 3.6, damage: this.damage, wrecked: this.wrecked, point, normal };
   }
 
   _ensureRay() {
@@ -619,6 +703,13 @@ export class Vehicle {
     const q = this.body.rotation();
     _q.set(q.x, q.y, q.z, q.w);
 
+    // Bent chassis: the body sags on its mounts and leans as the damage adds up.
+    if (this.model.body) {
+      const bent = Math.min(1, this.damage);
+      this.model.body.position.y = -bent * 0.07;
+      this.model.body.rotation.z = bent * 0.055;
+    }
+
     for (let i = 0; i < 4; i++) {
       const c = this.connections[i];
       const wheel = this.model.wheels[i];
@@ -672,6 +763,11 @@ export class Vehicle {
     this._aLong = 0;
     this._prevFwd = 0;
     this.rpm = this.drivetrain ? this.drivetrain.idle : 900;
+    this.damage = 0;
+    this.wrecked = false;
+    this._crashCooldown = 0;
+    this._preVel.x = 0; this._preVel.y = 0; this._preVel.z = 0;
+    this.model.repair?.();
     this.wheelOmega.fill(0);
     this.wheelLoad.fill(0);
     this._lastPosition.set(x, y, z);

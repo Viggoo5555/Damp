@@ -90,6 +90,8 @@ const ui = {
   gear: $('gear'),
   boostRow: $('boost-row'),
   boostFill: $('boost-fill'),
+  hullRow: $('hull-row'),
+  hullFill: $('hull-fill'),
   gaugeFill: $('gauge-fill'),
   gaugeTicks: $('gauge-ticks'),
   cpKicker: $('cp-kicker'),
@@ -248,6 +250,42 @@ class Sound {
     osc.start(t);
     osc.stop(t + 0.32);
   }
+
+  /** Sheet metal folding: a filtered noise crack over a deep thump. */
+  crash(severity = 0.5) {
+    if (!this.ready || !this.enabled) return;
+    const ctx = this.ctx;
+    const t = ctx.currentTime;
+    const s = Math.min(1, Math.max(0.15, severity));
+    const dur = 0.3 + s * 0.45;
+    const buf = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * dur), ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < data.length; i++) {
+      const f = 1 - i / data.length;
+      data[i] = (Math.random() * 2 - 1) * f * f;
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const band = ctx.createBiquadFilter();
+    band.type = 'bandpass';
+    band.frequency.value = 800 + s * 1100;
+    band.Q.value = 0.85;
+    const g = ctx.createGain();
+    g.gain.value = 0.18 + s * 0.5;
+    src.connect(band).connect(g).connect(this.master);
+    src.start(t);
+
+    const osc = ctx.createOscillator();
+    const og = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(150, t);
+    osc.frequency.exponentialRampToValueAtTime(38, t + 0.24 + s * 0.2);
+    og.gain.setValueAtTime(0.26 + s * 0.34, t);
+    og.gain.exponentialRampToValueAtTime(0.0001, t + 0.3 + s * 0.3);
+    osc.connect(og).connect(this.master);
+    osc.start(t);
+    osc.stop(t + 0.7 + s * 0.4);
+  }
 }
 
 const sound = new Sound(save.settings.sound);
@@ -284,10 +322,15 @@ let previewCache = null;
 let settingsReturn = 'menu';
 let garageReturn = 'menu';
 let clickSuppress = 0;
-let collisionCooldown = 0;
 let boostFuel = 1;
 let boosting = false;
 let airTime = 0;
+let camShake = 0;
+let smokeTimer = 0;
+let wreckAnnounced = false;
+let sparks = null;
+let smoke = null;
+let debris = null;
 
 const collected = new Set(save.collected);
 const discovered = new Set(save.discovered);
@@ -345,6 +388,7 @@ async function init() {
 
   buildClouds();
   buildDust();
+  buildBursts();
   buildCheckpointMarker();
   populateMenu();
 
@@ -452,6 +496,114 @@ function buildDust() {
   dust = { points, parts, cursor: 0, timer: 0 };
 }
 
+/* Impact debris: hot sparks off metal and grey engine smoke once the truck is
+ * beaten up. Two pooled Points systems, nothing allocated per hit. */
+function buildBursts() {
+  // Soft round sprite, so smoke reads as puffs rather than squares.
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 64;
+  const cctx = canvas.getContext('2d');
+  const grad = cctx.createRadialGradient(32, 32, 1, 32, 32, 31);
+  grad.addColorStop(0, 'rgba(255,255,255,1)');
+  grad.addColorStop(0.45, 'rgba(255,255,255,0.5)');
+  grad.addColorStop(1, 'rgba(255,255,255,0)');
+  cctx.fillStyle = grad;
+  cctx.fillRect(0, 0, 64, 64);
+  const puffTex = new THREE.CanvasTexture(canvas);
+
+  const make = (count, size, color, additive, opacity) => {
+    const geo = new THREE.BufferGeometry();
+    const positions = new Float32Array(count * 3).fill(-9999);
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    const mat = new THREE.PointsMaterial({
+      map: puffTex, color, size, transparent: true, opacity, depthWrite: false,
+      sizeAttenuation: true, alphaTest: 0.01,
+      blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
+    });
+    const points = new THREE.Points(geo, mat);
+    points.frustumCulled = false;
+    scene.add(points);
+    const parts = [];
+    for (let i = 0; i < count; i++) parts.push({ life: 0, max: 1, x: 0, y: -9999, z: 0, vx: 0, vy: 0, vz: 0 });
+    return { points, parts, cursor: 0 };
+  };
+  sparks = make(44, 0.3, 0xffb45a, true, 0.95);
+  smoke = make(80, 1.35, 0x6f6a62, false, 0.5);
+  debris = make(40, 0.34, 0x2a2521, false, 0.95);
+}
+
+function burstSparks(point, normal, severity) {
+  if (!sparks) return;
+  const n = Math.round(6 + severity * 18);
+  for (let i = 0; i < n; i++) {
+    const p = sparks.parts[sparks.cursor++ % sparks.parts.length];
+    const push = 2 + severity * 8;
+    p.x = point.x + (Math.random() - 0.5) * 0.5;
+    p.y = point.y + 0.15 + Math.random() * 0.4;
+    p.z = point.z + (Math.random() - 0.5) * 0.5;
+    p.vx = normal.x * push * (0.4 + Math.random()) + (Math.random() - 0.5) * 3;
+    p.vy = 1.4 + Math.random() * 3 + severity * 2;
+    p.vz = normal.z * push * (0.4 + Math.random()) + (Math.random() - 0.5) * 3;
+    p.life = p.max = 0.2 + Math.random() * 0.45;
+  }
+  // Body trim and paint flake off with it.
+  if (debris) {
+    const chunks = Math.round(2 + severity * 8);
+    for (let i = 0; i < chunks; i++) {
+      const p = debris.parts[debris.cursor++ % debris.parts.length];
+      p.x = point.x + (Math.random() - 0.5) * 0.7;
+      p.y = point.y + Math.random() * 0.5;
+      p.z = point.z + (Math.random() - 0.5) * 0.7;
+      p.vx = normal.x * (1 + Math.random() * 4) + (Math.random() - 0.5) * 4;
+      p.vy = 2 + Math.random() * 4;
+      p.vz = normal.z * (1 + Math.random() * 4) + (Math.random() - 0.5) * 4;
+      p.life = p.max = 0.7 + Math.random() * 0.8;
+    }
+  }
+}
+
+function updateBursts(dt) {
+  const step = (sys, accelY, drag) => {
+    if (!sys) return;
+    const pos = sys.points.geometry.attributes.position.array;
+    for (let i = 0; i < sys.parts.length; i++) {
+      const p = sys.parts[i];
+      if (p.life <= 0) { pos[i * 3 + 1] = -9999; continue; }
+      p.life -= dt;
+      if (p.life <= 0) { pos[i * 3 + 1] = -9999; continue; }
+      p.vy += accelY * dt;
+      p.vx -= p.vx * drag * dt;
+      p.vz -= p.vz * drag * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.z += p.vz * dt;
+      pos[i * 3] = p.x;
+      pos[i * 3 + 1] = p.y;
+      pos[i * 3 + 2] = p.z;
+    }
+    sys.points.geometry.attributes.position.needsUpdate = true;
+  };
+  step(sparks, -16, 0.9);
+  step(debris, -18, 0.5);
+  step(smoke, 1.1, 1.3);
+}
+
+/** A hit came back from vehicle.postStep(): make it felt and seen. */
+function handleCrash(e) {
+  if (e.severity > 0.08) {
+    sound.crash(e.severity);
+    camShake = Math.min(0.95, camShake + e.severity * 0.85);
+    burstSparks(e.point, e.normal, e.severity);
+  }
+  if (e.severity > 0.4) {
+    toast(`<b>Crunch</b> ${Math.round(e.speed)} km/h · hull ${Math.round((1 - e.damage) * 100)}%`);
+  }
+  if (e.wrecked && !wreckAnnounced) {
+    wreckAnnounced = true;
+    toast('<b>Truck wrecked</b> · press R to repair');
+  }
+}
+
 function buildCheckpointMarker() {
   const geo = new THREE.OctahedronGeometry(1.5, 0);
   const mat = new THREE.MeshStandardMaterial({
@@ -484,14 +636,28 @@ function chaseDesired(outPos, outLook) {
     return;
   }
 
+  // Chase the direction of travel, not just the nose. Hammering the handbrake
+  // used to whip the camera round with the body, which made the truck look like
+  // it was pivoting on a post; blending towards the course lets a slide read as
+  // the truck swinging out while it keeps moving the way it was going.
+  const follow = fwd.clone().setY(0).normalize();
+  const vel = vehicle.body.linvel();
+  const ground = Math.hypot(vel.x, vel.z);
+  if (ground > 4) {
+    const course = new THREE.Vector3(vel.x / ground, 0, vel.z / ground);
+    const slip = Math.acos(THREE.MathUtils.clamp(follow.dot(course), -1, 1));
+    const blend = Math.min(0.72, (slip / 0.7) * 0.72) * Math.min(1, (ground - 4) / 9);
+    follow.lerp(course, blend).normalize();
+  }
+
   const dist = camDistance * modeConf.dist;
   const height = 2.6 + dist * 0.2 * modeConf.height;
   outPos.copy(p)
-    .addScaledVector(fwd, -dist)
+    .addScaledVector(follow, -dist)
     .addScaledVector(right, vehicle.steerAngle * -0.6 + input.steer * 0.2)
     .add(new THREE.Vector3(0, height + speedRatio * 0.3, 0));
 
-  outLook.copy(p).addScaledVector(fwd, 7 + speedRatio * 3).add(new THREE.Vector3(0, 1.35, 0));
+  outLook.copy(p).addScaledVector(follow, 7 + speedRatio * 3).add(new THREE.Vector3(0, 1.35, 0));
 }
 
 function updateChaseCamera(dt) {
@@ -515,14 +681,24 @@ function updateChaseCamera(dt) {
   // Slight, speed-dependent shake for rough surfaces.
   const rough = vehicle.surface === 'mud' || vehicle.surface === 'gravel' ? 1 : 0.35;
   const speed = vehicle.speedKmh;
-  const shake = Math.min(0.06, speed * 0.0016) * rough;
+  let shake = Math.min(0.06, speed * 0.0016) * rough;
   const t = performance.now() / 1000;
+
+  // Crash shake: a hard blow throws the lens around for a moment.
+  camShake = Math.max(0, camShake - dt * 2.4);
+  const punch = camShake * camShake;
+  shake += punch * 0.22;
+
   camera.position.set(
-    cameraPos.x + Math.sin(t * 19) * shake,
-    cameraPos.y + Math.sin(t * 23 + 2) * shake * 0.7,
-    cameraPos.z + Math.cos(t * 17) * shake,
+    cameraPos.x + Math.sin(t * 19) * shake + Math.sin(t * 57) * punch * 0.5,
+    cameraPos.y + Math.sin(t * 23 + 2) * shake * 0.7 + Math.cos(t * 71) * punch * 0.4,
+    cameraPos.z + Math.cos(t * 17) * shake + Math.cos(t * 61) * punch * 0.5,
   );
-  camera.lookAt(cameraLook);
+  camera.lookAt(
+    cameraLook.x + Math.sin(t * 47) * punch * 0.35,
+    cameraLook.y + Math.cos(t * 53) * punch * 0.3,
+    cameraLook.z + Math.cos(t * 43) * punch * 0.35,
+  );
 
   const targetFov = 60 + Math.min(9, speed * 0.13) + (boosting ? 5 : 0);
   camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 3);
@@ -749,6 +925,8 @@ function bindUi() {
 }
 
 function resetVehicle() {
+  camShake = 0;
+  wreckAnnounced = false;
   const cp = world.checkpoints[nextCp - 1];
   if (nextCp > 0 && cp) {
     vehicle.respawnAtCheckpoint(cp);
@@ -794,6 +972,8 @@ function startGame() {
   lastOdo = 0;
   boostFuel = 1;
   airTime = 0;
+  camShake = 0;
+  wreckAnnounced = false;
   vehicle.respawn(world.spawn.x, world.spawn.y, world.spawn.z, world.spawn.yaw);
   camMode = 0;
   snapCameraToChase();
@@ -1227,7 +1407,6 @@ function hitCheckpoint(cp) {
 
 function updateGameplay(dt) {
   const p = vehicle.position;
-  collisionCooldown = Math.max(0, collisionCooldown - dt);
 
   // Deep water recovery: don't let the truck drive around on the lake bed.
   if (p.y < world.waterY - 0.35) {
@@ -1310,16 +1489,28 @@ function updateGameplay(dt) {
     toast('Truck recovered');
   }
 
-  // Collision thud on sudden stops
-  const speed = vehicle.speedKmh;
-  if (collisionCooldown === 0 && speed < 4 && vehicle._lastSpeed > 32) {
-    sound.thud();
-    collisionCooldown = 0.6;
+  // Damage smokes: a bent truck starts to cook, a wrecked one pours it out.
+  if (vehicle.damage > 0.32) {
+    smokeTimer -= dt;
+    if (smokeTimer <= 0) {
+      smokeTimer = vehicle.wrecked ? 0.05 : 0.1 + (1 - vehicle.damage) * 0.55;
+      const off = new THREE.Vector3(0, 0.62, getVehicleSpec(save.selected).body.l / 2 - 0.6)
+        .applyQuaternion(vehicle.body.rotation());
+      const p = vehicle.position;
+      const part = smoke.parts[smoke.cursor++ % smoke.parts.length];
+      part.x = p.x + off.x;
+      part.y = p.y + off.y;
+      part.z = p.z + off.z;
+      part.vx = (Math.random() - 0.5) * 0.8;
+      part.vy = 0.8 + Math.random() * 0.9;
+      part.vz = (Math.random() - 0.5) * 0.8;
+      part.life = part.max = 1.4 + Math.random() * 1.2;
+    }
   }
-  vehicle._lastSpeed = speed;
 
   // Dust from the rear wheels
   updateDust(dt);
+  updateBursts(dt);
 
   // Marker over the next gate
   if (!challengeDone && nextCp < world.checkpoints.length) {
@@ -1404,6 +1595,12 @@ function updateHud(force = false) {
   ui.gaugeFill.setAttribute('stroke-dashoffset', String(245 * (1 - ratio)));
   ui.coins.textContent = save.coins.toLocaleString();
   ui.distance.textContent = `${Math.round(trip)} m`;
+  if (ui.hullFill) {
+    const hull = Math.max(0, 1 - vehicle.damage);
+    ui.hullFill.style.width = `${Math.round(hull * 100)}%`;
+    ui.hullRow?.classList.toggle('is-hurt', hull < 0.55 && hull > 0);
+    ui.hullRow?.classList.toggle('is-wrecked', hull <= 0.001);
+  }
 
   if (nextCp >= world.checkpoints.length) {
     ui.cpKicker.textContent = 'Trail cleared';
@@ -1580,6 +1777,8 @@ function frame(now) {
       input.boost = boosting;
       vehicle.update(STEP, mode === 'playing' ? input : { throttle: 0, steer: 0, handbrake: true });
       physics.step();
+      const crash = vehicle.postStep();
+      if (crash && mode === 'playing') handleCrash(crash);
       accumulator -= STEP;
       steps++;
     }

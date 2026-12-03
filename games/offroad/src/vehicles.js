@@ -799,6 +799,85 @@ function upgradeCarMaterials(root) {
   });
 }
 
+/*
+ * Crash damage. The Blender body is one mesh per material, so panels cannot be
+ * detached; instead the sheet metal is pushed in around the impact point. Every
+ * vertex keeps a copy of its rest position, so repeated hits on the same corner
+ * deepen one dent instead of walks and a reset restores the shape exactly.
+ */
+const DENT_RADIUS = 0.56;
+const DENT_DEPTH = 0.34;
+const DENT_CAP = 0.21;
+const _dentPoint = new THREE.Vector3();
+const _dentNormal = new THREE.Vector3();
+const _dentMatrix = new THREE.Matrix3();
+const _dentRootInv = new THREE.Matrix4();
+const _dentRel = new THREE.Matrix4();
+
+function makeDenter(scene) {
+  const entries = [];
+  scene.traverse((o) => {
+    if (!o.isMesh || !o.geometry || !o.geometry.attributes.position) return;
+    const name = (o.material && o.material.name || '').toLowerCase();
+    if (name.includes('glass') || name.includes('light') || name.includes('amber') || name.includes('rubber')) return;
+    // Cloned per truck: gltf.scene.clone(true) shares geometry between the
+    // garage preview and the one on the trail.
+    o.geometry = o.geometry.clone();
+    const pos = o.geometry.attributes.position;
+    entries.push({ mesh: o, pos, rest: Float32Array.from(pos.array), dent: new Float32Array(pos.count) });
+  });
+  return { entries };
+}
+
+function dentBody(denter, root, point, normal, severity) {
+  if (!denter || !root) return;
+  // point/normal arrive in chassis space; each mesh's transform relative to the
+  // chassis is fixed, so the dent lands on the right panel even mid-frame.
+  root.updateWorldMatrix(true, false);
+  _dentRootInv.copy(root.matrixWorld).invert();
+  const depth = DENT_DEPTH * Math.min(1, Math.max(0, severity));
+  for (const entry of denter.entries) {
+    const { mesh, pos, rest, dent } = entry;
+    mesh.updateWorldMatrix(true, false);
+    _dentRel.multiplyMatrices(_dentRootInv, mesh.matrixWorld);
+    _dentPoint.set(point.x, point.y, point.z).applyMatrix4(_dentRel);
+    _dentMatrix.getNormalMatrix(_dentRel);
+    _dentNormal.set(normal.x, normal.y, normal.z).applyMatrix3(_dentMatrix).normalize();
+    const arr = pos.array;
+    let touched = false;
+    for (let i = 0; i < pos.count; i++) {
+      const dx = rest[i * 3] - _dentPoint.x;
+      const dy = rest[i * 3 + 1] - _dentPoint.y;
+      const dz = rest[i * 3 + 2] - _dentPoint.z;
+      const d2 = dx * dx + dy * dy + dz * dz;
+      if (d2 > DENT_RADIUS * DENT_RADIUS) continue;
+      const fall = 1 - Math.sqrt(d2) / DENT_RADIUS;
+      const add = Math.min(depth * fall * Math.sqrt(fall), DENT_CAP - dent[i]);
+      if (add <= 0.0004) continue;
+      dent[i] += add;
+      arr[i * 3] = rest[i * 3] + _dentNormal.x * dent[i];
+      arr[i * 3 + 1] = rest[i * 3 + 1] + _dentNormal.y * dent[i];
+      arr[i * 3 + 2] = rest[i * 3 + 2] + _dentNormal.z * dent[i];
+      touched = true;
+    }
+    if (!touched) continue;
+    pos.needsUpdate = true;
+    mesh.geometry.computeVertexNormals();
+    mesh.geometry.computeBoundingSphere();
+  }
+}
+
+function repairBody(denter) {
+  if (!denter) return;
+  for (const entry of denter.entries) {
+    entry.pos.array.set(entry.rest);
+    entry.dent.fill(0);
+    entry.pos.needsUpdate = true;
+    entry.mesh.geometry.computeVertexNormals();
+    entry.mesh.geometry.computeBoundingSphere();
+  }
+}
+
 function applyDetailedModel(model, gltf) {
   const scene = gltf.scene.clone(true);
   upgradeCarMaterials(scene);
@@ -844,6 +923,10 @@ function applyDetailedModel(model, gltf) {
   body.add(scene);
   model.root.add(body);
   for (const w of wheels) model.root.add(w.group);
+
+  const denter = makeDenter(scene);
+  model.dent = (point, normal, severity) => dentBody(denter, model.root, point, normal, severity);
+  model.repair = () => repairBody(denter);
 
   model.body = body;
   model.wheels = wheels;

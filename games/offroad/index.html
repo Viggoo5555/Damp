@@ -387,6 +387,12 @@
   #boost-row i b { display: block; width: 100%; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #8fd0dc, #e8b45a); transition: width 0.12s linear; }
   #boost-row.is-hot { color: var(--amber); }
   #boost-row.is-hot i b { background: var(--amber); box-shadow: 0 0 10px rgba(232, 180, 90, 0.85); }
+  #hull-row { display: flex; align-items: center; gap: 8px; margin-top: 6px; color: var(--muted); font-size: 0.52rem; letter-spacing: 0.14em; text-transform: uppercase; }
+  #hull-row i { flex: 1; height: 4px; border-radius: 99px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+  #hull-row i b { display: block; width: 100%; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #e3785f, #d9b46a 45%, #8cbc68); transition: width 0.18s ease-out; }
+  #hull-row.is-hurt { color: #e0a072; }
+  #hull-row.is-wrecked { color: #e3785f; }
+  #hull-row.is-wrecked i b { background: #e3785f; box-shadow: 0 0 10px rgba(227, 120, 95, 0.7); }
   #gear { color: var(--amber); font-family: var(--display); font-size: 1.05rem; font-weight: 800; letter-spacing: 0.04em; }
 
   #hint {
@@ -544,6 +550,7 @@
       <div id="speed"><b id="speed-value">0</b><span>km/h</span></div>
       <div id="gear-row"><span>Gear</span><strong id="gear">N</strong></div>
       <div id="boost-row"><span>Nitro</span><i><b id="boost-fill"></b></i></div>
+      <div id="hull-row"><span>Hull</span><i><b id="hull-fill"></b></i></div>
     </div>
 
     <div class="hud-panel" id="hint"><b>WASD</b> drive · <b>Shift</b> nitro · <b>Space</b> handbrake · <b>C</b> camera · <b>R</b> reset · <b>Esc</b> pause</div>

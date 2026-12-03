@@ -1233,6 +1233,19 @@ function updateGameplay(dt) {
     return;
   }
 
+  // Short jump: falling into the river gap resets the truck. The terrain mesh
+  // is too coarse to guarantee a clean drop to the water here.
+  if (world.jump) {
+    const dj = Math.hypot(p.x - world.jump.x, p.z - world.jump.z);
+    if (dj < 11 && p.y < world.jump.y - 2.2) {
+      const start = world.jump.start;
+      vehicle.respawn(start.x, start.y, start.z, start.yaw);
+      snapCameraToChase();
+      toast('Short jump — line up and hit it faster');
+      return;
+    }
+  }
+
   // Coins
   for (const coin of world.coins) {
     if (coin.collected) continue;
@@ -1467,13 +1480,25 @@ function drawMinimap() {
     }
   });
 
-  // Bridge
+  // Ramps: small amber chevrons where the trail kicks up.
+  ctx.fillStyle = 'rgba(232,180,90,0.75)';
+  for (const r of world.ramps) {
+    ctx.beginPath();
+    ctx.moveTo(toX(r.x), toY(r.z) - 3.4);
+    ctx.lineTo(toX(r.x) + 2.9, toY(r.z) + 2.6);
+    ctx.lineTo(toX(r.x) - 2.9, toY(r.z) + 2.6);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // The river jump: a gap in the trail with a ramp on each lip.
+  const jump = world.jump;
   ctx.strokeStyle = 'rgba(238,243,230,0.6)';
-  ctx.lineWidth = 3;
-  const b = world.bridgePos;
+  ctx.lineWidth = 2.5;
   ctx.beginPath();
-  ctx.moveTo(toX(b.x) - 5, toY(b.y) + 5);
-  ctx.lineTo(toX(b.x) + 5, toY(b.y) - 5);
+  ctx.moveTo(toX(jump.x) - 6, toY(jump.z) + 4);
+  ctx.lineTo(toX(jump.x), toY(jump.z) - 5);
+  ctx.lineTo(toX(jump.x) + 6, toY(jump.z) + 4);
   ctx.stroke();
 
   // Player arrow

@@ -4,7 +4,7 @@ import { mergeGeometries } from 'three/addons/BufferGeometryUtils.js';
 /**
  * Procedural world: terrain, water, road, props and static colliders.
  * A map is generated from a seed at build time — trail loop, lake, river,
- * bridge, gradients, gates and props all come out of the seed — so a new seed
+ * river jump, gradients, gates and props all come out of the seed — so a new seed
  * is a new place to drive. Nothing here is loaded from disk.
  */
 
@@ -128,7 +128,7 @@ function baseHeight(x, z) {
 /* --------------------------- generation --------------------------- */
 
 /**
- * Build the whole layout for one seed: trail loop, lake, river, bridge,
+ * Build the whole layout for one seed: trail loop, lake, river, jump,
  * gradients, checkpoint and cabin spots. Nothing here touches the scene.
  */
 function generateMap(seed) {
@@ -175,8 +175,8 @@ function generateMap(seed) {
   map.lake.x = map.roadCenter.x + Math.cos(lakeAngle) * lakeDist;
   map.lake.z = map.roadCenter.y + Math.sin(lakeAngle) * lakeDist;
 
-  // Bridge on the stretch of loop furthest from the lake, so the river only
-  // crosses the trail once. Kept away from the spawn at sample 0.
+  // The river crossing sits on the stretch of loop furthest from the lake, so
+  // the river only crosses the trail once. Kept away from the spawn at sample 0.
   let bridgeIndex = 24;
   let bestScore = -1e9;
   for (let i = 24; i <= ROAD_SAMPLES - 24; i++) {
@@ -192,10 +192,9 @@ function generateMap(seed) {
     map.roadPoints[(bridgeIndex - 1 + ROAD_SAMPLES) % ROAD_SAMPLES],
   ).normalize();
 
-  // The deck is a straight slab, so pull the trail straight across it. With the
-  // road's natural curvature in place the driving line walked off the side of
-  // the bridge and into the gorge; ±3 samples are dead straight, then it eases
-  // back.
+  // The jump needs a straight run-up and a straight landing, so pull the trail
+  // straight across the crossing. ±3 samples are dead straight, then it eases
+  // back into the natural curve.
   {
     for (let k = -11; k <= 11; k++) {
       const i = (bridgeIndex + k + ROAD_SAMPLES) % ROAD_SAMPLES;
@@ -229,7 +228,7 @@ function generateMap(seed) {
   // always reaches the water line.
   map.lakeDepth = Math.max(13, terrainHeight(map.lake.x, map.lake.z) - WORLD.waterY + 8);
 
-  // River: lake -> bridge crossing -> off the map.
+  // River: lake -> crossing -> off the map.
   map.riverWidth = rr(6.8, 8.6);
   map.riverDepth = rr(12, 18);
   map.riverPoints = [];
@@ -275,9 +274,9 @@ function generateMap(seed) {
       map.roadH[i] = sum / 7;
     }
   }
-  // The bridge is one flat slab, so the road has to be level across it and ramp
-  // back to the banks either side. Leaving the grade in place put a wall at the
-  // bridge mouth and the trucks launched themselves into the gorge.
+  // Kicker and landing both sit on the trail, so the road has to be level
+  // across the crossing. Leaving the grade in place put a wall at the ramp
+  // mouth and the trucks launched themselves sideways.
   {
     const idx = (k) => (bridgeIndex + k + ROAD_SAMPLES) % ROAD_SAMPLES;
     // Sit the deck on the average of the two banks: the raw sample at the span
@@ -290,6 +289,7 @@ function generateMap(seed) {
       map.roadH[idx(-k)] = lerp(deckY, map.roadH[idx(-k)], t);
     }
   }
+  map.gorgeDepth = Math.max(16, map.roadH[bridgeIndex] - WORLD.waterY + 8);
   map.roadFrames = [];
   for (let i = 0; i < ROAD_SAMPLES; i++) {
     const p = map.roadPoints[i];
@@ -319,6 +319,11 @@ function generateMap(seed) {
   // Gates spread around the loop, first one a comfortable run from the spawn.
   map.checkpointIdx = [0.08, 0.305, 0.51, 0.72, 0.915]
     .map((f) => ((Math.round(f * ROAD_SAMPLES) + Math.floor(rr(-4, 5))) % ROAD_SAMPLES + ROAD_SAMPLES) % ROAD_SAMPLES)
+    // ...but never over the river jump, where a gate would be a wall.
+    .map((j) => {
+      const gap = Math.min(Math.abs(j - bridgeIndex), ROAD_SAMPLES - Math.abs(j - bridgeIndex));
+      return gap >= 6 ? j : (bridgeIndex + 9) % ROAD_SAMPLES;
+    })
     .sort((a, b) => a - b);
 
   // Cabins beside the trail, spread out and clear of the gates.
@@ -330,6 +335,37 @@ function generateMap(seed) {
     map.cabinIdx.push(i);
   }
   while (map.cabinIdx.length < 3) map.cabinIdx.push(24 + map.cabinIdx.length * 61);
+
+  // Ramps: evenly spread kickers, kept clear of gates, cabins and the jump.
+  // They sit on alternate sides of the trail and always face the direction of
+  // travel, so a lap can hit all of them without turning around.
+  map.rampIdx = [];
+  const RAMP_COUNT = 6;
+  for (let i = 0; i < RAMP_COUNT; i++) {
+    const target = Math.round((i + 0.5) * ROAD_SAMPLES / RAMP_COUNT);
+    let chosen = -1;
+    for (let d = 0; d < 80 && chosen < 0; d++) {
+      for (const cand of [target + d, target - d]) {
+        const j = ((cand % ROAD_SAMPLES) + ROAD_SAMPLES) % ROAD_SAMPLES;
+        const near = (list, gap) =>
+          list.some((k) => Math.min(Math.abs(k - j), ROAD_SAMPLES - Math.abs(k - j)) < gap);
+        if (near(map.checkpointIdx, 9) || near(map.cabinIdx, 9)) continue;
+        if (near(map.rampIdx.map((r) => r.idx), 11)) continue;
+        const bridgeGap = Math.min(Math.abs(map.bridgeIndex - j), ROAD_SAMPLES - Math.abs(map.bridgeIndex - j));
+        if (bridgeGap < 15) continue;
+        chosen = j;
+        break;
+      }
+    }
+    if (chosen < 0) continue;
+    map.rampIdx.push({
+      idx: chosen,
+      side: i % 2 === 0 ? 1 : -1,
+      length: 8.5 + rng() * 2.5,
+      height: 1.5 + rng() * 0.7,
+      width: 3.4,
+    });
+  }
 
   map.rand = mulberry32((s * 2654435761) >>> 0);
   M = map;
@@ -371,10 +407,10 @@ function heightAt(x, z) {
     h = lerp(h, near.frame.y, w);
   }
 
-  // A short, steep gorge under the wooden bridge.
+  // A short, steep gorge under the river jump.
   const dBridge = Math.hypot(x - M.bridgePos.x, z - M.bridgePos.y);
-  const gorge = 1 - smoothstep(11, 19, dBridge);
-  if (gorge > 0) h -= gorge * 15;
+  const gorge = 1 - smoothstep(3, 6, dBridge);
+  if (gorge > 0) h -= gorge * (M.gorgeDepth || 16);
 
   // Start clearing
   const spawn = M.roadFrames[0];
@@ -839,51 +875,6 @@ function buildCabin(seed) {
   return g;
 }
 
-function buildBridge(length = 30) {
-  const g = new THREE.Group();
-  const plankMat = new THREE.MeshStandardMaterial({ color: 0x7c5f3e, roughness: 0.94 });
-  const beamMat = new THREE.MeshStandardMaterial({ color: 0x53402b, roughness: 0.95 });
-  const width = 12;
-  const planks = 22;
-  for (let i = 0; i < planks; i++) {
-    const plank = new THREE.Mesh(new THREE.BoxGeometry(width, 0.18, length / planks - 0.06), plankMat);
-    plank.position.set(0, 0, -length / 2 + (i + 0.5) * (length / planks));
-    plank.rotation.y = (i % 3) * 0.006 - 0.006;
-    plank.castShadow = true;
-    plank.receiveShadow = true;
-    g.add(plank);
-  }
-  // Under-beams
-  for (const sx of [-width / 2 + 0.7, 0, width / 2 - 0.7]) {
-    const beam = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.4, length), beamMat);
-    beam.position.set(sx, -0.28, 0);
-    beam.castShadow = true;
-    g.add(beam);
-  }
-  // Rails
-  for (const sx of [-1, 1]) {
-    for (let i = 0; i < 7; i++) {
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1.1, 0.2), beamMat);
-      post.position.set(sx * (width / 2 - 0.2), 0.55, -length / 2 + 1.2 + i * ((length - 2.4) / 6));
-      post.castShadow = true;
-      g.add(post);
-    }
-    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, length - 1.4), plankMat);
-    rail.position.set(sx * (width / 2 - 0.2), 1.02, 0);
-    g.add(rail);
-  }
-  // Supports in the gorge
-  for (const sz of [-length / 2 + 3, length / 2 - 3]) {
-    for (const sx of [-width / 2 + 0.8, width / 2 - 0.8]) {
-      const pile = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 7, 6), beamMat);
-      pile.position.set(sx, -3.4, sz);
-      pile.castShadow = true;
-      g.add(pile);
-    }
-  }
-  return g;
-}
-
 function buildGate(n) {
   const g = new THREE.Group();
   const wood = new THREE.MeshStandardMaterial({ color: 0x6f5537, roughness: 0.9 });
@@ -928,6 +919,54 @@ function buildGate(n) {
     const beam = new THREE.Mesh(beamGeo, beamMat);
     beam.position.set(sx * 6.8, 16, 0);
     g.add(beam);
+  }
+  return g;
+}
+
+function buildRamp(length, height, width) {
+  const g = new THREE.Group();
+  const deckMat = new THREE.MeshStandardMaterial({ color: 0xa9814f, roughness: 0.9 });
+  const woodMat = new THREE.MeshStandardMaterial({ color: 0x6d5236, roughness: 0.94 });
+  const stripeMat = new THREE.MeshStandardMaterial({ color: 0xe8b45a, roughness: 0.75 });
+  const hw = width / 2, hl = length / 2;
+
+  // Wedge: front edge on the ground, back edge up in the air.
+  const verts = [
+    -hw, 0, -hl, hw, 0, -hl, hw, height, hl,
+    -hw, 0, -hl, hw, height, hl, -hw, height, hl,
+    // back face
+    -hw, height, hl, hw, height, hl, hw, 0, hl,
+    -hw, height, hl, hw, 0, hl, -hw, 0, hl,
+    // sides
+    -hw, 0, -hl, -hw, height, hl, -hw, 0, hl,
+    hw, 0, -hl, hw, 0, hl, hw, height, hl,
+    // bottom
+    -hw, 0, -hl, -hw, 0, hl, hw, 0, hl,
+    -hw, 0, -hl, hw, 0, hl, hw, 0, -hl,
+  ];
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+  geo.computeVertexNormals();
+  const deck = new THREE.Mesh(geo, deckMat);
+  deck.castShadow = true;
+  deck.receiveShadow = true;
+  g.add(deck);
+
+  // Side rails and painted chevrons so the kicker reads at speed.
+  const slope = Math.atan2(height, length);
+  for (const sx of [-1, 1]) {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.3, length), woodMat);
+    rail.position.set(sx * hw, height * 0.5 + 0.16, 0);
+    rail.rotation.x = -slope;
+    rail.castShadow = true;
+    g.add(rail);
+  }
+  for (let i = 0; i < 3; i++) {
+    const t = 0.36 + i * 0.22;
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(width * 0.8, 0.05, 0.3), stripeMat);
+    stripe.position.set(0, height * t + 0.03, -hl + length * t);
+    stripe.rotation.x = -slope;
+    g.add(stripe);
   }
   return g;
 }
@@ -1066,9 +1105,9 @@ export function buildWorld(scene, RAPIER, physicsWorld, seed = 1) {
     }
     for (let i = 0; i < N; i++) {
       const nearBridge = Math.min(Math.abs(i - BRIDGE_INDEX), N - Math.abs(i - BRIDGE_INDEX));
-      // Only leave the short span the bridge actually covers: any more and
-      // there is a hole between the last ribbon quad and the deck.
-      if (nearBridge <= 2) continue;
+      // Only leave the span the jump covers: any more and there is a hole
+      // between the last ribbon quad and the ramp lip.
+      if (nearBridge <= 1) continue;
       const a = i * 3;
       const b = ((i + 1) % N) * 3;
       idx.push(a, a + 1, b, a + 1, b + 1, b);
@@ -1097,7 +1136,7 @@ export function buildWorld(scene, RAPIER, physicsWorld, seed = 1) {
         ruts.push(f.x + nx * (off - 0.28), f.y + 0.115, f.z + nz * (off - 0.28));
         ruts.push(f.x + nx * (off + 0.28), f.y + 0.115, f.z + nz * (off + 0.28));
         const nearBridge = Math.min(Math.abs(i - BRIDGE_INDEX), N - Math.abs(i - BRIDGE_INDEX));
-        if (i < N && nearBridge > 2) {
+        if (i < N && nearBridge > 1) {
           const a = i * 2;
           rind.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
         }
@@ -1114,35 +1153,81 @@ export function buildWorld(scene, RAPIER, physicsWorld, seed = 1) {
     }
   }
 
-  /* ---- bridge ---- */
-  const bridgeFrame = roadFrames[BRIDGE_INDEX];
-  const bridgeYaw = Math.atan2(bridgeFrame.tx, bridgeFrame.tz);
-  const bridge = buildBridge(42);
-  bridge.position.set(bridgeFrame.x, bridgeFrame.y + 0.12, bridgeFrame.z);
-  bridge.rotation.y = bridgeYaw;
-  add(bridge);
-  const deckQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, bridgeYaw, 0));
-  physicsWorld.createCollider(
-    RAPIER.ColliderDesc.cuboid(6, 0.35, 23)
-      .setTranslation(bridgeFrame.x, bridgeFrame.y - 0.1, bridgeFrame.z)
-      .setRotation(deckQ)
-      .setFriction(1),
-    staticBody,
-  );
-  // Solid rails: without them a truck that drifts a metre wide on the approach
-  // slides off the deck and drops into the gorge.
-  for (const side of [-1, 1]) {
-    physicsWorld.createCollider(
-      RAPIER.ColliderDesc.cuboid(0.14, 0.55, 23)
-        .setTranslation(
-          bridgeFrame.x + Math.cos(bridgeYaw) * side * 5.8,
-          bridgeFrame.y + 1.0,
-          bridgeFrame.z - Math.sin(bridgeYaw) * side * 5.8,
-        )
-        .setRotation(deckQ)
-        .setFriction(0.5),
-      staticBody,
+  /* ---- river jump: the bridge is gone, the trail leaps the gorge ---- */
+  const ramps = [];
+  const jump = { x: bridgePos.x, z: bridgePos.y, y: 0, yaw: 0 };
+  {
+    const bf = roadFrames[BRIDGE_INDEX];
+    const tx = bf.tx, tz = bf.tz;
+    const yaw = Math.atan2(tx, tz);
+    const width = 8.2;
+    const lip = 6;      // canyon edge, where the kicker ends
+    const run = 9;      // ramp length
+    const rise = 3.2;   // lip height
+    // The trail is levelled across the crossing, so both lips sit on the road
+    // height. heightAt() here would read the carved canyon floor instead.
+    jump.y = bf.y;
+    jump.yaw = yaw;
+
+    const placeJumpRamp = (dirX, dirZ, fromDist, toDist, rise) => {
+      const x0 = bridgePos.x + dirX * fromDist;
+      const z0 = bridgePos.y + dirZ * fromDist;
+      const x1 = bridgePos.x + dirX * toDist;
+      const z1 = bridgePos.y + dirZ * toDist;
+      const y0 = bf.y + 0.02;
+      const y1 = bf.y + 0.02;
+      const length = Math.abs(toDist - fromDist);
+      const rampYaw = Math.atan2(x1 - x0, z1 - z0);
+      const ramp = buildRamp(length, rise, width);
+      ramp.position.set(x0, y0, z0);
+      ramp.rotation.set(-Math.atan2(y1 - y0, length), rampYaw, 0, 'YXZ');
+      add(ramp);
+
+      const d = new THREE.Vector3(x1 - x0, y1 + rise - y0, z1 - z0);
+      const pitch = Math.atan2(d.y, Math.hypot(d.x, d.z));
+      const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-pitch, rampYaw, 0, 'YXZ'));
+      const normal = new THREE.Vector3(0, 1, 0).applyQuaternion(q);
+      const centre = new THREE.Vector3(x0, y0, z0).addScaledVector(d, 0.5).addScaledVector(normal, -0.11);
+      physicsWorld.createCollider(
+        RAPIER.ColliderDesc.cuboid(width / 2, 0.12, d.length() / 2)
+          .setTranslation(centre.x, centre.y, centre.z)
+          .setRotation(q)
+          .setFriction(1.05),
+        staticBody,
+      );
+    };
+
+    // One kicker on the approach; the far bank is flat trail. A landing ramp
+    // there would be a wall for anything but a huge jump.
+    placeJumpRamp(tx, tz, -lip - run, -lip, rise);
+    ramps.push({ x: bridgePos.x - tx * (lip + run / 2), z: bridgePos.y - tz * (lip + run / 2), y: jump.y, yaw, length: run, height: rise });
+
+    // A board on the approach so the jump is not a surprise.
+    const sign = new THREE.Group();
+    const pole = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.09, 0.11, 2.6, 6),
+      new THREE.MeshStandardMaterial({ color: 0x5a4329, roughness: 0.95 }),
     );
+    pole.position.y = 1.3;
+    sign.add(pole);
+    const board = new THREE.Mesh(
+      new THREE.BoxGeometry(2.4, 1.0, 0.1),
+      new THREE.MeshStandardMaterial({ map: makeSignTexture('JUMP'), roughness: 0.9 }),
+    );
+    board.position.y = 2.1;
+    sign.add(board);
+    const sx = -tz, sz = tx;
+    const sxp = bridgePos.x - tx * (lip + run + 6) + sx * 8.4;
+    const szp = bridgePos.y - tz * (lip + run + 6) + sz * 8.4;
+    sign.position.set(sxp, heightAt(sxp, szp), szp);
+    sign.lookAt(bridgePos.x, sign.position.y, bridgePos.y);
+    sign.rotation.y += Math.PI;
+    add(sign);
+
+    // Where to put a truck that came up short: a clear run-up on the near bank.
+    const sx2 = bridgePos.x - tx * 46;
+    const sz2 = bridgePos.y - tz * 46;
+    jump.start = { x: sx2, y: heightAt(sx2, sz2) + 1.4, z: sz2, yaw };
   }
 
   /* ---- signpost at the trailhead ---- */
@@ -1710,6 +1795,43 @@ export function buildWorld(scene, RAPIER, physicsWorld, seed = 1) {
     return { id: n, number: n + 1, x: f.x, y: f.y, z: f.z, yaw: Math.atan2(f.tx, f.tz), gate };
   });
 
+  /* ---- trail kickers ---- */
+  for (const spot of map.rampIdx) {
+    const f = roadFrames[spot.idx];
+    const nx = -f.tz * spot.side, nz = f.tx * spot.side;
+    const off = ROAD_HALF - 2.2;
+    const cx = f.x + nx * off;
+    const cz = f.z + nz * off;
+    const fx = cx - f.tx * (spot.length / 2);
+    const fz = cz - f.tz * (spot.length / 2);
+    const bx = cx + f.tx * (spot.length / 2);
+    const bz = cz + f.tz * (spot.length / 2);
+    const frontY = heightAt(fx, fz) + 0.02;
+    const backY = heightAt(bx, bz) + 0.02;
+    const yaw = Math.atan2(f.tx, f.tz);
+    const roadPitch = Math.atan2(backY - frontY, spot.length);
+
+    const ramp = buildRamp(spot.length, spot.height, spot.width);
+    ramp.position.set(fx, frontY, fz);
+    ramp.rotation.set(-roadPitch, yaw, 0, 'YXZ');
+    add(ramp);
+
+    // Solid sloped slab from the front bottom edge to the raised back edge.
+    const d = new THREE.Vector3(bx - fx, backY + spot.height - frontY, bz - fz);
+    const pitch = Math.atan2(d.y, Math.hypot(d.x, d.z));
+    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-pitch, yaw, 0, 'YXZ'));
+    const normal = new THREE.Vector3(0, 1, 0).applyQuaternion(q);
+    const centre = new THREE.Vector3(fx, frontY, fz).addScaledVector(d, 0.5).addScaledVector(normal, -0.11);
+    physicsWorld.createCollider(
+      RAPIER.ColliderDesc.cuboid(spot.width / 2, 0.12, d.length() / 2)
+        .setTranslation(centre.x, centre.y, centre.z)
+        .setRotation(q)
+        .setFriction(1.05),
+      staticBody,
+    );
+    ramps.push({ x: cx, z: cz, y: frontY, yaw, length: spot.length, height: spot.height });
+  }
+
   /* ---- coins ---- */
   const coins = [];
   let coinId = 0;
@@ -1729,7 +1851,10 @@ export function buildWorld(scene, RAPIER, physicsWorld, seed = 1) {
     const f = roadFrames[(i * 6 + 4) % ROAD_SAMPLES];
     const nx = -f.tz, nz = f.tx;
     const side = i % 2 === 0 ? 1 : -1;
-    addCoin(f.x + nx * side * 2.3, f.z + nz * side * 2.3);
+    const cx = f.x + nx * side * 2.3, cz = f.z + nz * side * 2.3;
+    // No coins buried inside a ramp deck.
+    if (ramps.some((r) => Math.hypot(cx - r.x, cz - r.z) < r.length * 0.75)) continue;
+    addCoin(cx, cz);
   }
   // coins tucked around landmarks
   for (const spot of cabinSpots) {
@@ -1751,7 +1876,7 @@ export function buildWorld(scene, RAPIER, physicsWorld, seed = 1) {
   /* ---- landmarks ---- */
   const summit = highestPointNear(map.roadCenter.x, map.roadCenter.y, 300);
   const landmarks = [
-    { id: 'bridge', name: 'Old River Bridge', x: bridgeFrame.x, z: bridgeFrame.z },
+    { id: 'jump', name: 'River Jump', x: jump.x, z: jump.z },
     { id: 'lake', name: 'Stillwater Lake', x: lakeShorePoint().x, z: lakeShorePoint().z },
     { id: 'cabin', name: 'Trapper Cabin', x: cabinSpots[0].x, z: cabinSpots[0].z },
     { id: 'summit', name: 'Ridge Lookout', x: summit.x, z: summit.z },
@@ -1777,9 +1902,11 @@ export function buildWorld(scene, RAPIER, physicsWorld, seed = 1) {
     surfaceAt,
     water,
     terrain,
-    bridge,
     bridgePos,
+    jump,
+    ramps,
     checkpoints,
+    ramps,
     coins,
     landmarks,
     cabins: cabinSpots,

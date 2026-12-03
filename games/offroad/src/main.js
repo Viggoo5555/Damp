@@ -1622,7 +1622,10 @@ function frame(now) {
     }
   }
 
-  if (renderer && scene && camera) renderer.render(scene, camera);
+  if (renderer && scene && camera) {
+    world?.cull?.(camera.position);
+    renderer.render(scene, camera);
+  }
 }
 
 init().catch((err) => {

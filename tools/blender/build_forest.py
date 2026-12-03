@@ -198,7 +198,7 @@ def add_card(verts, faces, uvs, origin, direction, width, length, tilt, u0, v0, 
     uvs.append(((u0, v0), (u0, v1), (u1, v1), (u1, v0)))
 
 
-def build_conifer(name, height, seed, sparse=1.0):
+def build_conifer(name, height, seed, sparse=1.0, detail=1.0):
     rng = random.Random(seed)
     verts, faces, uvs = [], [], []
     add_trunk(verts, faces, uvs, height, height * 0.022, seed)
@@ -208,14 +208,14 @@ def build_conifer(name, height, seed, sparse=1.0):
     SPRITE = (0.0, 0.0, 1.0, 1.0)
     ASPECT = 2.2
 
-    levels = int(height * 1.5)
+    levels = max(4, int(height * 1.5 * detail))
     for level in range(levels):
         t = 0.1 + 0.88 * (level / max(1, levels - 1))
         y = height * t
         span = (1.0 - t) ** 1.35
         length = (0.35 + span * 2.9) * sparse * (0.85 + rng.random() * 0.3)
         width = max(0.3, length / ASPECT)
-        count = max(4, int(5 + span * 6))
+        count = max(3, int((5 + span * 6) * (0.55 + 0.45 * detail)))
         base = rng.random() * math.tau
         for k in range(count):
             a = base + (k / count) * math.tau + rng.uniform(-0.3, 0.3)
@@ -227,7 +227,7 @@ def build_conifer(name, height, seed, sparse=1.0):
                 verts, faces, uvs, origin, direction, width, length, tilt,
                 SPRITE[0], SPRITE[1], SPRITE[2], SPRITE[3],
             )
-            if rng.random() < 0.6:
+            if detail > 0.8 and rng.random() < 0.6:
                 # A crossed card at a slightly different angle fills the bough
                 # out without adding many triangles.
                 add_card(
@@ -236,7 +236,7 @@ def build_conifer(name, height, seed, sparse=1.0):
                 )
 
     # Top spire: a few short cards pointing up.
-    for k in range(5):
+    for k in range(5 if detail > 0.8 else 2):
         a = k / 5 * math.tau + rng.random()
         direction = Vector((math.cos(a), 0, math.sin(a)))
         add_card(
@@ -339,10 +339,11 @@ def main():
         ("pine_d", 12.5, 44, 0.9),
     ]
     for name, height, seed, sparse in variants:
-        reset_material_links = False
-        obj = build_conifer(name, height, seed, sparse)
-        export(obj, name + ".glb")
-        bpy.data.objects.remove(obj, do_unlink=True)
+        # LOD0 for the trees near the trail, LOD1 for everything past the fog.
+        for suffix, detail in (("", 1.0), ("_lod", 0.32)):
+            obj = build_conifer(name + suffix, height, seed, sparse, detail)
+            export(obj, name + suffix + ".glb")
+            bpy.data.objects.remove(obj, do_unlink=True)
 
     # Poly Haven understory: a fern clump and a dead standing trunk.
     bpy.ops.wm.read_factory_settings(use_empty=True)

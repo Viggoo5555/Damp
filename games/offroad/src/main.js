@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import RAPIER from '../../../vendor/rapier/rapier.es.js';
-import { buildWorld, setupEnvironment } from './world.js';
+import { buildWorld, loadForestAssets, setupEnvironment } from './world.js';
 import { VEHICLES, getVehicleSpec, createVehicleModel, preloadVehicleModels } from './vehicles.js';
 import { Vehicle } from './vehicle.js';
 
@@ -305,7 +305,7 @@ function makeRenderer() {
   r.setSize(window.innerWidth, window.innerHeight);
   r.outputColorSpace = THREE.SRGBColorSpace;
   r.toneMapping = THREE.ACESFilmicToneMapping;
-  r.toneMappingExposure = 1.2;
+  r.toneMappingExposure = 1.38;
   r.shadowMap.enabled = save.settings.quality === 'high';
   r.shadowMap.type = THREE.PCFSoftShadowMap;
   return r;
@@ -333,10 +333,11 @@ async function init() {
 
   await new Promise((r) => requestAnimationFrame(r));
   setBoot('Growing the pines…', 46);
+  forestAssets = await loadForestAssets();
 
   const urlSeed = seedFromParam(new URLSearchParams(window.location.search).get('seed'));
   const seed = urlSeed ?? save.seed ?? randomSeed();
-  world = buildWorld(scene, RAPIER, physics, seed);
+  world = buildWorld(scene, RAPIER, physics, seed, forestAssets);
   save.seed = world.seed;
   persist();
   setBoot('Opening the garage…', 84);
@@ -852,7 +853,7 @@ function rebuildMap(seed) {
   physics.timestep = STEP;
 
   mapBg = null;
-  world = buildWorld(scene, RAPIER, physics, seed);
+  world = buildWorld(scene, RAPIER, physics, seed, forestAssets);
   save.seed = world.seed;
   if (world.water) {
     world.water.material.normalScale.setScalar(save.settings.quality === 'high' ? 0.42 : 0.2);
@@ -1385,6 +1386,7 @@ function soundEngineStart() {
 
 let hudTimer = 0;
 let mapBg = null;
+let forestAssets = null;
 
 function updateHud(force = false) {
   if (!vehicle) return;

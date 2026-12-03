@@ -5,3 +5,10 @@ artifacts/
 # local deploy builds
 dist/
 sites/
+
+# Blender toolchain + downloaded Poly Haven sources (rebuild with
+# tools/polyhaven/fetch_assets.py and tools/blender/run.sh)
+.venv-blender/
+.libs/
+tools/polyhaven/cache/
+__pycache__/

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/BufferGeometryUtils.js';
+import { GLTFLoader } from 'three/addons/GLTFLoader.js';
 
 /**
  * Procedural world: terrain, water, road, props and static colliders.
@@ -12,8 +13,72 @@ export const WORLD = {
   size: 1400,
   segments: 200,
   waterY: 0,
-  fogColor: 0xbfcbc4,
+  fogColor: 0x4a573d,
 };
+
+/* --------------------------- forest assets --------------------------- */
+
+const FOREST_DIR = new URL('../assets/forest/', import.meta.url);
+const forestLoader = new GLTFLoader();
+let forestCache;
+
+function forestMaterial(src, foliage) {
+  const mat = src.clone();
+  if (foliage) {
+    mat.transparent = false;
+    mat.alphaTest = 0.4;
+    mat.side = THREE.DoubleSide;
+    mat.depthWrite = true;
+    mat.roughness = 0.9;
+    mat.metalness = 0;
+  }
+  return mat;
+}
+
+function flattenModel(gltf) {
+  const groups = new Map();
+  gltf.scene.updateMatrixWorld(true);
+  gltf.scene.traverse((node) => {
+    if (!node.isMesh) return;
+    const geo = node.geometry.clone();
+    geo.applyMatrix4(node.matrixWorld);
+    const foliage = /needle|twig|leaf|fern/i.test(node.material.name || '');
+    const key = node.material.uuid + (foliage ? ':f' : ':s');
+    if (!groups.has(key)) groups.set(key, { mat: forestMaterial(node.material, foliage), parts: [] });
+    groups.get(key).parts.push(geo);
+  });
+  const meshes = [];
+  for (const { mat, parts } of groups.values()) {
+    const geo = parts.length === 1 ? parts[0] : mergeGeometries(parts, false);
+    meshes.push({ geo, mat });
+  }
+  const box = new THREE.Box3().setFromObject(gltf.scene);
+  return { meshes, height: Math.max(0.1, box.max.y - box.min.y) };
+}
+
+async function loadModel(file) {
+  const gltf = await forestLoader.loadAsync(new URL(file, FOREST_DIR).href);
+  return flattenModel(gltf);
+}
+
+/**
+ * Load the Blender-built forest once. Returns null if the assets are missing,
+ * in which case the world falls back to its procedural pines.
+ */
+export async function loadForestAssets() {
+  if (forestCache !== undefined) return forestCache;
+  try {
+    const species = await Promise.all(
+      ['pine_a.glb', 'pine_b.glb', 'pine_c.glb', 'pine_d.glb'].map(loadModel),
+    );
+    const [fern, snag] = await Promise.all([loadModel('fern.glb'), loadModel('snag.glb')]);
+    forestCache = { species, fern, snag };
+  } catch (err) {
+    console.warn('[world] forest assets unavailable, using procedural pines', err);
+    forestCache = null;
+  }
+  return forestCache;
+}
 
 /* ------------------------------ noise ------------------------------ */
 
@@ -66,9 +131,9 @@ function mulberry32(seed) {
 /* --------------------------- map state --------------------------- */
 
 const ROAD_SAMPLES = 220;
-const ROAD_HALF = 4.4;
+const ROAD_HALF = 3.8;
 // Nothing solid may stand closer to the trail centre-line than this.
-const ROAD_CLEAR = ROAD_HALF + 3.4;
+const ROAD_CLEAR = ROAD_HALF + 2.9;
 
 // The map the query helpers below answer for. buildWorld() replaces it, so a
 // new seed is a new world.
@@ -571,13 +636,15 @@ function applyPhotoMap(material, diffuse, normal, repeatX, repeatY, lift = 0) {
 /* --------------------------- environment --------------------------- */
 
 export function setupEnvironment(scene, renderer) {
-  scene.background = new THREE.Color(0xa3b6b6);
-  scene.fog = new THREE.FogExp2(WORLD.fogColor, 0.00105);
+  // Deep forest: no horizon, no blue sky. The fog is the main thing that
+  // makes the map feel closed in; trees do the rest.
+  scene.background = new THREE.Color(WORLD.fogColor);
+  scene.fog = new THREE.FogExp2(WORLD.fogColor, 0.0145);
 
-  const hemi = new THREE.HemisphereLight(0xd6e6ef, 0x5c4d33, 0.9);
+  const hemi = new THREE.HemisphereLight(0xb6c79e, 0x3a3122, 0.95);
   scene.add(hemi);
 
-  const sun = new THREE.DirectionalLight(0xffd7a6, 3.65);
+  const sun = new THREE.DirectionalLight(0xf4e8c6, 3.15);
   sun.position.set(-150, 190, 110);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
@@ -593,7 +660,7 @@ export function setupEnvironment(scene, renderer) {
   scene.add(sun);
   scene.add(sun.target);
 
-  const fill = new THREE.DirectionalLight(0x9fc3d8, 0.35);
+  const fill = new THREE.DirectionalLight(0x8fa888, 0.28);
   fill.position.set(140, 90, -160);
   scene.add(fill);
 
@@ -603,8 +670,8 @@ export function setupEnvironment(scene, renderer) {
     side: THREE.BackSide,
     depthWrite: false,
     uniforms: {
-      zenith: { value: new THREE.Color(0x6a92b0) },
-      horizon: { value: new THREE.Color(0xf3dfc3) },
+      zenith: { value: new THREE.Color(0x5a6f4d) },
+      horizon: { value: new THREE.Color(0x7c8a63) },
       sunDir: { value: new THREE.Vector3(-0.52, 0.5, 0.42).normalize() },
       sunColor: { value: new THREE.Color(0xfff1ce) },
     },
@@ -648,6 +715,7 @@ const COLORS = {
   sand: new THREE.Color(0xb9a87b),
   mud: new THREE.Color(0x554c3a),
   snow: new THREE.Color(0xe2e4dc),
+  floor: new THREE.Color(0x30291a),
 };
 
 function pineGeometry(variant = 0) {
@@ -973,7 +1041,7 @@ function buildRamp(length, height, width) {
 
 /* ----------------------------- world ----------------------------- */
 
-export function buildWorld(scene, RAPIER, physicsWorld, seed = 1) {
+export function buildWorld(scene, RAPIER, physicsWorld, seed = 1, forest = null) {
   const map = generateMap(seed);
   // Everything this map owns hangs off one group, so it can be torn down whole
   // when the player asks for a new map.
@@ -1029,7 +1097,7 @@ export function buildWorld(scene, RAPIER, physicsWorld, seed = 1) {
     } else {
       tmpColor.copy(COLORS.grassA).lerp(COLORS.grassB, noise);
       tmpColor.lerp(COLORS.grassDry, smoothstep(0.55, 0.95, noise) * 0.7);
-      if (rd < 11) tmpColor.lerp(COLORS.dirt, 0.32 * (1 - smoothstep(ROAD_HALF, 11, rd)));
+      if (rd < 13) tmpColor.lerp(COLORS.floor, 0.72 * (1 - smoothstep(ROAD_HALF, 13, rd)));
       if (y > 66) tmpColor.lerp(COLORS.rock, smoothstep(66, 112, y));
       if (y > 96) tmpColor.lerp(COLORS.snow, smoothstep(96, 142, y) * 0.9);
     }
@@ -1119,9 +1187,9 @@ export function buildWorld(scene, RAPIER, physicsWorld, seed = 1) {
     rg.setAttribute('normal', new THREE.Float32BufferAttribute(norms, 3));
     rg.setIndex(idx);
     const roadMat = new THREE.MeshStandardMaterial({
-      map: dirtTex, color: 0xc9a877, roughness: 0.96, metalness: 0,
+      map: dirtTex, color: 0xb28050, roughness: 1, metalness: 0,
     });
-    applyPhotoMap(roadMat, 'road_diff.jpg', 'road_nor.jpg', 1, 1, 54);
+    applyPhotoMap(roadMat, 'road_dirt_diff.jpg', 'road_dirt_nor.jpg', 1, 1, 0);
     const road = new THREE.Mesh(rg, roadMat);
     road.receiveShadow = true;
     add(road);
@@ -1254,10 +1322,6 @@ export function buildWorld(scene, RAPIER, physicsWorld, seed = 1) {
   }
 
   /* ---- vegetation ---- */
-  const pineGeos = [pineGeometry(0), pineGeometry(1), pineGeometry(2)];
-  const pineMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0, flatShading: true });
-  const pineCounts = [0, 0, 0];
-  const treeData = [[], [], []];
   const rand = map.rand;
   const cabinSpots = [];
   const cabinAnchors = map.cabinIdx.map((idx, i) => ({
@@ -1273,96 +1337,167 @@ export function buildWorld(scene, RAPIER, physicsWorld, seed = 1) {
     cabinSpots.push({ x, z, y: heightAt(x, z), yaw: Math.atan2(f.tx, f.tz) + (anchor.side > 0 ? 1.6 : -1.6) });
   }
 
-  let attempts = 0;
-  while (attempts < 24000 && pineCounts[0] + pineCounts[1] + pineCounts[2] < 1700) {
-    attempts++;
-    let x, z;
-    if (rand() < 0.42) {
-      const f = roadFrames[Math.floor(rand() * ROAD_SAMPLES)];
-      const off = 13 + rand() * 24;
-      const side = rand() < 0.5 ? 1 : -1;
-      x = f.x - f.tz * off * side;
-      z = f.z + f.tx * off * side;
-    } else {
-      const a = rand() * Math.PI * 2;
-      const r = Math.sqrt(rand()) * 590;
-      x = Math.cos(a) * r;
-      z = Math.sin(a) * r;
-    }
+  // Dense conifer forest: a solid wall of trees 9-25 m off the trail on both
+  // sides, then a looser band behind it. With the fog this closes the world
+  // off a few metres past the verge.
+  const speciesSpots = [[], [], [], []];
+  const trunkColliders = [];
+  const blocked = (x, z) => {
+    if (riverDistance(x, z) < 10) return true;
+    if (Math.hypot(x - bridgePos.x, z - bridgePos.y) < 17) return true;
+    if (cabinSpots.some((c) => Math.hypot(x - c.x, z - c.z) < 12)) return true;
+    return nearestRoad(x, z).d < ROAD_CLEAR;
+  };
+  const plant = (x, z, collide) => {
+    if (blocked(x, z)) return;
     const h = heightAt(x, z);
-    if (h < WORLD.waterY + 1.2 || h > 104) continue;
-    const near = nearestRoad(x, z);
-    if (near.d < ROAD_CLEAR + 5.6) continue;
-    if (riverDistance(x, z) < 17) continue;
-    if (Math.hypot(x - bridgePos.x, z - bridgePos.y) < 32) continue;
-    if (Math.hypot(x - roadFrames[0].x, z - roadFrames[0].z) < 26) continue;
-    if (cabinSpots.some((c) => Math.hypot(x - c.x, z - c.z) < 18)) continue;
-    const variant = Math.floor(rand() * 3);
-    if (treeData[variant].length > 560) continue;
-    const scale = 0.95 + rand() * 0.95;
-    treeData[variant].push({ x, y: h, z, scale, rot: rand() * Math.PI * 2 });
-    pineCounts[variant]++;
-  }
+    if (h < WORLD.waterY + 1.0 || h > 98) return;
+    const s = 0.72 + rand() * 0.62;
+    speciesSpots[Math.floor(rand() * speciesSpots.length)].push({ x, y: h, z, s, rot: rand() * 6.283 });
+    if (collide) trunkColliders.push({ x, y: h, z, s });
+  };
 
-  const treeColliderPositions = [];
-  for (let v = 0; v < 3; v++) {
-    const list = treeData[v];
-    const mesh = new THREE.InstancedMesh(pineGeos[v], pineMat, list.length);
-    const m = new THREE.Matrix4();
-    const q = new THREE.Quaternion();
-    const s = new THREE.Vector3();
-    const p = new THREE.Vector3();
-    const tint = new THREE.Color();
-    list.forEach((t, i) => {
-      q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), t.rot);
-      s.set(t.scale, t.scale * (0.9 + (i % 4) * 0.06), t.scale);
-      p.set(t.x, t.y - 0.1, t.z);
-      m.compose(p, q, s);
-      mesh.setMatrixAt(i, m);
-      const r = rand();
-      tint.setRGB(0.82 + r * 0.3, 0.88 + r * 0.22, 0.8 + r * 0.26);
-      mesh.setColorAt(i, tint);
-      if (t.scale > 1.1) treeColliderPositions.push({ x: t.x, y: t.y, z: t.z, s: t.scale });
-    });
-    mesh.instanceMatrix.needsUpdate = true;
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    mesh.frustumCulled = false;
-    add(mesh);
-  }
-  // A distant, collider-free pine belt for a full forest horizon.
-  {
-    const list = [];
-    let tries = 0;
-    while (list.length < 760 && tries < 5000) {
-      tries++;
-      const a = rand() * Math.PI * 2;
-      const r = 430 + rand() * 200;
-      const x = Math.cos(a) * r, z = Math.sin(a) * r;
-      const h = heightAt(x, z);
-      if (h < WORLD.waterY + 2 || h > 82) continue;
-      list.push({ x, y: h, z, s: 1.1 + rand() * 1.2, rot: rand() * 6.28 });
+  for (let i = 0; i < ROAD_SAMPLES; i++) {
+    const f = roadFrames[i];
+    const nearBridge = Math.min(Math.abs(i - BRIDGE_INDEX), ROAD_SAMPLES - Math.abs(i - BRIDGE_INDEX));
+    if (nearBridge <= 4) continue;
+    for (const side of [-1, 1]) {
+      for (let k = 0; k < 3; k++) {
+        const off = 8.2 + k * 5.6 + rand() * 3.2;
+        const along = (rand() - 0.5) * 5;
+        plant(
+          f.x - f.tz * off * side + f.tx * along,
+          f.z + f.tx * off * side + f.tz * along,
+          off < 24,
+        );
+      }
     }
-    const mesh = new THREE.InstancedMesh(pineGeos[0], pineMat, list.length);
-    const m = new THREE.Matrix4();
-    list.forEach((t, i) => {
-      m.compose(
-        new THREE.Vector3(t.x, t.y - 0.2, t.z),
-        new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), t.rot),
-        new THREE.Vector3(t.s, t.s * 1.1, t.s),
-      );
-      mesh.setMatrixAt(i, m);
-    });
-    mesh.instanceMatrix.needsUpdate = true;
-    mesh.receiveShadow = true;
-    add(mesh);
+  }
+  {
+    // Saplings and young growth right at the verge close the gaps between the
+    // big trunks, so the trail feels cut through the forest rather than beside it.
+    for (let i = 0; i < ROAD_SAMPLES * 3 && speciesSpots[3].length < 900; i++) {
+      const f = roadFrames[Math.floor(rand() * ROAD_SAMPLES)];
+      const side = rand() < 0.5 ? 1 : -1;
+      const off = 6.4 + rand() * 5.6;
+      const x = f.x - f.tz * off * side + (rand() - 0.5) * 3;
+      const z = f.z + f.tx * off * side + (rand() - 0.5) * 3;
+      if (blocked(x, z)) continue;
+      const h = heightAt(x, z);
+      if (h < WORLD.waterY + 0.8) continue;
+      speciesSpots[3].push({ x, y: h, z, s: 0.3 + rand() * 0.26, rot: rand() * 6.283 });
+    }
+  }
+  {
+    // Fill the rest of the map so the horizon is forest in every direction,
+    // not just a ring either side of the trail.
+    let count = 0;
+    for (let i = 0; i < 9000 && count < 1500; i++) {
+      const a = rand() * Math.PI * 2;
+      const r = Math.sqrt(rand()) * 690;
+      const before = speciesSpots.reduce((n, list) => n + list.length, 0);
+      plant(Math.cos(a) * r, Math.sin(a) * r, false);
+      if (speciesSpots.reduce((n, list) => n + list.length, 0) > before) count++;
+    }
+  }
+  {
+    let total = speciesSpots.reduce((n, list) => n + list.length, 0);
+    for (let tries = 0; tries < 6000 && total < 3200; tries++) {
+      const f = roadFrames[Math.floor(rand() * ROAD_SAMPLES)];
+      const side = rand() < 0.5 ? 1 : -1;
+      const off = 27 + rand() * 52;
+      plant(f.x - f.tz * off * side, f.z + f.tx * off * side, false);
+      total = speciesSpots.reduce((n, list) => n + list.length, 0);
+    }
   }
 
-  for (const t of treeColliderPositions) {
+  const tint = new THREE.Color();
+  const up = new THREE.Vector3(0, 1, 0);
+  const drawInstances = (assets, list, castShadow = true) => {
+    if (!assets || !list.length) return;
+    const matrices = list.map((t, i) => {
+      const q = new THREE.Quaternion().setFromAxisAngle(up, t.rot);
+      const s = new THREE.Vector3(t.s, t.s * (0.92 + (i % 5) * 0.04), t.s);
+      return new THREE.Matrix4().compose(new THREE.Vector3(t.x, t.y - 0.12, t.z), q, s);
+    });
+    for (const { geo, mat } of assets.meshes) {
+      const mesh = new THREE.InstancedMesh(geo, mat, matrices.length);
+      matrices.forEach((m, i) => {
+        mesh.setMatrixAt(i, m);
+        const r = rand();
+        tint.setRGB(0.84 + r * 0.24, 0.88 + r * 0.2, 0.82 + r * 0.22);
+        mesh.setColorAt(i, tint);
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      mesh.castShadow = castShadow;
+      mesh.receiveShadow = true;
+      mesh.frustumCulled = false;
+      add(mesh);
+    }
+  };
+
+  if (forest) {
+    for (let v = 0; v < speciesSpots.length; v++) drawInstances(forest.species[v], speciesSpots[v]);
+  } else {
+    // Fallback if the GLBs cannot be fetched: the old low-poly pines.
+    const pineGeos = [pineGeometry(0), pineGeometry(1), pineGeometry(2)];
+    const pineMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0, flatShading: true });
+    for (let v = 0; v < 3; v++) {
+      const list = speciesSpots[v];
+      if (!list.length) continue;
+      const mesh = new THREE.InstancedMesh(pineGeos[v], pineMat, list.length);
+      list.forEach((t, i) => {
+        const q = new THREE.Quaternion().setFromAxisAngle(up, t.rot);
+        mesh.setMatrixAt(i, new THREE.Matrix4().compose(
+          new THREE.Vector3(t.x, t.y - 0.1, t.z),
+          q,
+          new THREE.Vector3(t.s, t.s, t.s),
+        ));
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      add(mesh);
+    }
+  }
+
+  if (forest) {
+    // Fern clumps hug the verge; dead logs lie in the bracken.
+    const fernSpots = [];
+    for (let i = 0; i < ROAD_SAMPLES * 5 && fernSpots.length < 520; i++) {
+      const f = roadFrames[Math.floor(rand() * ROAD_SAMPLES)];
+      const side = rand() < 0.5 ? 1 : -1;
+      const off = 6.4 + rand() * 12;
+      const x = f.x - f.tz * off * side + (rand() - 0.5) * 4;
+      const z = f.z + f.tx * off * side + (rand() - 0.5) * 4;
+      if (nearestRoad(x, z).d < ROAD_HALF + 1.1) continue;
+      if (blocked(x, z)) continue;
+      const h = heightAt(x, z);
+      if (h < WORLD.waterY + 0.6) continue;
+      fernSpots.push({ x, y: h, z, s: 0.8 + rand() * 1.1, rot: rand() * 6.283 });
+    }
+    drawInstances(forest.fern, fernSpots, false);
+
+    const logs = [];
+    for (let i = 0; i < 900 && logs.length < 48; i++) {
+      const f = roadFrames[Math.floor(rand() * ROAD_SAMPLES)];
+      const side = rand() < 0.5 ? 1 : -1;
+      const off = 8 + rand() * 22;
+      const x = f.x - f.tz * off * side;
+      const z = f.z + f.tx * off * side;
+      if (Math.hypot(x - bridgePos.x, z - bridgePos.y) < 20) continue;
+      if (nearestRoad(x, z).d < ROAD_HALF + 2) continue;
+      const h = heightAt(x, z);
+      if (h < WORLD.waterY + 0.8) continue;
+      logs.push({ x, y: h + 0.35, z, s: 0.8 + rand() * 0.6, rot: rand() * 6.283 });
+    }
+    drawInstances(forest.snag, logs, false);
+  }
+
+  for (const t of trunkColliders) {
     physicsWorld.createCollider(
-      RAPIER.ColliderDesc.cylinder(5.6 * t.s * 0.5, 0.34 * t.s)
-        .setTranslation(t.x, t.y + 5.6 * t.s * 0.5 - 0.2, t.z),
+      RAPIER.ColliderDesc.cylinder(3.4 * t.s, 0.4 * t.s).setTranslation(t.x, t.y + 3.4 * t.s, t.z),
       staticBody,
     );
   }

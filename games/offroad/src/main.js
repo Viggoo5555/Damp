@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import RAPIER from '../../../vendor/rapier/rapier.es.js';
-import { buildWorld, loadForestAssets, setupEnvironment } from './world.js';
+import { buildWorld, loadForestAssets, setupEnvironment, updateWind } from './world.js';
 import { VEHICLES, getVehicleSpec, createVehicleModel, preloadVehicleModels } from './vehicles.js';
 import { Vehicle } from './vehicle.js';
 
@@ -1623,6 +1623,7 @@ function frame(now) {
   }
 
   if (renderer && scene && camera) {
+    updateWind(now / 1000);
     world?.cull?.(camera.position);
     renderer.render(scene, camera);
   }

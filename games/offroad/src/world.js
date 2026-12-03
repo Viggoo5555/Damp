@@ -22,6 +22,30 @@ const FOREST_DIR = new URL('../assets/forest/', import.meta.url);
 const forestLoader = new GLTFLoader();
 let forestCache;
 
+// Shared clock for the foliage sway (updated from the frame loop).
+const windUniform = { value: 0 };
+export function updateWind(t) {
+  windUniform.value = t;
+}
+
+/** Push a gentle sway through instanced foliage, driven by world position. */
+function addWind(mat) {
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uWind = windUniform;
+    shader.vertexShader = 'uniform float uWind;\n' + shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>
+      #ifdef USE_INSTANCING
+        float phase = instanceMatrix[3][0] * 0.31 + instanceMatrix[3][2] * 0.23;
+        float sway = sin(uWind * 1.6 + phase) * 0.011 + sin(uWind * 3.3 + phase * 1.7) * 0.005;
+        transformed.x += sway * max(position.y, 0.0);
+        transformed.z += sway * 0.55 * max(position.y, 0.0);
+      #endif`,
+    );
+  };
+  mat.customProgramCacheKey = () => 'wind';
+}
+
 function forestMaterial(src, foliage) {
   const mat = src.clone();
   if (foliage) {
@@ -31,6 +55,7 @@ function forestMaterial(src, foliage) {
     mat.depthWrite = true;
     mat.roughness = 0.9;
     mat.metalness = 0;
+    addWind(mat);
   }
   return mat;
 }
@@ -74,8 +99,15 @@ export async function loadForestAssets() {
         far: await loadModel(name + '_lod.glb'),
       })),
     );
-    const [fern, snag] = await Promise.all([loadModel('fern.glb'), loadModel('snag.glb')]);
-    forestCache = { species, fern, snag };
+    const [fern, fernLod, snag] = await Promise.all([
+      loadModel('fern.glb'),
+      loadModel('fern_lod.glb'),
+      loadModel('snag.glb'),
+    ]);
+    // Weathered dead trunks read almost white in direct sun; knock them back
+    // so they sit in the forest rather than glowing.
+    for (const { mat } of snag.meshes) mat.color.multiplyScalar(0.5);
+    forestCache = { species, fern, fernLod, snag };
   } catch (err) {
     console.warn('[world] forest assets unavailable, using procedural pines', err);
     forestCache = null;
@@ -1504,12 +1536,13 @@ export function buildWorld(scene, RAPIER, physicsWorld, seed = 1, forest = null)
   }
 
   if (forest) {
-    // Fern clumps hug the verge; dead logs lie in the bracken.
+    // Ground layer: fern clumps hug the verge, cheaper fern cards fill the
+    // forest floor further out, dead logs lie in the bracken.
     const fernSpots = [];
-    for (let i = 0; i < ROAD_SAMPLES * 5 && fernSpots.length < 520; i++) {
+    for (let i = 0; i < ROAD_SAMPLES * 6 && fernSpots.length < 700; i++) {
       const f = roadFrames[Math.floor(rand() * ROAD_SAMPLES)];
       const side = rand() < 0.5 ? 1 : -1;
-      const off = 6.4 + rand() * 12;
+      const off = 6.2 + rand() * 14;
       const x = f.x - f.tz * off * side + (rand() - 0.5) * 4;
       const z = f.z + f.tx * off * side + (rand() - 0.5) * 4;
       if (nearestRoad(x, z).d < ROAD_HALF + 1.1) continue;
@@ -1518,7 +1551,57 @@ export function buildWorld(scene, RAPIER, physicsWorld, seed = 1, forest = null)
       if (h < WORLD.waterY + 0.6) continue;
       fernSpots.push({ x, y: h, z, s: 0.8 + rand() * 1.1, rot: rand() * 6.283 });
     }
-    drawChunked(forest.fern, fernSpots, 90, false);
+    drawChunked(forest.fern, fernSpots, 80, false);
+
+    const fernFar = [];
+    for (let i = 0; i < 6000 && fernFar.length < 900; i++) {
+      const a = rand() * Math.PI * 2;
+      const r = Math.sqrt(rand()) * 620;
+      const x = Math.cos(a) * r;
+      const z = Math.sin(a) * r;
+      if (nearestRoad(x, z).d < 26) continue;
+      const h = heightAt(x, z);
+      if (h < WORLD.waterY + 1.2 || h > 90) continue;
+      fernFar.push({ x, y: h, z, s: 0.9 + rand() * 1.3, rot: rand() * 6.283 });
+    }
+    drawChunked(forest.fernLod, fernFar, 140, false);
+
+    // Boulders break up sightlines along the verge.
+    const rockGeo = (() => {
+      const g = new THREE.IcosahedronGeometry(1, 0).toNonIndexed();
+      const p = g.attributes.position;
+      const v = new THREE.Vector3();
+      for (let i = 0; i < p.count; i++) {
+        v.fromBufferAttribute(p, i);
+        const n = hash2(Math.round(v.x * 7 + 11), Math.round(v.z * 7 + v.y * 5));
+        p.setXYZ(i, v.x * (0.8 + n * 0.5), v.y * (0.55 + n * 0.4), v.z * (0.8 + n * 0.5));
+      }
+      g.computeVertexNormals();
+      return g;
+    })();
+    const rockMat = new THREE.MeshStandardMaterial({ color: 0x4b4840, roughness: 1, metalness: 0, flatShading: true });
+    const rockAsset = { meshes: [{ geo: rockGeo, mat: rockMat }] };
+    const rocks = [];
+    for (let i = 0; i < ROAD_SAMPLES * 2 && rocks.length < 300; i++) {
+      const f = roadFrames[Math.floor(rand() * ROAD_SAMPLES)];
+      const side = rand() < 0.5 ? 1 : -1;
+      const off = 5.6 + rand() * 16;
+      const x = f.x - f.tz * off * side + (rand() - 0.5) * 5;
+      const z = f.z + f.tx * off * side + (rand() - 0.5) * 5;
+      if (nearestRoad(x, z).d < ROAD_HALF + 0.9) continue;
+      if (Math.hypot(x - bridgePos.x, z - bridgePos.y) < 18) continue;
+      const h = heightAt(x, z);
+      if (h < WORLD.waterY + 0.8) continue;
+      const s = 0.45 + rand() * 1.5;
+      rocks.push({ x, y: h - 0.32 * s, z, s, rot: rand() * 6.283 });
+      if (s > 1.0) {
+        physicsWorld.createCollider(
+          RAPIER.ColliderDesc.ball(Math.max(0.5, 0.7 * s)).setTranslation(x, h + 0.35 * s, z),
+          staticBody,
+        );
+      }
+    }
+    drawChunked(rockAsset, rocks, 100, false);
 
     const logs = [];
     for (let i = 0; i < 900 && logs.length < 48; i++) {

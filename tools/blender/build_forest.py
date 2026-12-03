@@ -352,6 +352,13 @@ def main():
     scale_images(256)
     export(fern, "fern.glb")
 
+    # Fern LOD for the undergrowth past the near band.
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    fern_lod = import_model("fern_02")
+    decimate(fern_lod, 0.07)
+    scale_images(128)
+    export(fern_lod, "fern_lod.glb")
+
     bpy.ops.wm.read_factory_settings(use_empty=True)
     snag = import_model("dead_tree_trunk_02")
     decimate(snag, 0.12)

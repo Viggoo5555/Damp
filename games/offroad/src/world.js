@@ -3,7 +3,9 @@ import { mergeGeometries } from 'three/addons/BufferGeometryUtils.js';
 
 /**
  * Procedural world: terrain, water, road, props and static colliders.
- * One seeded map, built once at load. Nothing here is loaded from disk.
+ * A map is generated from a seed at build time — trail loop, lake, river,
+ * bridge, gradients, gates and props all come out of the seed — so a new seed
+ * is a new place to drive. Nothing here is loaded from disk.
  */
 
 export const WORLD = {
@@ -12,13 +14,6 @@ export const WORLD = {
   waterY: 0,
   fogColor: 0xbfcbc4,
 };
-
-const HALF = WORLD.size / 2;
-const ROAD_SAMPLES = 220;
-const ROAD_HALF = 4.4;
-// Nothing solid may stand closer to the trail centre-line than this.
-const ROAD_CLEAR = ROAD_HALF + 3.4;
-const LAKE = { x: -128, z: -158, r: 96 };
 
 /* ------------------------------ noise ------------------------------ */
 
@@ -68,67 +63,28 @@ function mulberry32(seed) {
   };
 }
 
-/* --------------------------- road + river --------------------------- */
+/* --------------------------- map state --------------------------- */
 
-const roadPoints = [];
-for (let i = 0; i < ROAD_SAMPLES; i++) {
-  const a = (i / ROAD_SAMPLES) * Math.PI * 2;
-  const r = 243 + 52 * Math.sin(3 * a + 0.7) + 24 * Math.cos(5 * a + 1.4) + 26 * Math.sin(2 * a - 0.5);
-  roadPoints.push(new THREE.Vector2(Math.cos(a) * r, Math.sin(a) * r));
-}
+const ROAD_SAMPLES = 220;
+const ROAD_HALF = 4.4;
+// Nothing solid may stand closer to the trail centre-line than this.
+const ROAD_CLEAR = ROAD_HALF + 3.4;
 
-const BRIDGE_INDEX = 55;
-const bridgePos = new THREE.Vector2(roadPoints[BRIDGE_INDEX].x, roadPoints[BRIDGE_INDEX].y);
-const bridgeTangent = new THREE.Vector2().subVectors(
-  roadPoints[(BRIDGE_INDEX + 1) % ROAD_SAMPLES],
-  roadPoints[(BRIDGE_INDEX - 1 + ROAD_SAMPLES) % ROAD_SAMPLES],
-).normalize();
+// The map the query helpers below answer for. buildWorld() replaces it, so a
+// new seed is a new world.
+let M = null;
 
-// The deck is a straight slab, so pull the trail straight across it. With the
-// road's natural curvature in place the driving line walked off the side of the
-// bridge and into the gorge; ±3 samples are dead straight, then it eases back.
-{
-  for (let k = -11; k <= 11; k++) {
-    const i = (BRIDGE_INDEX + k + ROAD_SAMPLES) % ROAD_SAMPLES;
-    const p = roadPoints[i];
-    const s = (p.x - bridgePos.x) * bridgeTangent.x + (p.y - bridgePos.y) * bridgeTangent.y;
-    const tx = bridgePos.x + bridgeTangent.x * s;
-    const tz = bridgePos.y + bridgeTangent.y * s;
-    const a = Math.abs(k);
-    const w = a <= 3 ? 1 : Math.max(0, 1 - (a - 3) / 8);
-    roadPoints[i] = new THREE.Vector2(lerp(p.x, tx, w), lerp(p.y, tz, w));
-  }
-}
-
-// River: lake -> bridge crossing -> off the map.
-const riverPoints = [];
-{
-  const lakeEdge = new THREE.Vector2(LAKE.x + 68, LAKE.z + 46);
-  const p0 = new THREE.Vector2(LAKE.x + 20, LAKE.z + 30);
-  const p1 = new THREE.Vector2(-40, -60);
-  const p2 = new THREE.Vector2(40, 30);
-  const mid = bridgePos.clone();
-  for (let i = 0; i <= 14; i++) {
-    const t = i / 14;
-    const a = p0.clone().lerp(p1, t).lerp(p2, t * 0.6);
-    riverPoints.push(a);
-  }
-  riverPoints.push(mid.clone());
-  const out = bridgePos.clone().normalize();
-  for (let i = 1; i <= 8; i++) {
-    const t = i / 8;
-    const p = bridgePos.clone().addScaledVector(out, t * 420);
-    p.x += Math.sin(t * 5 + 1) * 28;
-    p.y += Math.cos(t * 4) * 22;
-    riverPoints.push(p);
-  }
-  void lakeEdge;
+function lakeRadiusAt(x, z) {
+  const a = Math.atan2(z - M.lake.z, x - M.lake.x);
+  const p = M.lake.shape;
+  return M.lake.r * (1 + 0.14 * Math.sin(3 * a + p[0]) + 0.07 * Math.sin(5 * a + p[1]) + 0.05 * Math.sin(8 * a + p[2]));
 }
 
 function riverDistance(x, z) {
+  const pts = M.riverPoints;
   let best = 1e9;
-  for (let i = 0; i < riverPoints.length - 1; i++) {
-    const a = riverPoints[i], b = riverPoints[i + 1];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i], b = pts[i + 1];
     const dx = b.x - a.x, dz = b.y - a.y;
     const len2 = dx * dx + dz * dz;
     let t = 0;
@@ -140,107 +96,267 @@ function riverDistance(x, z) {
   return Math.sqrt(best);
 }
 
-function lakeRadiusAt(x, z) {
-  const a = Math.atan2(z - LAKE.z, x - LAKE.x);
-  return LAKE.r * (1 + 0.15 * Math.sin(3 * a + 0.7) + 0.075 * Math.sin(5 * a - 1.2) + 0.05 * Math.sin(8 * a + 2.1));
-}
-
 /* -------------------------- height function ------------------------- */
 
-function baseHeight(x, z) {
-  let h = 6.5 + fbm(x * 0.0022 + 11.3, z * 0.0022 - 4.7, 4) * 23;
-  h += fbm(x * 0.0075 - 3.1, z * 0.0075 + 8.2, 3) * 4.2;
+// Terrain before the water carves its way in. Kept separate so the lake can be
+// dug to a depth that actually reaches the water line on any seed.
+function terrainHeight(x, z) {
+  const o = M.noise;
+  let h = 6.5 + fbm(x * 0.0022 + o.a, z * 0.0022 + o.b, 4) * M.relief;
+  h += fbm(x * 0.0075 + o.c, z * 0.0075 + o.d, 3) * 4.2;
 
-  const d = Math.hypot(x, z);
+  const d = Math.hypot(x - M.roadCenter.x, z - M.roadCenter.y);
   const rim = smoothstep(320, 640, d);
-  const ridges = Math.pow(1 - Math.abs(2 * fbm(x * 0.0032 + 21.7, z * 0.0032 - 7.3, 4) - 1), 1.7);
-  h += rim * rim * (70 + 165 * ridges + 85 * fbm(x * 0.0017 + 9.2, z * 0.0017 - 4.1, 4));
+  const ridges = Math.pow(1 - Math.abs(2 * fbm(x * 0.0032 + o.e, z * 0.0032 + o.f, 4) - 1), 1.7);
+  h += rim * rim * (70 + 165 * ridges + 85 * fbm(x * 0.0017 + o.g, z * 0.0017 + o.h, 4));
+  return h;
+}
 
-  const dl = Math.hypot(x - LAKE.x, z - LAKE.z);
+function baseHeight(x, z) {
+  let h = terrainHeight(x, z);
+
+  const dl = Math.hypot(x - M.lake.x, z - M.lake.z);
   const lr = lakeRadiusAt(x, z);
-  h -= 19 * (1 - smoothstep(lr * 0.36, lr * 1.13, dl));
+  h -= M.lakeDepth * (1 - smoothstep(lr * 0.36, lr * 1.13, dl));
 
   const dr = riverDistance(x, z);
-  h -= 15 * Math.exp(-(dr * dr) / (2 * 7.5 * 7.5));
+  h -= M.riverDepth * Math.exp(-(dr * dr) / (2 * M.riverWidth * M.riverWidth));
 
   return h;
 }
 
-// Pre-compute a smooth height and frame for each road sample.
-const roadH = [];
-const roadFrames = [];
-for (let i = 0; i < ROAD_SAMPLES; i++) {
-  const p = roadPoints[i];
-  roadH.push(baseHeight(p.x, p.y));
-}
-// circular smoothing so the road grade is gentle
-for (let pass = 0; pass < 3; pass++) {
-  const copy = roadH.slice();
-  for (let i = 0; i < ROAD_SAMPLES; i++) {
-    let sum = 0;
-    for (let k = -3; k <= 3; k++) sum += copy[(i + k + ROAD_SAMPLES) % ROAD_SAMPLES];
-    roadH[i] = sum / 7;
-  }
-}
-// The bridge is one flat slab, so the road has to be level across it and ramp
-// back to the banks either side. Leaving the grade in place put a wall at the
-// bridge mouth and the trucks launched themselves into the gorge.
-{
-  const idx = (k) => (BRIDGE_INDEX + k + ROAD_SAMPLES) % ROAD_SAMPLES;
-  // Sit the deck on the average of the two banks: the raw sample at the span
-  // sits down in the gorge the river carved.
-  const deckY = (roadH[idx(-6)] + roadH[idx(6)]) / 2;
-  for (let k = -4; k <= 4; k++) roadH[idx(k)] = deckY;
-  for (let k = 5; k <= 12; k++) {
-    const t = (k - 4) / 8;
-    roadH[idx(k)] = lerp(deckY, roadH[idx(k)], t);
-    roadH[idx(-k)] = lerp(deckY, roadH[idx(-k)], t);
-  }
-}
-for (let i = 0; i < ROAD_SAMPLES; i++) {
-  const p = roadPoints[i];
-  const next = roadPoints[(i + 1) % ROAD_SAMPLES];
-  const prev = roadPoints[(i - 1 + ROAD_SAMPLES) % ROAD_SAMPLES];
-  const tangent = new THREE.Vector2(next.x - prev.x, next.y - prev.y).normalize();
-  roadFrames.push({ x: p.x, z: p.y, y: roadH[i], tx: tangent.x, tz: tangent.y });
-}
+/* --------------------------- generation --------------------------- */
 
-// Spatial hash so heightAt() is cheap.
-const roadGrid = new Map();
-const GRID_CELL = 24;
-const gridKey = (cx, cz) => `${cx},${cz}`;
-for (let i = 0; i < roadFrames.length; i++) {
-  const f = roadFrames[i];
-  const cx = Math.floor(f.x / GRID_CELL);
-  const cz = Math.floor(f.z / GRID_CELL);
-  for (let ox = -1; ox <= 1; ox++) {
-    for (let oz = -1; oz <= 1; oz++) {
-      const k = gridKey(cx + ox, cz + oz);
-      let list = roadGrid.get(k);
-      if (!list) { list = []; roadGrid.set(k, list); }
-      list.push(i);
+/**
+ * Build the whole layout for one seed: trail loop, lake, river, bridge,
+ * gradients, checkpoint and cabin spots. Nothing here touches the scene.
+ */
+function generateMap(seed) {
+  const s = (seed >>> 0) || 1;
+  const rng = mulberry32(s);
+  const rr = (a, b) => a + (b - a) * rng();
+
+  const map = {
+    seed: s,
+    roadCenter: new THREE.Vector2(rr(-46, 46), rr(-46, 46)),
+    relief: rr(18, 27),
+    noise: {
+      a: rr(-90, 90), b: rr(-90, 90), c: rr(-90, 90), d: rr(-90, 90),
+      e: rr(-90, 90), f: rr(-90, 90), g: rr(-90, 90), h: rr(-90, 90),
+    },
+    lake: { x: 0, z: 0, r: 0, shape: [rng() * 6.28, rng() * 6.28, rng() * 6.28] },
+  };
+  M = map;
+
+  // Trail: a closed loop of seeded harmonics around the map centre.
+  map.harmonics = [
+    { k: 3, amp: rr(30, 54), phase: rng() * Math.PI * 2 },
+    { k: 5, amp: rr(10, 24), phase: rng() * Math.PI * 2 },
+    { k: 2, amp: rr(12, 28), phase: rng() * Math.PI * 2 },
+  ];
+  const baseR = rr(242, 282);
+  map.roadPoints = [];
+  for (let i = 0; i < ROAD_SAMPLES; i++) {
+    const a = (i / ROAD_SAMPLES) * Math.PI * 2;
+    let r = baseR;
+    for (const h of map.harmonics) r += h.amp * Math.sin(h.k * a + h.phase);
+    map.roadPoints.push(new THREE.Vector2(
+      map.roadCenter.x + Math.cos(a) * r,
+      map.roadCenter.y + Math.sin(a) * r,
+    ));
+  }
+
+  // Lake inside the loop, with the trail kept well clear of its shore.
+  const lakeAngle = rng() * Math.PI * 2;
+  let roadR = baseR;
+  for (const h of map.harmonics) roadR += h.amp * Math.sin(h.k * lakeAngle + h.phase);
+  map.lake.r = Math.min(rr(64, 100), Math.max(46, roadR - 96));
+  const lakeDist = Math.max(30, roadR - map.lake.r - rr(46, 66));
+  map.lake.x = map.roadCenter.x + Math.cos(lakeAngle) * lakeDist;
+  map.lake.z = map.roadCenter.y + Math.sin(lakeAngle) * lakeDist;
+
+  // Bridge on the stretch of loop furthest from the lake, so the river only
+  // crosses the trail once. Kept away from the spawn at sample 0.
+  let bridgeIndex = 24;
+  let bestScore = -1e9;
+  for (let i = 24; i <= ROAD_SAMPLES - 24; i++) {
+    const p = map.roadPoints[i];
+    const score = Math.hypot(p.x - map.lake.x, p.y - map.lake.z);
+    if (score > bestScore) { bestScore = score; bridgeIndex = i; }
+  }
+  map.bridgeIndex = bridgeIndex;
+  const bridgePos = new THREE.Vector2(map.roadPoints[bridgeIndex].x, map.roadPoints[bridgeIndex].y);
+  map.bridgePos = bridgePos;
+  map.bridgeTangent = new THREE.Vector2().subVectors(
+    map.roadPoints[(bridgeIndex + 1) % ROAD_SAMPLES],
+    map.roadPoints[(bridgeIndex - 1 + ROAD_SAMPLES) % ROAD_SAMPLES],
+  ).normalize();
+
+  // The deck is a straight slab, so pull the trail straight across it. With the
+  // road's natural curvature in place the driving line walked off the side of
+  // the bridge and into the gorge; ±3 samples are dead straight, then it eases
+  // back.
+  {
+    for (let k = -11; k <= 11; k++) {
+      const i = (bridgeIndex + k + ROAD_SAMPLES) % ROAD_SAMPLES;
+      const p = map.roadPoints[i];
+      const s2 = (p.x - bridgePos.x) * map.bridgeTangent.x + (p.y - bridgePos.y) * map.bridgeTangent.y;
+      const tx = bridgePos.x + map.bridgeTangent.x * s2;
+      const tz = bridgePos.y + map.bridgeTangent.y * s2;
+      const a = Math.abs(k);
+      const w = a <= 3 ? 1 : Math.max(0, 1 - (a - 3) / 8);
+      map.roadPoints[i] = new THREE.Vector2(lerp(p.x, tx, w), lerp(p.y, tz, w));
     }
   }
+
+  // A loop of harmonics can bulge back toward a lake placed by radius alone, so
+  // walk the lake toward the middle and shrink it until the trail is clear all
+  // the way round.
+  {
+    const clearance = 34;
+    for (let pass = 0; pass < 40; pass++) {
+      let gap = 1e9;
+      for (const p of map.roadPoints) gap = Math.min(gap, Math.hypot(p.x - map.lake.x, p.y - map.lake.z) - map.lake.r);
+      if (gap >= clearance) break;
+      const push = Math.min(0.35, (clearance - gap) / Math.max(40, map.lake.r));
+      map.lake.r = Math.max(32, map.lake.r * (1 - push * 0.55));
+      map.lake.x = lerp(map.lake.x, map.roadCenter.x, push * 0.7);
+      map.lake.z = lerp(map.lake.z, map.roadCenter.y, push * 0.7);
+    }
+  }
+
+  // Depth follows the terrain under the final lake position, so the basin
+  // always reaches the water line.
+  map.lakeDepth = Math.max(13, terrainHeight(map.lake.x, map.lake.z) - WORLD.waterY + 8);
+
+  // River: lake -> bridge crossing -> off the map.
+  map.riverWidth = rr(6.8, 8.6);
+  map.riverDepth = rr(12, 18);
+  map.riverPoints = [];
+  {
+    const mid = bridgePos.clone();
+    const out = mid.clone().sub(map.roadCenter).normalize();
+    const dir = mid.clone().sub(new THREE.Vector2(map.lake.x, map.lake.z));
+    const perp = new THREE.Vector2(-dir.y, dir.x).normalize();
+    const c1 = new THREE.Vector2(map.lake.x, map.lake.z)
+      .addScaledVector(dir, 0.34).addScaledVector(perp, rr(-0.22, 0.22) * dir.length());
+    const c2 = new THREE.Vector2(map.lake.x, map.lake.z)
+      .addScaledVector(dir, 0.68).addScaledVector(perp, rr(-0.18, 0.18) * dir.length());
+    const p0 = new THREE.Vector2(map.lake.x, map.lake.z);
+    for (let i = 0; i <= 14; i++) {
+      const t = i / 14;
+      const a = p0.clone().lerp(c1, t);
+      const b = c1.clone().lerp(c2, t);
+      const c = c2.clone().lerp(mid, t);
+      map.riverPoints.push(a.lerp(b, t).lerp(b.clone().lerp(c, t), t));
+    }
+    map.riverPoints.push(mid.clone());
+    for (let i = 1; i <= 8; i++) {
+      const t = i / 8;
+      const p = mid.clone().addScaledVector(out, t * 420);
+      p.x += Math.sin(t * 5 + 1) * 28;
+      p.y += Math.cos(t * 4) * 22;
+      map.riverPoints.push(p);
+    }
+  }
+
+  // Pre-compute a smooth height and frame for each road sample.
+  map.roadH = [];
+  for (let i = 0; i < ROAD_SAMPLES; i++) {
+    const p = map.roadPoints[i];
+    map.roadH.push(baseHeight(p.x, p.y));
+  }
+  // circular smoothing so the road grade is gentle
+  for (let pass = 0; pass < 3; pass++) {
+    const copy = map.roadH.slice();
+    for (let i = 0; i < ROAD_SAMPLES; i++) {
+      let sum = 0;
+      for (let k = -3; k <= 3; k++) sum += copy[(i + k + ROAD_SAMPLES) % ROAD_SAMPLES];
+      map.roadH[i] = sum / 7;
+    }
+  }
+  // The bridge is one flat slab, so the road has to be level across it and ramp
+  // back to the banks either side. Leaving the grade in place put a wall at the
+  // bridge mouth and the trucks launched themselves into the gorge.
+  {
+    const idx = (k) => (bridgeIndex + k + ROAD_SAMPLES) % ROAD_SAMPLES;
+    // Sit the deck on the average of the two banks: the raw sample at the span
+    // sits down in the gorge the river carved.
+    const deckY = (map.roadH[idx(-6)] + map.roadH[idx(6)]) / 2;
+    for (let k = -4; k <= 4; k++) map.roadH[idx(k)] = deckY;
+    for (let k = 5; k <= 12; k++) {
+      const t = (k - 4) / 8;
+      map.roadH[idx(k)] = lerp(deckY, map.roadH[idx(k)], t);
+      map.roadH[idx(-k)] = lerp(deckY, map.roadH[idx(-k)], t);
+    }
+  }
+  map.roadFrames = [];
+  for (let i = 0; i < ROAD_SAMPLES; i++) {
+    const p = map.roadPoints[i];
+    const next = map.roadPoints[(i + 1) % ROAD_SAMPLES];
+    const prev = map.roadPoints[(i - 1 + ROAD_SAMPLES) % ROAD_SAMPLES];
+    const tangent = new THREE.Vector2(next.x - prev.x, next.y - prev.y).normalize();
+    map.roadFrames.push({ x: p.x, z: p.y, y: map.roadH[i], tx: tangent.x, tz: tangent.y });
+  }
+
+  // Spatial hash so heightAt() is cheap.
+  map.grid = new Map();
+  map.gridCell = 24;
+  for (let i = 0; i < map.roadFrames.length; i++) {
+    const f = map.roadFrames[i];
+    const cx = Math.floor(f.x / map.gridCell);
+    const cz = Math.floor(f.z / map.gridCell);
+    for (let ox = -1; ox <= 1; ox++) {
+      for (let oz = -1; oz <= 1; oz++) {
+        const k = `${cx + ox},${cz + oz}`;
+        let list = map.grid.get(k);
+        if (!list) { list = []; map.grid.set(k, list); }
+        list.push(i);
+      }
+    }
+  }
+
+  // Gates spread around the loop, first one a comfortable run from the spawn.
+  map.checkpointIdx = [0.08, 0.305, 0.51, 0.72, 0.915]
+    .map((f) => ((Math.round(f * ROAD_SAMPLES) + Math.floor(rr(-4, 5))) % ROAD_SAMPLES + ROAD_SAMPLES) % ROAD_SAMPLES)
+    .sort((a, b) => a - b);
+
+  // Cabins beside the trail, spread out and clear of the gates.
+  map.cabinIdx = [];
+  for (let attempt = 0; attempt < 40 && map.cabinIdx.length < 3; attempt++) {
+    const i = Math.floor(rr(14, ROAD_SAMPLES - 14));
+    if (map.cabinIdx.some((j) => Math.min(Math.abs(j - i), ROAD_SAMPLES - Math.abs(j - i)) < 34)) continue;
+    if (map.checkpointIdx.some((j) => Math.min(Math.abs(j - i), ROAD_SAMPLES - Math.abs(j - i)) < 14)) continue;
+    map.cabinIdx.push(i);
+  }
+  while (map.cabinIdx.length < 3) map.cabinIdx.push(24 + map.cabinIdx.length * 61);
+
+  map.rand = mulberry32((s * 2654435761) >>> 0);
+  M = map;
+  return map;
 }
 
+/* --------------------------- map queries --------------------------- */
+
 function nearestRoad(x, z) {
-  const k = gridKey(Math.floor(x / GRID_CELL), Math.floor(z / GRID_CELL));
-  const list = roadGrid.get(k);
+  const cell = M.gridCell;
+  const k = `${Math.floor(x / cell)},${Math.floor(z / cell)}`;
+  const list = M.grid.get(k);
   let best = 1e9, bestI = -1;
   if (list) {
     for (let n = 0; n < list.length; n++) {
-      const f = roadFrames[list[n]];
+      const f = M.roadFrames[list[n]];
       const d = (x - f.x) * (x - f.x) + (z - f.z) * (z - f.z);
       if (d < best) { best = d; bestI = list[n]; }
     }
   } else {
-    for (let i = 0; i < roadFrames.length; i += 2) {
-      const f = roadFrames[i];
+    for (let i = 0; i < M.roadFrames.length; i += 2) {
+      const f = M.roadFrames[i];
       const d = (x - f.x) * (x - f.x) + (z - f.z) * (z - f.z);
       if (d < best) { best = d; bestI = i; }
     }
   }
-  return { d: Math.sqrt(best), i: bestI, frame: bestI >= 0 ? roadFrames[bestI] : null };
+  return { d: Math.sqrt(best), i: bestI, frame: bestI >= 0 ? M.roadFrames[bestI] : null };
 }
 
 function heightAt(x, z) {
@@ -256,21 +372,22 @@ function heightAt(x, z) {
   }
 
   // A short, steep gorge under the wooden bridge.
-  const dBridge = Math.hypot(x - bridgePos.x, z - bridgePos.y);
+  const dBridge = Math.hypot(x - M.bridgePos.x, z - M.bridgePos.y);
   const gorge = 1 - smoothstep(11, 19, dBridge);
   if (gorge > 0) h -= gorge * 15;
 
   // Start clearing
-  const spawn = roadFrames[0];
+  const spawn = M.roadFrames[0];
   const ds = Math.hypot(x - spawn.x, z - spawn.z);
   if (ds < 30) {
     const w = 1 - smoothstep(16, 30, ds);
-    h = lerp(h, roadH[0], w * 0.85);
+    h = lerp(h, M.roadH[0], w * 0.85);
   }
   return h;
 }
 
 export function surfaceAt(x, z) {
+  if (!M) return 'grass';
   const near = nearestRoad(x, z);
   if (near.d < ROAD_HALF + 1.2) return 'dirt';
   const h = heightAt(x, z);
@@ -418,13 +535,13 @@ function applyPhotoMap(material, diffuse, normal, repeatX, repeatY, lift = 0) {
 /* --------------------------- environment --------------------------- */
 
 export function setupEnvironment(scene, renderer) {
-  scene.background = new THREE.Color(0x9db4b8);
-  scene.fog = new THREE.FogExp2(WORLD.fogColor, 0.0014);
+  scene.background = new THREE.Color(0xa3b6b6);
+  scene.fog = new THREE.FogExp2(WORLD.fogColor, 0.00105);
 
-  const hemi = new THREE.HemisphereLight(0xd3e4ee, 0x5a4c34, 0.86);
+  const hemi = new THREE.HemisphereLight(0xd6e6ef, 0x5c4d33, 0.9);
   scene.add(hemi);
 
-  const sun = new THREE.DirectionalLight(0xffdcae, 3.4);
+  const sun = new THREE.DirectionalLight(0xffd7a6, 3.65);
   sun.position.set(-150, 190, 110);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
@@ -796,12 +913,40 @@ function buildGate(n) {
     flag.position.set(sx * 6.8, 6.1, 0);
     g.add(flag);
   }
+  // Light columns mark the gate from far away without blocking the driving line.
+  const beamMat = new THREE.MeshBasicMaterial({
+    color: 0xf0c069,
+    transparent: true,
+    opacity: 0.09,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    fog: false,
+  });
+  const beamGeo = new THREE.CylinderGeometry(0.3, 0.55, 22, 7, 1, true);
+  for (const sx of [-1, 1]) {
+    const beam = new THREE.Mesh(beamGeo, beamMat);
+    beam.position.set(sx * 6.8, 16, 0);
+    g.add(beam);
+  }
   return g;
 }
 
 /* ----------------------------- world ----------------------------- */
 
-export function buildWorld(scene, RAPIER, physicsWorld) {
+export function buildWorld(scene, RAPIER, physicsWorld, seed = 1) {
+  const map = generateMap(seed);
+  // Everything this map owns hangs off one group, so it can be torn down whole
+  // when the player asks for a new map.
+  const roadFrames = map.roadFrames;
+  const BRIDGE_INDEX = map.bridgeIndex;
+  const bridgePos = map.bridgePos;
+  const LAKE = map.lake;
+  const root = new THREE.Group();
+  root.name = `offroad-map-${map.seed}`;
+  scene.add(root);
+  const add = (obj) => root.add(obj);
+
   const staticBody = physicsWorld.createRigidBody(RAPIER.RigidBodyDesc.fixed());
   const groundTex = makeGroundTexture();
   const dirtTex = makeDirtTexture();
@@ -862,10 +1007,10 @@ export function buildWorld(scene, RAPIER, physicsWorld) {
     metalness: 0,
     flatShading: true,
   });
-  applyPhotoMap(terrainMat, 'ground_diff.jpg', null, 120, 120, 118);
+  applyPhotoMap(terrainMat, 'ground_diff.jpg', 'ground_nor.jpg', 170, 170, 118);
   const terrain = new THREE.Mesh(geo, terrainMat);
   terrain.receiveShadow = true;
-  scene.add(terrain);
+  add(terrain);
 
   const vertices = new Float32Array(pos.array);
   const indices = new Uint32Array(geo.index.array);
@@ -879,28 +1024,28 @@ export function buildWorld(scene, RAPIER, physicsWorld) {
   const normalTex = makeNormalTexture();
   const waterMat = new THREE.MeshPhysicalMaterial({
     color: 0x33625e,
-    roughness: 0.2,
-    metalness: 0.12,
+    roughness: 0.14,
+    metalness: 0.14,
     transparent: true,
-    opacity: 0.9,
+    opacity: 0.92,
     normalMap: normalTex,
     normalScale: new THREE.Vector2(0.42, 0.42),
-    envMapIntensity: 0.55,
+    envMapIntensity: 0.85,
   });
   const water = new THREE.Mesh(new THREE.PlaneGeometry(WORLD.size + 300, WORLD.size + 300, 1, 1), waterMat);
   water.rotation.x = -Math.PI / 2;
   water.position.y = WORLD.waterY;
   water.receiveShadow = true;
-  scene.add(water);
+  add(water);
 
   // A second, still layer reads as the lake bed edge far away
   const deep = new THREE.Mesh(
-    new THREE.CircleGeometry(220, 24),
+    new THREE.CircleGeometry(LAKE.r * 2.1, 24),
     new THREE.MeshStandardMaterial({ color: 0x2d5451, roughness: 0.4, transparent: true, opacity: 0.55 }),
   );
   deep.rotation.x = -Math.PI / 2;
   deep.position.set(LAKE.x, WORLD.waterY - 0.06, LAKE.z);
-  scene.add(deep);
+  add(deep);
 
   /* ---- road ribbon ---- */
   {
@@ -935,12 +1080,12 @@ export function buildWorld(scene, RAPIER, physicsWorld) {
     rg.setAttribute('normal', new THREE.Float32BufferAttribute(norms, 3));
     rg.setIndex(idx);
     const roadMat = new THREE.MeshStandardMaterial({
-      map: dirtTex, color: 0xd6c2a4, roughness: 0.96, metalness: 0,
+      map: dirtTex, color: 0xc9a877, roughness: 0.96, metalness: 0,
     });
-    applyPhotoMap(roadMat, 'road_diff.jpg', 'road_nor.jpg', 1, 1, 46);
+    applyPhotoMap(roadMat, 'road_diff.jpg', 'road_nor.jpg', 1, 1, 54);
     const road = new THREE.Mesh(rg, roadMat);
     road.receiveShadow = true;
-    scene.add(road);
+    add(road);
 
     // Ruts
     for (const off of [-1.45, 1.45]) {
@@ -965,7 +1110,7 @@ export function buildWorld(scene, RAPIER, physicsWorld) {
         color: 0x7a6042, roughness: 1, transparent: true, opacity: 0.55, depthWrite: false,
       }));
       rut.receiveShadow = true;
-      scene.add(rut);
+      add(rut);
     }
   }
 
@@ -975,7 +1120,7 @@ export function buildWorld(scene, RAPIER, physicsWorld) {
   const bridge = buildBridge(42);
   bridge.position.set(bridgeFrame.x, bridgeFrame.y + 0.12, bridgeFrame.z);
   bridge.rotation.y = bridgeYaw;
-  scene.add(bridge);
+  add(bridge);
   const deckQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, bridgeYaw, 0));
   physicsWorld.createCollider(
     RAPIER.ColliderDesc.cuboid(6, 0.35, 23)
@@ -1012,7 +1157,7 @@ export function buildWorld(scene, RAPIER, physicsWorld) {
     post.add(pole);
     const board = new THREE.Mesh(
       new THREE.BoxGeometry(2.4, 1.0, 0.1),
-      new THREE.MeshStandardMaterial({ map: makeSignTexture('TRAIL 07'), roughness: 0.9 }),
+      new THREE.MeshStandardMaterial({ map: makeSignTexture(`TRAIL ${String(map.seed % 100).padStart(2, '0')}`), roughness: 0.9 }),
     );
     board.position.y = 2.2;
     post.add(board);
@@ -1020,7 +1165,7 @@ export function buildWorld(scene, RAPIER, physicsWorld) {
     post.position.set(spawn.x + nx * 8.4, heightAt(spawn.x + nx * 8.4, spawn.z + nz * 8.4), spawn.z + nz * 8.4);
     post.lookAt(spawn.x, post.position.y, spawn.z);
     post.rotation.y += Math.PI;
-    scene.add(post);
+    add(post);
   }
 
   /* ---- vegetation ---- */
@@ -1028,13 +1173,13 @@ export function buildWorld(scene, RAPIER, physicsWorld) {
   const pineMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0, flatShading: true });
   const pineCounts = [0, 0, 0];
   const treeData = [[], [], []];
-  const rand = mulberry32(1337);
+  const rand = map.rand;
   const cabinSpots = [];
-  const cabinAnchors = [
-    { idx: 24, side: 1, offset: 34 },
-    { idx: 118, side: -1, offset: 40 },
-    { idx: 176, side: 1, offset: 30 },
-  ];
+  const cabinAnchors = map.cabinIdx.map((idx, i) => ({
+    idx,
+    side: i % 2 === 0 ? 1 : -1,
+    offset: 28 + rand() * 14,
+  }));
   for (const anchor of cabinAnchors) {
     const f = roadFrames[anchor.idx];
     const nx = -f.tz * anchor.side, nz = f.tx * anchor.side;
@@ -1082,19 +1227,24 @@ export function buildWorld(scene, RAPIER, physicsWorld) {
     const q = new THREE.Quaternion();
     const s = new THREE.Vector3();
     const p = new THREE.Vector3();
+    const tint = new THREE.Color();
     list.forEach((t, i) => {
       q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), t.rot);
       s.set(t.scale, t.scale * (0.9 + (i % 4) * 0.06), t.scale);
       p.set(t.x, t.y - 0.1, t.z);
       m.compose(p, q, s);
       mesh.setMatrixAt(i, m);
+      const r = rand();
+      tint.setRGB(0.82 + r * 0.3, 0.88 + r * 0.22, 0.8 + r * 0.26);
+      mesh.setColorAt(i, tint);
       if (t.scale > 1.1) treeColliderPositions.push({ x: t.x, y: t.y, z: t.z, s: t.scale });
     });
     mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     mesh.frustumCulled = false;
-    scene.add(mesh);
+    add(mesh);
   }
   // A distant, collider-free pine belt for a full forest horizon.
   {
@@ -1121,7 +1271,7 @@ export function buildWorld(scene, RAPIER, physicsWorld) {
     });
     mesh.instanceMatrix.needsUpdate = true;
     mesh.receiveShadow = true;
-    scene.add(mesh);
+    add(mesh);
   }
 
   for (const t of treeColliderPositions) {
@@ -1181,7 +1331,7 @@ export function buildWorld(scene, RAPIER, physicsWorld) {
     mesh.instanceMatrix.needsUpdate = true;
     mesh.castShadow = true;
     mesh.receiveShadow = true;
-    scene.add(mesh);
+    add(mesh);
   }
 
   // Reeds and shoreline stones give the lake a real edge.
@@ -1215,7 +1365,7 @@ export function buildWorld(scene, RAPIER, physicsWorld) {
       reedMesh.setMatrixAt(i, rm);
     });
     reedMesh.instanceMatrix.needsUpdate = true;
-    scene.add(reedMesh);
+    add(reedMesh);
 
     const stoneGeo = rockGeometry(419);
     const stoneMat = new THREE.MeshStandardMaterial({ color: 0x8a8579, roughness: 0.95, flatShading: true });
@@ -1243,7 +1393,7 @@ export function buildWorld(scene, RAPIER, physicsWorld) {
     stoneMesh.instanceMatrix.needsUpdate = true;
     stoneMesh.castShadow = true;
     stoneMesh.receiveShadow = true;
-    scene.add(stoneMesh);
+    add(stoneMesh);
   }
 
 
@@ -1281,7 +1431,7 @@ export function buildWorld(scene, RAPIER, physicsWorld) {
         }
       }
     }
-    scene.add(dock);
+    add(dock);
     for (let i = 0; i < 9; i++) {
       const t = (i + 0.5) / 9;
       const px = bx + nx * t * 13, pz = bz + nz * t * 13;
@@ -1333,7 +1483,7 @@ export function buildWorld(scene, RAPIER, physicsWorld) {
     mesh.instanceMatrix.needsUpdate = true;
     mesh.castShadow = true;
     mesh.receiveShadow = true;
-    scene.add(mesh);
+    add(mesh);
   }
   for (const r of rockColliders) {
     physicsWorld.createCollider(
@@ -1363,7 +1513,7 @@ export function buildWorld(scene, RAPIER, physicsWorld) {
       rock.scale.set(size * (0.9 + rand() * 0.35), size, size * (0.9 + rand() * 0.35));
       rock.castShadow = true;
       rock.receiveShadow = true;
-      scene.add(rock);
+      add(rock);
       if (size > 0.9) {
         physicsWorld.createCollider(
           RAPIER.ColliderDesc.ball(size * 0.82).setTranslation(x, h + size * 0.34, z),
@@ -1397,6 +1547,7 @@ export function buildWorld(scene, RAPIER, physicsWorld) {
     }
     const mesh = new THREE.InstancedMesh(geoG, mat, list.length);
     const m = new THREE.Matrix4();
+    const tint = new THREE.Color();
     list.forEach((g, i) => {
       m.compose(
         new THREE.Vector3(g.x, g.y - 0.05, g.z),
@@ -1404,10 +1555,14 @@ export function buildWorld(scene, RAPIER, physicsWorld) {
         new THREE.Vector3(g.s, g.s, g.s),
       );
       mesh.setMatrixAt(i, m);
+      const r = rand();
+      tint.setRGB(0.78 + r * 0.36, 0.86 + r * 0.24, 0.7 + r * 0.3);
+      mesh.setColorAt(i, tint);
     });
     mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     mesh.receiveShadow = true;
-    scene.add(mesh);
+    add(mesh);
   }
 
   // Bushes
@@ -1438,7 +1593,7 @@ export function buildWorld(scene, RAPIER, physicsWorld) {
     });
     mesh.castShadow = true;
     mesh.receiveShadow = true;
-    scene.add(mesh);
+    add(mesh);
   }
 
   // Fallen logs
@@ -1460,7 +1615,7 @@ export function buildWorld(scene, RAPIER, physicsWorld) {
     log.position.set(x, h + 0.38, z);
     log.castShadow = true;
     log.receiveShadow = true;
-    scene.add(log);
+    add(log);
     physicsWorld.createCollider(
       RAPIER.ColliderDesc.cuboid(2.7, 0.36, 0.36)
         .setTranslation(x, h + 0.38, z)
@@ -1475,7 +1630,7 @@ export function buildWorld(scene, RAPIER, physicsWorld) {
     const cabin = buildCabin(300 + i * 17);
     cabin.position.set(c.x, c.y - 0.1, c.z);
     cabin.rotation.y = c.yaw;
-    scene.add(cabin);
+    add(cabin);
     physicsWorld.createCollider(
       RAPIER.ColliderDesc.cuboid(4.3, 2.4, 3.2)
         .setTranslation(c.x, c.y + 2.2, c.z)
@@ -1532,17 +1687,17 @@ export function buildWorld(scene, RAPIER, physicsWorld) {
     const fence = new THREE.Mesh(mergeGeometries(fenceParts), postMat);
     fence.castShadow = true;
     fence.receiveShadow = true;
-    scene.add(fence);
+    add(fence);
   }
 
   /* ---- checkpoints ---- */
-  const checkpointIdx = [18, 67, 112, 158, 201];
+  const checkpointIdx = map.checkpointIdx;
   const checkpoints = checkpointIdx.map((idx, n) => {
     const f = roadFrames[idx];
     const gate = buildGate(n + 1);
     gate.position.set(f.x, f.y + 0.05, f.z);
     gate.rotation.y = Math.atan2(f.tx, f.tz);
-    scene.add(gate);
+    add(gate);
     const postQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.atan2(f.tx, f.tz), 0));
     for (const sx of [-6.8, 6.8]) {
       physicsWorld.createCollider(
@@ -1567,7 +1722,7 @@ export function buildWorld(scene, RAPIER, physicsWorld) {
     const mesh = new THREE.Mesh(coinGeo, coinMat);
     mesh.position.set(x, y, z);
     mesh.castShadow = true;
-    scene.add(mesh);
+    add(mesh);
     coins.push({ id: coinId++, x, y, z, mesh, collected: false });
   };
   for (let i = 0; i < 34; i++) {
@@ -1594,7 +1749,7 @@ export function buildWorld(scene, RAPIER, physicsWorld) {
   }
 
   /* ---- landmarks ---- */
-  const summit = highestPointNear(0, 0, 300);
+  const summit = highestPointNear(map.roadCenter.x, map.roadCenter.y, 300);
   const landmarks = [
     { id: 'bridge', name: 'Old River Bridge', x: bridgeFrame.x, z: bridgeFrame.z },
     { id: 'lake', name: 'Stillwater Lake', x: lakeShorePoint().x, z: lakeShorePoint().z },
@@ -1614,6 +1769,8 @@ export function buildWorld(scene, RAPIER, physicsWorld) {
   };
 
   return {
+    seed: map.seed,
+    root,
     spawn,
     waterY: WORLD.waterY,
     heightAt,
@@ -1631,20 +1788,34 @@ export function buildWorld(scene, RAPIER, physicsWorld) {
     lake: LAKE,
     sunTarget: null,
     logs,
+    dispose() {
+      scene.remove(root);
+      root.traverse((o) => {
+        if (!o.isMesh && !o.isPoints) return;
+        if (o.geometry) o.geometry.dispose();
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        for (const mat of mats) {
+          if (!mat) continue;
+          for (const key of ['map', 'normalMap', 'alphaMap', 'emissiveMap']) mat[key]?.dispose?.();
+          mat.dispose();
+        }
+      });
+    },
   };
 }
 
 /* ------------------------ world query helpers ------------------------ */
 
 function lakeShorePoint() {
+  const lake = M.lake;
   for (let a = 0; a < Math.PI * 2; a += 0.2) {
-    for (let r = 40; r < 140; r += 4) {
-      const x = LAKE.x + Math.cos(a) * r;
-      const z = LAKE.z + Math.sin(a) * r;
+    for (let r = lake.r * 0.4; r < lake.r * 2 + 40; r += 4) {
+      const x = lake.x + Math.cos(a) * r;
+      const z = lake.z + Math.sin(a) * r;
       if (heightAt(x, z) > WORLD.waterY + 1.4) return { x, z };
     }
   }
-  return { x: LAKE.x + 100, z: LAKE.z };
+  return { x: lake.x + lake.r + 20, z: lake.z };
 }
 
 function highestPointNear(cx, cz, radius) {

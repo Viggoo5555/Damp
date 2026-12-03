@@ -18,6 +18,7 @@ const defaults = () => ({
   bestRun: null,
   collected: [],
   discovered: [],
+  seed: null,
   settings: { quality: 'high', camera: 9.5, steer: 1, sound: true },
 });
 
@@ -41,6 +42,24 @@ function loadSave() {
 }
 
 const save = loadSave();
+
+/* ------------------------------------------------------------------ */
+/*  Map seeds                                                          */
+/* ------------------------------------------------------------------ */
+
+const randomSeed = () => 1000 + Math.floor(Math.random() * 998000);
+
+// ?seed=1234 or ?seed=pine-ridge both give a reproducible map.
+function seedFromParam(value) {
+  if (!value) return null;
+  const n = Number(value);
+  if (Number.isFinite(n) && n > 0) return Math.floor(n) % 1000000;
+  let h = 2166136261;
+  for (let i = 0; i < value.length; i++) h = Math.imul(h ^ value.charCodeAt(i), 16777619);
+  return (h >>> 0) % 1000000;
+}
+
+const trailNumber = (seed) => String(seed % 100).padStart(2, '0');
 
 function persist() {
   try {
@@ -69,6 +88,8 @@ const ui = {
   distance: $('hud-distance'),
   speed: $('speed-value'),
   gear: $('gear'),
+  boostRow: $('boost-row'),
+  boostFill: $('boost-fill'),
   gaugeFill: $('gauge-fill'),
   gaugeTicks: $('gauge-ticks'),
   cpKicker: $('cp-kicker'),
@@ -81,6 +102,8 @@ const ui = {
   menuVehicle: $('menu-vehicle'),
   menuDistance: $('menu-distance'),
   menuBest: $('menu-best'),
+  menuSeed: $('menu-seed'),
+  menuTrail: $('menu-trail'),
   pauseDistance: $('pause-distance'),
   pauseCoins: $('pause-coins'),
 };
@@ -161,17 +184,17 @@ class Sound {
     if (on) this.ensure();
   }
 
-  update(active, speed, throttle, surface, maxSpeed) {
+  update(active, speed, throttle, surface, maxSpeed, boost = false) {
     if (!this.ready) return;
     const ctx = this.ctx;
     const target = active ? (this.enabled ? 0.055 : 0) : 0;
     const t = ctx.currentTime;
     this.engineGain.gain.setTargetAtTime(target, t, 0.12);
     const ratio = Math.min(1, Math.abs(speed) / (maxSpeed * 3.6));
-    const freq = 42 + ratio * 95 + Math.abs(throttle) * 18;
+    const freq = 42 + ratio * 95 + Math.abs(throttle) * 18 + (boost ? 24 : 0);
     this.oscA.frequency.setTargetAtTime(freq, t, 0.08);
     this.oscB.frequency.setTargetAtTime(freq * 0.5, t, 0.08);
-    this.engineFilter.frequency.setTargetAtTime(380 + ratio * 900, t, 0.1);
+    this.engineFilter.frequency.setTargetAtTime(380 + ratio * 900 + (boost ? 480 : 0), t, 0.1);
     const grit = active && this.enabled ? (0.008 + ratio * 0.05) * (surface === 'mud' ? 1.5 : 1) : 0;
     this.noiseGain.gain.setTargetAtTime(grit, t, 0.1);
     this.noiseFilter.frequency.setTargetAtTime(surface === 'gravel' ? 1500 : surface === 'dirt' ? 1050 : 700, t, 0.2);
@@ -262,6 +285,9 @@ let settingsReturn = 'menu';
 let garageReturn = 'menu';
 let clickSuppress = 0;
 let collisionCooldown = 0;
+let boostFuel = 1;
+let boosting = false;
+let airTime = 0;
 
 const collected = new Set(save.collected);
 const discovered = new Set(save.discovered);
@@ -279,7 +305,7 @@ function makeRenderer() {
   r.setSize(window.innerWidth, window.innerHeight);
   r.outputColorSpace = THREE.SRGBColorSpace;
   r.toneMapping = THREE.ACESFilmicToneMapping;
-  r.toneMappingExposure = 1.14;
+  r.toneMappingExposure = 1.2;
   r.shadowMap.enabled = save.settings.quality === 'high';
   r.shadowMap.type = THREE.PCFSoftShadowMap;
   return r;
@@ -308,7 +334,11 @@ async function init() {
   await new Promise((r) => requestAnimationFrame(r));
   setBoot('Growing the pines…', 46);
 
-  world = buildWorld(scene, RAPIER, physics);
+  const urlSeed = seedFromParam(new URLSearchParams(window.location.search).get('seed'));
+  const seed = urlSeed ?? save.seed ?? randomSeed();
+  world = buildWorld(scene, RAPIER, physics, seed);
+  save.seed = world.seed;
+  persist();
   setBoot('Opening the garage…', 84);
   await new Promise((r) => requestAnimationFrame(r));
 
@@ -493,7 +523,7 @@ function updateChaseCamera(dt) {
   );
   camera.lookAt(cameraLook);
 
-  const targetFov = 60 + Math.min(9, speed * 0.13);
+  const targetFov = 60 + Math.min(9, speed * 0.13) + (boosting ? 5 : 0);
   camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 3);
   camera.updateProjectionMatrix();
 }
@@ -550,7 +580,7 @@ function onResize() {
 /* ------------------------------------------------------------------ */
 
 const keys = new Set();
-let touchState = { left: false, right: false, gas: false, brake: false };
+let touchState = { left: false, right: false, gas: false, brake: false, boost: false };
 
 function readInput() {
   if (mode !== 'playing') return { throttle: 0, steer: 0, handbrake: false };
@@ -563,6 +593,7 @@ function readInput() {
   if (keys.has('KeyA') || keys.has('ArrowLeft')) steer += 1;
   if (keys.has('KeyD') || keys.has('ArrowRight')) steer -= 1;
   if (keys.has('Space')) handbrake = true;
+  const boost = keys.has('ShiftLeft') || keys.has('ShiftRight') || touchState.boost;
 
   if (touchState.gas) throttle += 1;
   if (touchState.brake) throttle -= 1;
@@ -584,7 +615,16 @@ function readInput() {
 
   throttle = Math.max(-1, Math.min(1, throttle));
   steer = Math.max(-1, Math.min(1, steer)) * save.settings.steer;
-  return { throttle, steer, handbrake };
+  return { throttle, steer, handbrake, boost };
+}
+
+// Nitro burns while held and refills when it is not. Coins top it up too.
+function updateBoost(dt) {
+  const wants = mode === 'playing' && vehicle && vehicle.throttleInput > 0.05
+    && (keys.has('ShiftLeft') || keys.has('ShiftRight') || touchState.boost);
+  boosting = !!(wants && boostFuel > 0.02);
+  if (boosting) boostFuel = Math.max(0, boostFuel - dt * 0.28);
+  else boostFuel = Math.min(1, boostFuel + dt * 0.11);
 }
 
 function bindUi() {
@@ -626,6 +666,8 @@ function bindUi() {
   $('pause-garage').addEventListener('click', () => openGarage('paused'));
   $('pause-settings').addEventListener('click', () => openSettings('paused'));
   $('quit').addEventListener('click', quitToMenu);
+  $('new-map').addEventListener('click', () => newMap());
+  $('pause-new-map').addEventListener('click', () => newMap());
 
   $('set-quality').value = save.settings.quality;
   $('set-camera').value = save.settings.camera;
@@ -669,6 +711,7 @@ function bindUi() {
   bindHold($('t-left'), 'left');
   bindHold($('t-right'), 'right');
   bindHold($('t-gas'), 'gas');
+  bindHold($('t-boost'), 'boost');
   bindHold($('t-brake'), 'brake');
 
   if (window.matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window) {
@@ -729,6 +772,8 @@ function hideScreens() {
 
 function populateMenu() {
   ui.menuCoins.textContent = String(save.coins);
+  ui.menuSeed.textContent = String(save.seed ?? '—');
+  ui.menuTrail.textContent = trailNumber(save.seed ?? 7);
   ui.menuVehicle.textContent = getVehicleSpec(save.selected).name;
   ui.menuDistance.textContent = `${(save.totalDistance / 1000).toFixed(1)} km`;
   ui.menuBest.textContent = formatTime(save.bestRun);
@@ -746,6 +791,8 @@ function startGame() {
   trip = 0;
   sessionCoins = 0;
   lastOdo = 0;
+  boostFuel = 1;
+  airTime = 0;
   vehicle.respawn(world.spawn.x, world.spawn.y, world.spawn.z, world.spawn.yaw);
   camMode = 0;
   snapCameraToChase();
@@ -783,6 +830,90 @@ function quitToMenu() {
   menuAngle = 2.35;
   snapCameraToMenu();
   persist();
+}
+
+/* ------------------------------------------------------------------ */
+/*  New map                                                            */
+/* ------------------------------------------------------------------ */
+
+// Tear the current map down and build the one for `seed`. The physics world is
+// recreated so every collider from the old map goes with it.
+function rebuildMap(seed) {
+  if (vehicle) {
+    vehicle.dispose();
+    vehicle = null;
+  }
+  if (world) {
+    world.dispose?.();
+    world = null;
+  }
+  physics.free();
+  physics = new RAPIER.World({ x: 0, y: -11.8, z: 0 });
+  physics.timestep = STEP;
+
+  mapBg = null;
+  world = buildWorld(scene, RAPIER, physics, seed);
+  save.seed = world.seed;
+  if (world.water) {
+    world.water.material.normalScale.setScalar(save.settings.quality === 'high' ? 0.42 : 0.2);
+  }
+
+  nextCp = 0;
+  challengeDone = false;
+  runStart = 0;
+  runTime = 0;
+  trip = 0;
+  lastOdo = 0;
+  sessionCoins = 0;
+  boostFuel = 1;
+  airTime = 0;
+  collected.clear();
+  save.collected = [];
+  persist();
+
+  spawnVehicle(save.selected, world.spawn);
+}
+
+async function newMap(seed = randomSeed()) {
+  const onTrail = mode === 'playing' || mode === 'paused';
+  hideScreens();
+  ui.hud.hidden = true;
+  ui.menu.hidden = true;
+
+  // Let the boot overlay paint before the (synchronous) build blocks the frame.
+  ui.boot.hidden = false;
+  ui.boot.classList.remove('done');
+  setBoot('Shaping a new trail…', 45);
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+
+  try {
+    rebuildMap(seed);
+  } catch (err) {
+    console.error(err);
+    setBoot('That map would not build. Try another seed.', 100);
+    ui.bootText.textContent = String(err?.message || err);
+    mode = 'boot';
+    return;
+  }
+
+  setBoot('Ready', 100);
+  ui.bootBar.style.background = '';
+  ui.boot.classList.add('done');
+  setTimeout(() => { ui.boot.hidden = true; }, 420);
+
+  if (onTrail) {
+    mode = 'playing';
+    ui.hud.hidden = false;
+    snapCameraToChase();
+    updateHud(true);
+  } else {
+    mode = 'menu';
+    ui.menu.hidden = false;
+    populateMenu();
+    menuAngle = 2.35;
+    snapCameraToMenu();
+  }
+  toast(`New map · trail <b>${trailNumber(world.seed)}</b> · ${world.checkpoints.length} gates`);
 }
 
 function openGarage(from) {
@@ -1048,6 +1179,7 @@ function collectCoin(coin) {
   save.collected = Array.from(collected);
   save.coins += 25;
   sessionCoins += 25;
+  boostFuel = Math.min(1, boostFuel + 0.22);
   sound.coin();
   toast('<b>+25</b> coins');
   persist();
@@ -1139,6 +1271,21 @@ function updateGameplay(dt) {
     lastOdo = odo;
   }
 
+  // Big air: pay out once the truck is back on its wheels.
+  if (vehicle.wheelContact >= 2) {
+    if (airTime > 0.55) {
+      const award = Math.round(Math.min(260, airTime * 90));
+      save.coins += award;
+      sessionCoins += award;
+      sound.coin();
+      toast(`<b>Big air</b> ${airTime.toFixed(1)}s · +${award}`);
+      persist();
+    }
+    airTime = 0;
+  } else if (vehicle.speedKmh > 18) {
+    airTime += dt;
+  }
+
   // Truck rolling over for a while: put it back on its wheels.
   if (vehicle.rolloverTime > 2.2) {
     vehicle.reset();
@@ -1180,6 +1327,7 @@ function updateDust(dt) {
   const p = vehicle.position;
   const speed = vehicle.speedKmh;
   const surface = vehicle.surface;
+  dust.points.material.opacity = boosting ? 0.34 : 0.2;
   dust.timer += dt;
   if (speed > 14 && surface !== 'mud' && dust.timer > 0.055) {
     dust.timer = 0;
@@ -1230,6 +1378,10 @@ function updateHud(force = false) {
   const speed = Math.round(vehicle.speedKmh);
   ui.speed.textContent = String(speed);
   ui.gear.textContent = vehicle.gear;
+  if (ui.boostFill) {
+    ui.boostFill.style.width = `${Math.round(boostFuel * 100)}%`;
+    ui.boostRow.classList.toggle('is-hot', boosting);
+  }
   const max = getVehicleSpec(save.selected).maxSpeed * 3.6 * 1.08;
   const ratio = Math.min(1, speed / max);
   ui.gaugeFill.setAttribute('stroke-dashoffset', String(245 * (1 - ratio)));
@@ -1368,11 +1520,13 @@ function frame(now) {
   clockLast = now;
 
   const simActive = mode === 'playing' || mode === 'menu';
+  updateBoost(dt);
   if (simActive && vehicle) {
     accumulator += dt;
     let steps = 0;
     while (accumulator >= STEP && steps < 6) {
       input = readInput();
+      input.boost = boosting;
       vehicle.update(STEP, mode === 'playing' ? input : { throttle: 0, steer: 0, handbrake: true });
       physics.step();
       accumulator -= STEP;
@@ -1383,7 +1537,7 @@ function frame(now) {
 
     if (mode === 'playing') {
       updateGameplay(dt);
-      sound.update(true, vehicle.speedKmh, input.throttle, vehicle.surface, getVehicleSpec(save.selected).maxSpeed);
+      sound.update(true, vehicle.speedKmh, input.throttle, vehicle.surface, getVehicleSpec(save.selected).maxSpeed, boosting);
     } else {
       sound.update(false, 0, 0, 'dirt', 20);
       if (vehicle.distance > 0.5) vehicle.distance = 0;
@@ -1475,6 +1629,8 @@ window.__offroad = {
   get save() { return save; },
   get camera() { return camera; },
   start: startGame,
+  newMap,
+  get seed() { return world?.seed; },
   pause: pauseGame,
   setMode: (m) => { mode = m; },
   snapCamera: snapCameraToChase,

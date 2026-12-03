@@ -294,6 +294,10 @@ export class Vehicle {
     const maxTorque = this._torqueAt(this.rpm);
     let engineTorque = throttle * maxTorque;
 
+    // Nitro is an overboost on top of the engine's own torque curve. The
+    // fuel tank and when it may fire are the game's business, not the car's.
+    if (input.boost && throttle > 0.02) engineTorque *= 1.6;
+
     // Closed throttle: the engine drags the wheels instead of driving them.
     if (throttle <= 0.02) {
       engineTorque = -Math.sign(avgOmega || speed) * maxTorque * 0.08;
@@ -341,6 +345,14 @@ export class Vehicle {
 
     this.braking = input.throttle < -0.05 && speed > 0.8;
     const brakeTorque = this.braking ? s.brakeForce * 9 : 0;
+
+    // Nitro pushes the chassis directly as well as through the drivetrain:
+    // extra engine torque alone just spins the tyres once they are at the
+    // friction limit, which is most of the time on dirt.
+    if (input.boost && input.throttle > 0.05) {
+      _force.copy(_fwd).multiplyScalar(s.mass * 7.5 * dt);
+      this.body.applyImpulse(_force, true);
+    }
 
     // --- Weight transfer (tutorial: Wf/Wr with acceleration a) --------------
     const W = s.mass * GRAVITY;

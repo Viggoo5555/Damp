@@ -382,6 +382,11 @@
   #speed b { font-family: var(--display); font-size: 2.5rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
   #speed span { color: var(--muted); font-size: 0.6rem; letter-spacing: 0.14em; text-transform: uppercase; }
   #gear-row { display: flex; align-items: center; justify-content: space-between; margin-top: 7px; color: var(--muted); font-size: 0.56rem; letter-spacing: 0.14em; text-transform: uppercase; }
+  #boost-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; color: var(--muted); font-size: 0.52rem; letter-spacing: 0.14em; text-transform: uppercase; }
+  #boost-row i { flex: 1; height: 4px; border-radius: 99px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+  #boost-row i b { display: block; width: 100%; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #8fd0dc, #e8b45a); transition: width 0.12s linear; }
+  #boost-row.is-hot { color: var(--amber); }
+  #boost-row.is-hot i b { background: var(--amber); box-shadow: 0 0 10px rgba(232, 180, 90, 0.85); }
   #gear { color: var(--amber); font-family: var(--display); font-size: 1.05rem; font-weight: 800; letter-spacing: 0.04em; }
 
   #hint {
@@ -440,8 +445,9 @@
   #t-left { left: 18px; bottom: 24px; }
   #t-right { left: 96px; bottom: 24px; }
   #t-gas { right: 18px; bottom: 24px; }
+  #t-boost { right: 18px; bottom: 100px; width: 58px; height: 58px; font-size: 0.68rem; letter-spacing: 0.08em; }
   #t-brake { right: 96px; bottom: 24px; }
-  body.touch #gauge { bottom: 102px; }
+  body.touch #gauge { bottom: 170px; }
   body.touch #hint { display: none; }
 
   /* ---------------- Boot ---------------- */
@@ -537,9 +543,10 @@
       </svg>
       <div id="speed"><b id="speed-value">0</b><span>km/h</span></div>
       <div id="gear-row"><span>Gear</span><strong id="gear">N</strong></div>
+      <div id="boost-row"><span>Nitro</span><i><b id="boost-fill"></b></i></div>
     </div>
 
-    <div class="hud-panel" id="hint"><b>WASD</b> drive · <b>Space</b> handbrake · <b>C</b> camera · <b>R</b> reset · <b>Esc</b> pause</div>
+    <div class="hud-panel" id="hint"><b>WASD</b> drive · <b>Shift</b> nitro · <b>Space</b> handbrake · <b>C</b> camera · <b>R</b> reset · <b>Esc</b> pause</div>
     <div id="toasts" aria-live="polite"></div>
 
     <div id="touch">
@@ -547,16 +554,18 @@
       <button id="t-right" type="button" aria-label="Steer right">▶</button>
       <button id="t-brake" type="button" aria-label="Brake and reverse">▼</button>
       <button id="t-gas" type="button" aria-label="Accelerate">▲</button>
+      <button id="t-boost" type="button" aria-label="Nitro">N2O</button>
     </div>
   </div>
 
   <section class="screen" id="menu">
     <div class="sheet">
-      <p class="eyebrow">Damp · Trail 07</p>
+      <p class="eyebrow">Damp · Trail <span id="menu-trail">07</span></p>
       <h1 class="title">Offroad<br><span>Explorer</span></h1>
-      <p class="subtitle">A quiet corner of pine forest, cut through with mud roads, a river and one very old bridge. Take a truck, follow the markers and see how far the trail goes.</p>
+      <p class="subtitle">A quiet corner of pine forest, cut through with mud roads, a river and one very old bridge. Every map is generated from a seed — fresh ridges, a new lake and a new trail each time.</p>
       <div class="menu-actions">
         <button class="btn primary" id="play" type="button">Drive</button>
+        <button class="btn" id="new-map" type="button">New map</button>
         <button class="btn" id="open-garage" type="button">Garage</button>
         <button class="btn" id="open-settings" type="button">Settings</button>
       </div>
@@ -568,9 +577,11 @@
       </div>
       <div class="menu-foot">
         <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> drive</span>
+        <span><kbd>Shift</kbd> nitro</span>
         <span><kbd>Space</kbd> handbrake</span>
         <span><kbd>C</kbd> camera</span>
         <span><kbd>R</kbd> reset</span>
+        <span>Map <b id="menu-seed">—</b></span>
         <span><b>Collect coins, find checkpoints.</b></span>
       </div>
     </div>
@@ -640,6 +651,7 @@
       </div>
       <div class="menu-actions" style="margin-top:0">
         <button class="btn primary" id="resume" type="button">Resume</button>
+        <button class="btn" id="pause-new-map" type="button">New map</button>
         <button class="btn" id="pause-garage" type="button">Garage</button>
         <button class="btn" id="pause-settings" type="button">Settings</button>
         <button class="btn ghost" id="quit" type="button">Leave trail</button>

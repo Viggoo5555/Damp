@@ -29,7 +29,16 @@ MODELS = [
 TEXTURES = [
     ("pine_tree_01", ["bark_diff", "bark_nor_gl", "bark_arm"], "1k"),
     ("pine_tree_01", ["twig_diff", "twig_alpha", "twig_nor_gl", "twig_arm"], "1k"),
-    ("dirt", ["diff", "nor_gl", "rough"], "2k"),
+    ("dirt", ["diff", "nor_gl", "rough"], "4k"),
+    # Ground cover and trail detail.
+    ("forest_floor", ["diff", "nor_gl"], "2k"),
+    ("aerial_grass_rock", ["diff", "nor_gl"], "2k"),
+    ("gravel_floor", ["diff", "nor_gl"], "2k"),
+]
+
+# Image-based lighting for the car paint and wet ground reflections.
+HDRIS = [
+    ("forest_slope", "2k"),
 ]
 
 
@@ -70,7 +79,7 @@ def fetch_model(model_id):
 def fetch_texture(asset_id, names, res):
     data = api(asset_id)
     # Model textures live under the model's own asset listing.
-    if asset_id not in ("dirt",):
+    if asset_id not in ("dirt", "forest_floor", "aerial_grass_rock", "gravel_floor"):
         section = "gltf"
         files = data[section][res]["gltf"].get("include", {})
         urls = {}
@@ -102,10 +111,18 @@ def fetch_texture(asset_id, names, res):
     return out
 
 
+def fetch_hdri(asset_id, res):
+    data = api(asset_id)
+    url = data["hdri"][res]["hdr"]["url"]
+    return curl(url, os.path.join(CACHE, "hdri", os.path.basename(url)))
+
+
 def main():
     os.makedirs(CACHE, exist_ok=True)
     for model in MODELS:
         print("model", model, fetch_model(model))
+    for asset_id, res in HDRIS:
+        print("hdri", fetch_hdri(asset_id, res))
     for asset, names, res in TEXTURES:
         for path in fetch_texture(asset, names, res):
             print("texture", path)

@@ -305,7 +305,7 @@ function makeRenderer() {
   r.setSize(window.innerWidth, window.innerHeight);
   r.outputColorSpace = THREE.SRGBColorSpace;
   r.toneMapping = THREE.ACESFilmicToneMapping;
-  r.toneMappingExposure = 1.38;
+  r.toneMappingExposure = 1.36;
   r.shadowMap.enabled = save.settings.quality === 'high';
   r.shadowMap.type = THREE.PCFShadowMap;
   return r;

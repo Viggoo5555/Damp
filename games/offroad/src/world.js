@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/addons/GLTFLoader.js';
+import { RGBELoader } from 'three/addons/RGBELoader.js';
 
 /**
  * Procedural world: terrain, water, road, props and static colliders.
@@ -84,7 +85,7 @@ function flattenModel(gltf) {
     if (!node.isMesh) return;
     const geo = node.geometry.clone();
     geo.applyMatrix4(node.matrixWorld);
-    const foliage = /needle|twig|leaf|fern/i.test(node.material.name || '');
+    const foliage = /needle|twig|leaf|fern|grass/i.test(node.material.name || '');
     const key = node.material.uuid + (foliage ? ':f' : ':s');
     if (!groups.has(key)) groups.set(key, { mat: forestMaterial(node.material, foliage), parts: [] });
     groups.get(key).parts.push(geo);
@@ -116,16 +117,18 @@ export async function loadForestAssets() {
         far: await loadModel(name + '_lod.glb'),
       })),
     );
-    const [fern, fernMid, fernLod, snag] = await Promise.all([
+    const [fern, fernMid, fernLod, snag, grass, grassLod] = await Promise.all([
       loadModel('fern.glb'),
       loadModel('fern_mid.glb'),
       loadModel('fern_lod.glb'),
       loadModel('snag_lod.glb'),
+      loadModel('grass.glb'),
+      loadModel('grass_lod.glb'),
     ]);
     // Weathered dead trunks read almost white in direct sun; knock them back
     // so they sit in the forest rather than glowing.
     for (const { mat } of snag.meshes) mat.color.multiplyScalar(0.5);
-    forestCache = { species, fern, fernMid, fernLod, snag };
+    forestCache = { species, fern, fernMid, fernLod, snag, grass, grassLod };
   } catch (err) {
     console.warn('[world] forest assets unavailable, using procedural pines', err);
     forestCache = null;
@@ -650,7 +653,7 @@ function makeNormalTexture() {
 // CC0 textures from polyhaven.com, shipped with the game: no runtime fetch.
 const TEX_BASE = 'assets/textures/';
 
-function applyPhotoMap(material, diffuse, normal, repeatX, repeatY, lift = 0) {
+function applyPhotoMap(material, diffuse, normal, repeatX, repeatY, lift = 0, bump = 0.5) {
   const loader = new THREE.TextureLoader();
   loader.load(TEX_BASE + diffuse, (img) => {
     let tex = img;
@@ -669,7 +672,7 @@ function applyPhotoMap(material, diffuse, normal, repeatX, repeatY, lift = 0) {
     }
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
     tex.repeat.set(repeatX, repeatY);
-    tex.anisotropy = 8;
+    tex.anisotropy = 16;
     tex.colorSpace = THREE.SRGBColorSpace;
     material.map = tex;
     material.needsUpdate = true;
@@ -678,9 +681,9 @@ function applyPhotoMap(material, diffuse, normal, repeatX, repeatY, lift = 0) {
     loader.load(TEX_BASE + normal, (tex) => {
       tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
       tex.repeat.set(repeatX, repeatY);
-      tex.anisotropy = 8;
+      tex.anisotropy = 16;
       material.normalMap = tex;
-      material.normalScale.set(0.5, 0.5);
+      material.normalScale.set(bump, bump);
       material.needsUpdate = true;
     }, undefined, () => {});
   }
@@ -694,10 +697,27 @@ export function setupEnvironment(scene, renderer) {
   scene.background = new THREE.Color(WORLD.fogColor);
   scene.fog = new THREE.FogExp2(WORLD.fogColor, 0.0165);
 
-  const hemi = new THREE.HemisphereLight(0xb6c79e, 0x3a3122, 0.95);
+  // Image-based lighting: the forest HDR gives the car paint, chrome and glass
+  // something real to reflect, and adds soft green bounce to the whole scene.
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  new RGBELoader().load(
+    new URL('../assets/textures/env_forest.hdr', import.meta.url).href,
+    (hdr) => {
+      hdr.mapping = THREE.EquirectangularReflectionMapping;
+      const env = pmrem.fromEquirectangular(hdr).texture;
+      scene.environment = env;
+      scene.environmentIntensity = 0.3;
+      hdr.dispose();
+      pmrem.dispose();
+    },
+    undefined,
+    () => pmrem.dispose(),
+  );
+
+  const hemi = new THREE.HemisphereLight(0xb6c79e, 0x3a3122, 1.35);
   scene.add(hemi);
 
-  const sun = new THREE.DirectionalLight(0xf4e8c6, 3.15);
+  const sun = new THREE.DirectionalLight(0xf4e8c6, 3.45);
   sun.position.set(-150, 190, 110);
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
@@ -709,6 +729,7 @@ export function setupEnvironment(scene, renderer) {
   sun.shadow.camera.bottom = -40;
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.25;
+  sun.shadow.radius = 2;
   sun.shadow.camera.updateProjectionMatrix();
   scene.add(sun);
   scene.add(sun.target);
@@ -1163,9 +1184,13 @@ export function buildWorld(scene, RAPIER, physicsWorld, seed = 1, forest = null)
   const terrainMat = new THREE.MeshLambertMaterial({
     vertexColors: true,
     map: groundTex,
+    color: 0xffffff,
     flatShading: true,
   });
-  applyPhotoMap(terrainMat, 'ground_diff.jpg', 'ground_nor.jpg', 170, 170, 118);
+  // The photo scan is a dark forest floor; lift it so the grass and litter
+  // still read in the fog without washing out the trail.
+  terrainMat.color.setScalar(1.9);
+  applyPhotoMap(terrainMat, 'ground_diff.jpg', 'ground_nor.jpg', 200, 200, 162, 0.85);
   const terrain = new THREE.Mesh(geo, terrainMat);
   terrain.receiveShadow = true;
   add(terrain);
@@ -1238,12 +1263,47 @@ export function buildWorld(scene, RAPIER, physicsWorld, seed = 1, forest = null)
     rg.setAttribute('normal', new THREE.Float32BufferAttribute(norms, 3));
     rg.setIndex(idx);
     const roadMat = new THREE.MeshLambertMaterial({
-      map: dirtTex, color: 0xb28050,
+      map: dirtTex, color: 0xf0c89a,
     });
-    applyPhotoMap(roadMat, 'road_dirt_diff.jpg', 'road_dirt_nor.jpg', 1, 1, 0);
+    applyPhotoMap(roadMat, 'road_dirt_diff.jpg', 'road_dirt_nor.jpg', 1, 1, 0, 1.0);
     const road = new THREE.Mesh(rg, roadMat);
     road.receiveShadow = true;
     add(road);
+
+    // Loose gravel shoulders: the strip where the trail wears into the verge.
+    {
+      const shoulderMat = new THREE.MeshLambertMaterial({ color: 0xb3a894, side: THREE.DoubleSide });
+      applyPhotoMap(shoulderMat, 'road_gravel_diff.jpg', 'road_gravel_nor.jpg', 1, 1, 0, 0.8);
+      const pos = [];
+      const uvs = [];
+      const norms = [];
+      const ind = [];
+      for (const side of [-1, 1]) {
+        const base = pos.length / 3;
+        for (let i = 0; i <= N; i++) {
+          const f = roadFrames[i % N];
+          const nx = -f.tz, nz = f.tx;
+          const inner = side * (ROAD_HALF + 0.2);
+          const outer = side * (ROAD_HALF + 2.1);
+          pos.push(f.x + nx * inner, f.y + 0.075, f.z + nz * inner);
+          pos.push(f.x + nx * outer, f.y - 0.05, f.z + nz * outer);
+          uvs.push(0, (i / N) * 300, 1.6, (i / N) * 300);
+          norms.push(0, 1, 0, 0, 1, 0);
+        }
+        for (let i = 0; i < N; i++) {
+          const k = base + i * 2;
+          ind.push(k, k + 2, k + 1, k + 1, k + 2, k + 3);
+        }
+      }
+      const sg = new THREE.BufferGeometry();
+      sg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      sg.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      sg.setAttribute('normal', new THREE.Float32BufferAttribute(norms, 3));
+      sg.setIndex(ind);
+      const shoulder = new THREE.Mesh(sg, shoulderMat);
+      shoulder.receiveShadow = true;
+      add(shoulder);
+    }
 
     // Ruts
     for (const off of [-1.45, 1.45]) {
@@ -1264,8 +1324,8 @@ export function buildWorld(scene, RAPIER, physicsWorld, seed = 1, forest = null)
       rutGeo.setAttribute('position', new THREE.Float32BufferAttribute(ruts, 3));
       rutGeo.setIndex(rind);
       rutGeo.computeVertexNormals();
-      const rut = new THREE.Mesh(rutGeo, new THREE.MeshStandardMaterial({
-        color: 0x7a6042, roughness: 1, transparent: true, opacity: 0.55, depthWrite: false,
+      const rut = new THREE.Mesh(rutGeo, new THREE.MeshLambertMaterial({
+        color: 0x2a2118, transparent: true, opacity: 0.55, depthWrite: false,
       }));
       rut.receiveShadow = true;
       add(rut);
@@ -1480,7 +1540,7 @@ export function buildWorld(scene, RAPIER, physicsWorld, seed = 1, forest = null)
   let cullReach = 120;
   // Full-detail geometry only inside this radius; the cheap LOD covers the rest.
   const LOD_NEAR = 60;
-  const drawChunked = (assets, list, size, castShadow, lod = 1) => {
+  const drawChunked = (assets, list, size, castShadow, lod = 1, nearReach = 0) => {
     if (!assets || !list.length) return;
     // One instanced mesh per spatial cell: the renderer can then frustum-cull
     // whole cells behind the truck instead of submitting the entire forest.
@@ -1525,7 +1585,7 @@ export function buildWorld(scene, RAPIER, physicsWorld, seed = 1, forest = null)
         mesh.frustumCulled = true;
         mesh.computeBoundingSphere();
         add(mesh);
-        farCull.push({ mesh, x: cx, z: cz, r: radius, lod });
+        farCull.push({ mesh, x: cx, z: cz, r: radius, lod, nr: nearReach || LOD_NEAR });
       }
     }
   };
@@ -1628,6 +1688,49 @@ export function buildWorld(scene, RAPIER, physicsWorld, seed = 1, forest = null)
       }
     }
     drawChunked(rockAsset, rocks, 100, false);
+
+    // Grass: real tapered blades, dense on the verge and thinning into the
+    // trees. Near tufts use the 26-blade model, everything else the 7-blade one.
+    const grassSpots = [];
+    for (let i = 0; i < ROAD_SAMPLES * 22 && grassSpots.length < 15000; i++) {
+      const f = roadFrames[Math.floor(rand() * ROAD_SAMPLES)];
+      const side = rand() < 0.5 ? 1 : -1;
+      const off = 4.5 + rand() * 9;
+      const x = f.x - f.tz * off * side + (rand() - 0.5) * 3.2;
+      const z = f.z + f.tx * off * side + (rand() - 0.5) * 3.2;
+      if (nearestRoad(x, z).d < ROAD_HALF + 0.2) continue;
+      if (Math.hypot(x - bridgePos.x, z - bridgePos.y) < 14) continue;
+      const h = heightAt(x, z);
+      if (h < WORLD.waterY + 0.5) continue;
+      const s = 0.9 + rand() * 0.9;
+      grassSpots.push({ x, y: h, z, s, rot: rand() * 6.283 });
+      // A second, smaller tuft beside the first: clumps, not polka dots.
+      if (rand() < 0.85) {
+        grassSpots.push({
+          x: x + (rand() - 0.5) * 0.9,
+          y: heightAt(x, z),
+          z: z + (rand() - 0.5) * 0.9,
+          s: s * (0.6 + rand() * 0.5),
+          rot: rand() * 6.283,
+        });
+      }
+    }
+    drawChunked(forest.grass, grassSpots, 18, false, 0, 26);
+    drawChunked(forest.grassLod, grassSpots, 60, false, 1);
+
+    const grassWild = [];
+    for (let i = 0; i < 5000 && grassWild.length < 1000; i++) {
+      const f = roadFrames[Math.floor(rand() * ROAD_SAMPLES)];
+      const side = rand() < 0.5 ? 1 : -1;
+      const off = 12 + rand() * 42;
+      const x = f.x - f.tz * off * side + (rand() - 0.5) * 8;
+      const z = f.z + f.tx * off * side + (rand() - 0.5) * 8;
+      if (nearestRoad(x, z).d < ROAD_HALF + 1.2) continue;
+      const h = heightAt(x, z);
+      if (h < WORLD.waterY + 0.8 || h > 92) continue;
+      grassWild.push({ x, y: h, z, s: 0.7 + rand() * 0.9, rot: rand() * 6.283 });
+    }
+    drawChunked(forest.grassLod, grassWild, 60, false, 1);
 
     const logs = [];
     for (let i = 0; i < 900 && logs.length < 48; i++) {
@@ -2220,7 +2323,7 @@ export function buildWorld(scene, RAPIER, physicsWorld, seed = 1, forest = null)
         const dz = c.z - cam.z;
         const d2 = dx * dx + dz * dz;
         // Detail level 0 only near the camera; level 1 out to the fog line.
-        const reach = c.lod === 0 ? LOD_NEAR : cullReach + Math.min(c.r, 30);
+        const reach = c.lod === 0 ? c.nr : cullReach + Math.min(c.r, 30);
         c.mesh.visible = d2 < reach * reach;
       }
     },

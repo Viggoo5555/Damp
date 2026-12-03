@@ -728,8 +728,80 @@ export function preloadVehicleModels() {
  * already holds model.root keeps working. The GLB carries one mesh per
  * material plus four wheel nodes with their origins at the hub centres.
  */
+/**
+ * Give the Blender body proper automotive materials: clear-coated paint, real
+ * glass, polished chrome and matte rubber. Without an environment map these
+ * read as flat plastic, so the renderer supplies scene.environment.
+ */
+function realisticMaterial(src) {
+  const name = (src.name || "").toLowerCase();
+  const color = src.color ? src.color.clone() : new THREE.Color(0xffffff);
+  const emissive = src.emissive ? src.emissive.clone() : new THREE.Color(0x000000);
+  const make = (opts) =>
+    new THREE.MeshPhysicalMaterial({
+      color,
+      metalness: 0,
+      roughness: 0.5,
+      envMapIntensity: 1.2,
+      emissive,
+      emissiveIntensity: src.emissiveIntensity ?? 1,
+      side: src.side,
+      ...opts,
+    });
+
+  if (name.includes("glass")) {
+    return make({
+      metalness: 0.08,
+      roughness: 0.04,
+      transparent: true,
+      opacity: 0.55,
+      clearcoat: 1,
+      clearcoatRoughness: 0.03,
+      envMapIntensity: 2.4,
+    });
+  }
+  if (name.includes("paint")) {
+    return make({
+      metalness: 0.2,
+      roughness: 0.3,
+      clearcoat: 1,
+      clearcoatRoughness: 0.06,
+      envMapIntensity: 1.05,
+    });
+  }
+  if (name.includes("chrome") || name.includes("rim") || name.includes("steel")) {
+    return make({ metalness: 1, roughness: 0.2, envMapIntensity: 1.9 });
+  }
+  if (name.includes("rubber")) {
+    return make({ metalness: 0, roughness: 0.96, envMapIntensity: 0.3 });
+  }
+  if (name.includes("headlight") || name.includes("taillight") || name.includes("amber")) {
+    return make({
+      roughness: 0.18,
+      metalness: 0.1,
+      envMapIntensity: 1.4,
+      emissiveIntensity: src.emissiveIntensity ?? 1.2,
+    });
+  }
+  return make({ metalness: 0.15, roughness: 0.62, envMapIntensity: 0.9 });
+}
+
+function upgradeCarMaterials(root) {
+  const cache = new Map();
+  root.traverse((o) => {
+    if (!o.isMesh || !o.material) return;
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    const out = mats.map((m) => {
+      if (!cache.has(m.uuid)) cache.set(m.uuid, realisticMaterial(m));
+      return cache.get(m.uuid);
+    });
+    o.material = Array.isArray(o.material) ? out : out[0];
+  });
+}
+
 function applyDetailedModel(model, gltf) {
   const scene = gltf.scene.clone(true);
+  upgradeCarMaterials(scene);
   const wheels = [];
   for (const name of WHEEL_NODES) {
     const node = scene.getObjectByName(name);

@@ -13,7 +13,7 @@ export const WORLD = {
   size: 1400,
   segments: 200,
   waterY: 0,
-  fogColor: 0x4a573d,
+  fogColor: 0x3b4631,
 };
 
 /* --------------------------- forest assets --------------------------- */
@@ -46,15 +46,32 @@ function addWind(mat) {
   mat.customProgramCacheKey = () => 'wind';
 }
 
+/**
+ * Standard shading is expensive per pixel, and everything large and matte in
+ * the forest (ground, trail, foliage, logs, rocks) reads the same under
+ * Lambert, which is much cheaper to shade. This is the single biggest win on
+ * integrated GPUs, where the frame is fill-rate bound.
+ */
+function cheapLit(src, opts = {}) {
+  const mat = new THREE.MeshLambertMaterial({
+    color: (src.color || new THREE.Color(0xffffff)).clone(),
+    map: src.map || null,
+    normalMap: src.normalMap || null,
+    vertexColors: src.vertexColors || !!opts.vertexColors,
+    side: opts.side ?? src.side ?? THREE.FrontSide,
+    alphaTest: opts.alphaTest ?? src.alphaTest ?? 0,
+    flatShading: opts.flatShading ?? !!src.flatShading,
+  });
+  if (src.normalScale) mat.normalScale.copy(src.normalScale);
+  if (src.emissive) mat.emissive.copy(src.emissive);
+  return mat;
+}
+
 function forestMaterial(src, foliage) {
-  const mat = src.clone();
+  const mat = cheapLit(src, { alphaTest: foliage ? 0.4 : 0, side: foliage ? THREE.DoubleSide : undefined });
   if (foliage) {
     mat.transparent = false;
-    mat.alphaTest = 0.4;
-    mat.side = THREE.DoubleSide;
     mat.depthWrite = true;
-    mat.roughness = 0.9;
-    mat.metalness = 0;
     addWind(mat);
   }
   return mat;
@@ -99,15 +116,16 @@ export async function loadForestAssets() {
         far: await loadModel(name + '_lod.glb'),
       })),
     );
-    const [fern, fernLod, snag] = await Promise.all([
+    const [fern, fernMid, fernLod, snag] = await Promise.all([
       loadModel('fern.glb'),
+      loadModel('fern_mid.glb'),
       loadModel('fern_lod.glb'),
-      loadModel('snag.glb'),
+      loadModel('snag_lod.glb'),
     ]);
     // Weathered dead trunks read almost white in direct sun; knock them back
     // so they sit in the forest rather than glowing.
     for (const { mat } of snag.meshes) mat.color.multiplyScalar(0.5);
-    forestCache = { species, fern, fernLod, snag };
+    forestCache = { species, fern, fernMid, fernLod, snag };
   } catch (err) {
     console.warn('[world] forest assets unavailable, using procedural pines', err);
     forestCache = null;
@@ -674,7 +692,7 @@ export function setupEnvironment(scene, renderer) {
   // Deep forest: no horizon, no blue sky. The fog is the main thing that
   // makes the map feel closed in; trees do the rest.
   scene.background = new THREE.Color(WORLD.fogColor);
-  scene.fog = new THREE.FogExp2(WORLD.fogColor, 0.0145);
+  scene.fog = new THREE.FogExp2(WORLD.fogColor, 0.0165);
 
   const hemi = new THREE.HemisphereLight(0xb6c79e, 0x3a3122, 0.95);
   scene.add(hemi);
@@ -682,13 +700,13 @@ export function setupEnvironment(scene, renderer) {
   const sun = new THREE.DirectionalLight(0xf4e8c6, 3.15);
   sun.position.set(-150, 190, 110);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.mapSize.set(1024, 1024);
   sun.shadow.camera.near = 10;
   sun.shadow.camera.far = 420;
-  sun.shadow.camera.left = -48;
-  sun.shadow.camera.right = 48;
-  sun.shadow.camera.top = 48;
-  sun.shadow.camera.bottom = -48;
+  sun.shadow.camera.left = -40;
+  sun.shadow.camera.right = 40;
+  sun.shadow.camera.top = 40;
+  sun.shadow.camera.bottom = -40;
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.25;
   sun.shadow.camera.updateProjectionMatrix();
@@ -1142,11 +1160,9 @@ export function buildWorld(scene, RAPIER, physicsWorld, seed = 1, forest = null)
   }
   geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
 
-  const terrainMat = new THREE.MeshStandardMaterial({
+  const terrainMat = new THREE.MeshLambertMaterial({
     vertexColors: true,
     map: groundTex,
-    roughness: 0.97,
-    metalness: 0,
     flatShading: true,
   });
   applyPhotoMap(terrainMat, 'ground_diff.jpg', 'ground_nor.jpg', 170, 170, 118);
@@ -1221,8 +1237,8 @@ export function buildWorld(scene, RAPIER, physicsWorld, seed = 1, forest = null)
     rg.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
     rg.setAttribute('normal', new THREE.Float32BufferAttribute(norms, 3));
     rg.setIndex(idx);
-    const roadMat = new THREE.MeshStandardMaterial({
-      map: dirtTex, color: 0xb28050, roughness: 1, metalness: 0,
+    const roadMat = new THREE.MeshLambertMaterial({
+      map: dirtTex, color: 0xb28050,
     });
     applyPhotoMap(roadMat, 'road_dirt_diff.jpg', 'road_dirt_nor.jpg', 1, 1, 0);
     const road = new THREE.Mesh(rg, roadMat);
@@ -1379,7 +1395,6 @@ export function buildWorld(scene, RAPIER, physicsWorld, seed = 1, forest = null)
   // Trees past this distance from the trail get the low-poly version: the
   // player never leaves the trail, so it doubles as distance from the camera.
   const speciesFar = [[], [], [], []];
-  const LOD_RANGE = 80;
   const trunkColliders = [];
   const blocked = (x, z) => {
     if (riverDistance(x, z) < 10) return true;
@@ -1394,7 +1409,8 @@ export function buildWorld(scene, RAPIER, physicsWorld, seed = 1, forest = null)
     const s = 0.72 + rand() * 0.62;
     const v = Math.floor(rand() * speciesSpots.length);
     const spot = { x, y: h, z, s, rot: rand() * 6.283 };
-    (nearestRoad(x, z).d < LOD_RANGE ? speciesSpots[v] : speciesFar[v]).push(spot);
+    speciesSpots[v].push(spot);
+    speciesFar[v].push(spot);
     if (collide) trunkColliders.push({ x, y: h, z, s });
   };
 
@@ -1426,7 +1442,9 @@ export function buildWorld(scene, RAPIER, physicsWorld, seed = 1, forest = null)
       if (blocked(x, z)) continue;
       const h = heightAt(x, z);
       if (h < WORLD.waterY + 0.8) continue;
-      speciesSpots[3].push({ x, y: h, z, s: 0.3 + rand() * 0.26, rot: rand() * 6.283 });
+      const sprout = { x, y: h, z, s: 0.3 + rand() * 0.26, rot: rand() * 6.283 };
+      speciesSpots[3].push(sprout);
+      speciesFar[3].push(sprout);
     }
   }
   {
@@ -1457,7 +1475,12 @@ export function buildWorld(scene, RAPIER, physicsWorld, seed = 1, forest = null)
   // Far chunks are hidden by hand once they are past the fog, which keeps the
   // renderer from shading ground that reads as flat fog anyway.
   const farCull = [];
-  const drawChunked = (assets, list, size, castShadow) => {
+  // Forest draw distance, in metres. Lowered by the low quality preset, where
+  // the fog is thicker to cover the shorter view.
+  let cullReach = 120;
+  // Full-detail geometry only inside this radius; the cheap LOD covers the rest.
+  const LOD_NEAR = 60;
+  const drawChunked = (assets, list, size, castShadow, lod = 1) => {
     if (!assets || !list.length) return;
     // One instanced mesh per spatial cell: the renderer can then frustum-cull
     // whole cells behind the truck instead of submitting the entire forest.
@@ -1502,15 +1525,15 @@ export function buildWorld(scene, RAPIER, physicsWorld, seed = 1, forest = null)
         mesh.frustumCulled = true;
         mesh.computeBoundingSphere();
         add(mesh);
-        farCull.push({ mesh, x: cx, z: cz, r: radius });
+        farCull.push({ mesh, x: cx, z: cz, r: radius, lod });
       }
     }
   };
 
   if (forest) {
     for (let v = 0; v < speciesSpots.length; v++) {
-      drawChunked(forest.species[v].near, speciesSpots[v], 130, true);
-      drawChunked(forest.species[v].far, speciesFar[v], 260, false);
+      drawChunked(forest.species[v].near, speciesSpots[v], 40, true, 0);
+      drawChunked(forest.species[v].far, speciesFar[v], 90, false, 1);
     }
   } else {
     // Fallback if the GLBs cannot be fetched: the old low-poly pines.
@@ -1539,10 +1562,10 @@ export function buildWorld(scene, RAPIER, physicsWorld, seed = 1, forest = null)
     // Ground layer: fern clumps hug the verge, cheaper fern cards fill the
     // forest floor further out, dead logs lie in the bracken.
     const fernSpots = [];
-    for (let i = 0; i < ROAD_SAMPLES * 6 && fernSpots.length < 700; i++) {
+    for (let i = 0; i < ROAD_SAMPLES * 6 && fernSpots.length < 420; i++) {
       const f = roadFrames[Math.floor(rand() * ROAD_SAMPLES)];
       const side = rand() < 0.5 ? 1 : -1;
-      const off = 6.2 + rand() * 14;
+      const off = 6.2 + rand() * 10;
       const x = f.x - f.tz * off * side + (rand() - 0.5) * 4;
       const z = f.z + f.tx * off * side + (rand() - 0.5) * 4;
       if (nearestRoad(x, z).d < ROAD_HALF + 1.1) continue;
@@ -1551,20 +1574,23 @@ export function buildWorld(scene, RAPIER, physicsWorld, seed = 1, forest = null)
       if (h < WORLD.waterY + 0.6) continue;
       fernSpots.push({ x, y: h, z, s: 0.8 + rand() * 1.1, rot: rand() * 6.283 });
     }
-    drawChunked(forest.fern, fernSpots, 80, false);
+    drawChunked(forest.fernMid, fernSpots, 44, false, 0);
+    drawChunked(forest.fernLod, fernSpots, 90, false, 1);
 
     const fernFar = [];
-    for (let i = 0; i < 6000 && fernFar.length < 900; i++) {
-      const a = rand() * Math.PI * 2;
-      const r = Math.sqrt(rand()) * 620;
-      const x = Math.cos(a) * r;
-      const z = Math.sin(a) * r;
-      if (nearestRoad(x, z).d < 26) continue;
+    // Ferns past the near band use the cheap card, so density costs little.
+    for (let i = 0; i < 6000 && fernFar.length < 1100; i++) {
+      const f = roadFrames[Math.floor(rand() * ROAD_SAMPLES)];
+      const side = rand() < 0.5 ? 1 : -1;
+      const off = 16 + rand() * 60;
+      const x = f.x - f.tz * off * side + (rand() - 0.5) * 10;
+      const z = f.z + f.tx * off * side + (rand() - 0.5) * 10;
+      if (nearestRoad(x, z).d < ROAD_HALF + 1.2) continue;
       const h = heightAt(x, z);
       if (h < WORLD.waterY + 1.2 || h > 90) continue;
       fernFar.push({ x, y: h, z, s: 0.9 + rand() * 1.3, rot: rand() * 6.283 });
     }
-    drawChunked(forest.fernLod, fernFar, 140, false);
+    drawChunked(forest.fernLod, fernFar, 120, false, 1);
 
     // Boulders break up sightlines along the verge.
     const rockGeo = (() => {
@@ -1579,7 +1605,7 @@ export function buildWorld(scene, RAPIER, physicsWorld, seed = 1, forest = null)
       g.computeVertexNormals();
       return g;
     })();
-    const rockMat = new THREE.MeshStandardMaterial({ color: 0x4b4840, roughness: 1, metalness: 0, flatShading: true });
+    const rockMat = new THREE.MeshLambertMaterial({ color: 0x4b4840, flatShading: true });
     const rockAsset = { meshes: [{ geo: rockGeo, mat: rockMat }] };
     const rocks = [];
     for (let i = 0; i < ROAD_SAMPLES * 2 && rocks.length < 300; i++) {
@@ -2174,16 +2200,28 @@ export function buildWorld(scene, RAPIER, physicsWorld, seed = 1, forest = null)
     lake: LAKE,
     sunTarget: null,
     /**
+     * Quality preset hook: the low preset trades draw distance for frame rate
+     * and thickens the fog so the shorter view is not obvious.
+     */
+    setQuality(q) {
+      const high = q === 'high';
+      cullReach = high ? 120 : 70;
+      if (scene.fog) scene.fog.density = high ? 0.0165 : 0.03;
+    },
+
+    /**
      * Hide forest chunks the fog has already swallowed. At 175 m the fog is
      * opaque, so culling here costs nothing visually and skips whole cells of
      * trees that would otherwise be shaded and discarded.
      */
     cull(cam) {
       for (const c of farCull) {
-        const reach = 175 + Math.min(c.r, 50);
         const dx = c.x - cam.x;
         const dz = c.z - cam.z;
-        c.mesh.visible = dx * dx + dz * dz < reach * reach;
+        const d2 = dx * dx + dz * dz;
+        // Detail level 0 only near the camera; level 1 out to the fog line.
+        const reach = c.lod === 0 ? LOD_NEAR : cullReach + Math.min(c.r, 30);
+        c.mesh.visible = d2 < reach * reach;
       }
     },
     logs,

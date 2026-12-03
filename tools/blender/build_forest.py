@@ -340,7 +340,7 @@ def main():
     ]
     for name, height, seed, sparse in variants:
         # LOD0 for the trees near the trail, LOD1 for everything past the fog.
-        for suffix, detail in (("", 1.0), ("_lod", 0.32)):
+        for suffix, detail in (("", 1.0), ("_lod", 0.55)):
             obj = build_conifer(name + suffix, height, seed, sparse, detail)
             export(obj, name + suffix + ".glb")
             bpy.data.objects.remove(obj, do_unlink=True)
@@ -352,10 +352,17 @@ def main():
     scale_images(256)
     export(fern, "fern.glb")
 
-    # Fern LOD for the undergrowth past the near band.
+    # Mid and low fern LODs. The full 1.5k-triangle fern is only worth it in
+    # the strip the camera actually drives past.
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    fern_mid = import_model("fern_02")
+    decimate(fern_mid, 0.11)
+    scale_images(192)
+    export(fern_mid, "fern_mid.glb")
+
     bpy.ops.wm.read_factory_settings(use_empty=True)
     fern_lod = import_model("fern_02")
-    decimate(fern_lod, 0.07)
+    decimate(fern_lod, 0.05)
     scale_images(128)
     export(fern_lod, "fern_lod.glb")
 
@@ -364,6 +371,13 @@ def main():
     decimate(snag, 0.12)
     scale_images(512)
     export(snag, "snag.glb")
+
+    # Dead logs are a background prop; ten thousand triangles each is absurd.
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    snag_lod = import_model("dead_tree_trunk_02")
+    decimate(snag_lod, 0.015)
+    scale_images(256)
+    export(snag_lod, "snag_lod.glb")
 
     # Poly Haven dirt for the trail ribbon.
     for src, dst in (("dirt_diff_2k.jpg", "road_dirt_diff.jpg"), ("dirt_nor_gl_2k.jpg", "road_dirt_nor.jpg")):

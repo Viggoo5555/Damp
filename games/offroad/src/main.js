@@ -301,13 +301,13 @@ const CAMERA_MODES = [
 
 function makeRenderer() {
   const r = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-  r.setPixelRatio(save.settings.quality === 'high' ? Math.min(window.devicePixelRatio || 1, 2) : 1);
+  r.setPixelRatio(save.settings.quality === 'high' ? Math.min(window.devicePixelRatio || 1, 1.5) : 1);
   r.setSize(window.innerWidth, window.innerHeight);
   r.outputColorSpace = THREE.SRGBColorSpace;
   r.toneMapping = THREE.ACESFilmicToneMapping;
   r.toneMappingExposure = 1.38;
   r.shadowMap.enabled = save.settings.quality === 'high';
-  r.shadowMap.type = THREE.PCFSoftShadowMap;
+  r.shadowMap.type = THREE.PCFShadowMap;
   return r;
 }
 
@@ -966,9 +966,11 @@ function closeSettings() {
 function applySettings(rebuild) {
   if (!renderer) return;
   const high = save.settings.quality === 'high';
-  renderer.setPixelRatio(high ? Math.min(window.devicePixelRatio || 1, 2) : 1);
+  renderScale = 1;
+  renderer.setPixelRatio(high ? Math.min(window.devicePixelRatio || 1, 1.5) : 1);
   renderer.shadowMap.enabled = high;
   env.sun.castShadow = high;
+  world?.setQuality?.(save.settings.quality);
   if (world?.water) {
     world.water.material.normalScale.setScalar(high ? 0.42 : 0.2);
   }
@@ -1540,6 +1542,28 @@ function drawMinimap() {
 /* ------------------------------------------------------------------ */
 
 let hudAccum = 0;
+let frameNo = 0;
+
+// Adaptive resolution: if the frame budget is blown, render fewer pixels rather
+// than dropping frames. Climbs back up when there is headroom.
+let renderScale = 1;
+let perfAccum = 0;
+let perfFrames = 0;
+function adaptResolution(dt) {
+  if (!renderer || save.settings.quality !== 'high' || dt <= 0 || dt > 0.5) return;
+  perfAccum += dt;
+  perfFrames++;
+  if (perfAccum < 1.2 || perfFrames < 20) return;
+  const avg = perfAccum / perfFrames;
+  perfAccum = 0;
+  perfFrames = 0;
+  const before = renderScale;
+  if (avg > 0.022 && renderScale > 0.6) renderScale = Math.max(0.6, renderScale - 0.1);
+  else if (avg < 0.015 && renderScale < 1) renderScale = Math.min(1, renderScale + 0.05);
+  if (renderScale === before) return;
+  const base = Math.min(window.devicePixelRatio || 1, 1.5);
+  renderer.setPixelRatio(base * renderScale);
+}
 
 function frame(now) {
   requestAnimationFrame(frame);
@@ -1625,7 +1649,14 @@ function frame(now) {
   if (renderer && scene && camera) {
     updateWind(now / 1000);
     world?.cull?.(camera.position);
+    // The sun and truck both move, but a shadow map that is a frame old is
+    // invisible at speed, so it is refreshed every other frame.
+    if (renderer.shadowMap.enabled) {
+      renderer.shadowMap.autoUpdate = false;
+      renderer.shadowMap.needsUpdate = (frameNo++ & 1) === 0;
+    }
     renderer.render(scene, camera);
+    adaptResolution(dt);
   }
 }
 

@@ -2,7 +2,7 @@ Cart Chaos, Stage 9
 
 Play: python -m http.server, then open http://localhost:8000   (models.js must sit next to index.html)
 Levels: 1. Sky Run   2. Frosty Peaks   3. Magma Rush (each level unlocks when you finish the one before)
-Controls: WASD or arrows drive, Space jumps, Shift boosts, R restarts, Esc or P pauses. Menus work with mouse or arrow keys and Enter.
+Controls: WASD or arrows drive, Space jumps, Shift boosts, R restarts, Esc or P pauses. Gamepad: RT go, LT brake, left stick steer, A jump, X boost, Start pause, Back restart. Menus work with mouse, keyboard or gamepad.
 Test: node test.mjs && node ui.mjs
 Autopilot playtest (optional): needs playwright, three@0.160.0 and @dimforge/rapier3d-compat@0.12.0 installed in a
   folder next to playtest/ (see playtest/browser_test.cjs), then: node browser_test.cjs .. out scen_bot.cjs

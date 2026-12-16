@@ -14,7 +14,7 @@ div{position:fixed;background:var(--panel);border-radius:12px;padding:10px 16px}
 section{position:fixed;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:12px;overflow:auto;background:#232a3d99}
 section[hidden],div[hidden],button[hidden]{display:none}
 h1,h2,#msg{font-family:'Lilita One',system-ui,sans-serif;font-weight:400}
-h1{font-size:clamp(52px,12vw,110px);line-height:.95;text-align:center;margin:0 0 16px;color:#ffc928;text-shadow:0 6px 0 #e5322d,0 12px 0 #232a3d;transform:rotate(-4deg)}
+h1{font-size:clamp(52px,12vw,110px);line-height:.95;text-align:center;margin:0 0 16px;color:#ffc928;text-shadow:0 6px 0 #e5322d,0 12px 0 #232a3d;transform:rotate(-4deg);text-transform:uppercase;letter-spacing:.02em}
 h2{font-size:40px;margin:0}
 #shop,#levelList{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;max-width:520px;margin:0}
 #scores{white-space:pre-line;text-align:center;margin:0}
@@ -54,7 +54,25 @@ function drive(s,i,dt,grounded,f={drag:0.7,max:1}){
   s.lean+=(i.steer*grip*0.22-s.lean)*Math.min(1,8*dt);
   return s;
 }
+function downhill(s,i,dt,f,sl){
+  if(!sl||i.throttle<0) return s;
+  const cap=(i.boost?22:14)*f.max*(1+sl*2.5)*(s.power||1);
+  if(s.speed<cap) s.speed=Math.min(cap,s.speed+22*sl*dt); // gravity helps downhill, but never past the slope top speed
+  return s;
+}
+function finishBrake(s,dt){
+  s.speed=Math.max(0,s.speed-36*dt);const damp=Math.exp(-6*dt);s.vx*=damp;s.vz*=damp;return s; // auto-brake in the run-out zone, even in the air
+}
 //END
+//JUMP
+function jumpState(grounded,coyote,held,latch,dt){
+  coyote=grounded?0.12:Math.max(0,coyote-dt); // short grace period after leaving a ramp or ledge
+  const jumpNow=(grounded||coyote>0)&&held&&!latch; // edge-triggered: holding the button never adds height or bunny-hops
+  latch=!!held;
+  if(jumpNow) coyote=0;
+  return {coyote,latch,jumpNow};
+}
+//END JUMP
 const renderer=new THREE.WebGLRenderer({antialias:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.shadowMap.enabled=true;
 document.body.prepend(renderer.domElement);
@@ -146,7 +164,6 @@ const slopeAt=z=>{const s=secs.find(s=>z<=s.z0&&z>=s.z1);return s?s.drop/Math.hy
 const ROLL={barrel:{r:0.7,fb:[1.6,1.3,1.3,'#e5322d'],col:()=>RAPIER.ColliderDesc.cylinder(0.8,0.7).setRotation({x:0,y:0,z:Math.SQRT1_2,w:Math.SQRT1_2})},
   snowball:{r:0.8,fb:[1.6,1.6,1.6,'#f4f8fc'],col:()=>RAPIER.ColliderDesc.ball(0.8)},
   lavaboulder:{r:0.8,fb:[1.7,1.7,1.7,'#3d324d'],col:()=>RAPIER.ColliderDesc.ball(0.8)}};
-const FINISH_BOX=[[0.6,4,0.6,'#e5322d',-5.5,2],[0.6,4,0.6,'#e5322d',5.5,2]];
 function buildLevel(idx){
   curLevel=idx;L=LEVELS[idx];T=L.theme;
   if(levelRoot) scene.remove(levelRoot);
@@ -155,7 +172,7 @@ function buildLevel(idx){
   levelRoot=new THREE.Group();scene.add(levelRoot);
   props={};loose=[];barrels=[];coins=[];
   scene.background.set(T.sky);scene.fog.color.set(T.fog);scene.fog.near=T.fogNear;scene.fog.far=T.fogFar;
-  hemi.color.set(T.hemi[0]);hemi.groundColor.set(T.hemi[1]);sun.color.set(T.sun);snowPts.visible=!!(T.snow||T.ember);snowPts.material.color.set(T.ember?'#ffb347':'#ffffff');snowPts.material.size=T.ember?0.19:0.24;
+  hemi.color.set(T.hemi[0]);hemi.groundColor.set(T.hemi[1]);sun.color.set(T.sun);weatherPts.visible=!!(T.snow||T.ember);weatherPts.material.color.set(T.ember?'#ffb347':'#ffffff');weatherPts.material.size=T.ember?0.13:0.24;
   secs=[];let y=0;
   for(const [z0,z1,w,drop=0] of L.sections){secs.push({z0,z1,w,drop,y0:y,y1:y-drop});y-=drop}
   deathY=Math.min(...secs.map(s=>s.y1))-12;
@@ -219,23 +236,27 @@ function buildLevel(idx){
   world.createCollider(RAPIER.ColliderDesc.cuboid(0.6,0.6,0.85).setFriction(0).setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min),body);
 }
 const surfaceAt=p=>PATCHES.find(f=>Math.abs(p.x-f.x)<(f.w||9)/2&&Math.abs(p.z-f.z)<(f.d||14)/2)||ROAD;
-// falling snow (only visible on snowy levels)
-const SN=700,snowPos=new Float32Array(SN*3),snowGeo=new THREE.BufferGeometry();
-for(let i=0;i<SN;i++){snowPos[i*3]=(Math.random()-0.5)*60;snowPos[i*3+1]=Math.random()*25-5;snowPos[i*3+2]=(Math.random()-0.5)*60}
-snowGeo.setAttribute('position',new THREE.BufferAttribute(snowPos,3));
+// weather particles: falling snow on Frosty Peaks, rising embers on Magma Rush
+const SN=700,weatherPos=new Float32Array(SN*3),weatherGeo=new THREE.BufferGeometry();
+for(let i=0;i<SN;i++){weatherPos[i*3]=(Math.random()-0.5)*60;weatherPos[i*3+1]=Math.random()*25-5;weatherPos[i*3+2]=(Math.random()-0.5)*60}
+weatherGeo.setAttribute('position',new THREE.BufferAttribute(weatherPos,3));
 const flake=(()=>{const c=document.createElement('canvas');c.width=c.height=32;const g=c.getContext('2d');g.fillStyle='#fff';g.beginPath();g.arc(16,16,14,0,7);g.fill();return new THREE.CanvasTexture(c)})();
-const snowPts=new THREE.Points(snowGeo,new THREE.PointsMaterial({color:'#ffffff',map:flake,alphaTest:0.4,size:0.24,transparent:true,opacity:0.9,depthWrite:false}));
-snowPts.frustumCulled=false;snowPts.visible=false;scene.add(snowPts);
-function snowFall(dt,p){
-  const a=snowGeo.attributes.position.array,ember=!!T.ember,t=performance.now();
+const weatherPts=new THREE.Points(weatherGeo,new THREE.PointsMaterial({color:'#ffffff',map:flake,alphaTest:0.4,size:0.24,transparent:true,opacity:0.9,depthWrite:false}));
+weatherPts.frustumCulled=false;weatherPts.visible=false;scene.add(weatherPts);
+function resetWeather(p){
+  for(let i=0;i<SN;i++){const j=i*3;weatherPos[j]=p.x+(Math.random()-.5)*60;weatherPos[j+1]=p.y-6+Math.random()*25;weatherPos[j+2]=p.z+(Math.random()-.5)*60}
+  weatherGeo.attributes.position.needsUpdate=true;
+}
+function updateWeather(dt,p){
+  const a=weatherGeo.attributes.position.array,ember=!!T.ember,t=performance.now();
   for(let i=0;i<SN;i++){
     const j=i*3;
-    if(ember){a[j]+=Math.sin(i*1.7+t/700)*0.55*dt;a[j+1]+=(1.1+(i%5)*0.45)*dt;if(a[j+1]>p.y+14)a[j+1]-=25}
-    else{a[j]+=Math.sin(i+t/900)*0.25*dt;a[j+1]-=(2+(i%5)*0.5)*dt;if(a[j+1]<p.y-6)a[j+1]+=25}
+    if(ember){a[j]+=Math.sin(i*1.7+t/700)*0.55*dt;a[j+1]+=(1.1+(i%5)*0.45)*dt;if(a[j+1]>p.y+14)a[j+1]-=25;else if(a[j+1]<p.y-12)a[j+1]+=25}
+    else{a[j]+=Math.sin(i+t/900)*0.25*dt;a[j+1]-=(2+(i%5)*0.5)*dt;if(a[j+1]<p.y-6)a[j+1]+=25;else if(a[j+1]>p.y+19)a[j+1]-=25}
     if(a[j]-p.x>30)a[j]-=60;else if(a[j]-p.x<-30)a[j]+=60;
     if(a[j+2]-p.z>30)a[j+2]-=60;else if(a[j+2]-p.z<-30)a[j+2]+=60;
   }
-  snowGeo.attributes.position.needsUpdate=true;
+  weatherGeo.attributes.position.needsUpdate=true;
 }
 const cart=new THREE.Group(),tilt=new THREE.Group(),model=new THREE.Group();cart.add(tilt);tilt.add(model);scene.add(cart);
 // Temporary cart, replaced by cart.glb when present
@@ -281,10 +302,45 @@ addEventListener('keydown',e=>{
 addEventListener('keyup',e=>keys[e.code]=false);
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
 const down=(...c)=>c.some(k=>keys[k])?1:0;
-let forced=null;
-const input=()=>forced||({throttle:down('KeyW','ArrowUp')-down('KeyS','ArrowDown'),steer:down('KeyA','ArrowLeft')-down('KeyD','ArrowRight'),boost:down('ShiftLeft','ShiftRight'),jump:down('Space')});
-let s,squash=0,wasGrounded=true,fall=0,camYaw=0,coyote=0;
-function reset(){  s={speed:0,yaw:0,lean:0,wobble:0,vx:0,vz:0,power:1+0.08*save.speed,turn:1+0.1*save.grip};camYaw=0;coyote=0;surface=ROAD;body.setTranslation(spawn,true);body.setLinvel({x:0,y:0,z:0},true);camera.position.set(0,spawn.y+3,spawn.z+7);
+//INPUT
+function padInput(gp){
+  if(!gp) return null;
+  const btn=n=>gp.buttons&&gp.buttons[n],press=n=>btn(n)&&btn(n).pressed?1:0,val=n=>{const b=btn(n);return b?Math.max(b.value||0,b.pressed?1:0):0};
+  const dz=v=>Math.abs(v)<.18?0:(v-Math.sign(v)*.18)/.82,ax=gp.axes||[];
+  return {throttle:Math.max(-1,Math.min(1,val(7)-val(6)-dz(ax[1]||0)+press(12)-press(13))),
+    steer:Math.max(-1,Math.min(1,-dz(ax[0]||0)+press(14)-press(15))),
+    boost:press(2)||press(5)?1:0,jump:press(0)?1:0};
+}
+function activePad(){
+  const pads=navigator.getGamepads?.()||[];
+  for(const p of pads) if(p&&p.connected!==false) return p;
+  return null;
+}
+//END INPUT
+let forced=null,padPrev={};
+const input=()=>{
+  if(forced) return forced;
+  const k={throttle:down('KeyW','ArrowUp')-down('KeyS','ArrowDown'),steer:down('KeyA','ArrowLeft')-down('KeyD','ArrowRight'),boost:down('ShiftLeft','ShiftRight'),jump:down('Space')};
+  const g=padInput(activePad());if(!g) return k;
+  return {throttle:Math.max(-1,Math.min(1,k.throttle+g.throttle)),steer:Math.max(-1,Math.min(1,k.steer+g.steer)),boost:k.boost||g.boost?1:0,jump:k.jump||g.jump?1:0};
+};
+function pollPad(){
+  const gp=activePad();if(!gp){padPrev={};return}
+  const p=n=>!!(gp.buttons&&gp.buttons[n]&&gp.buttons[n].pressed),edge=n=>p(n)&&!padPrev[n];
+  if(edge(9)){if(mode==='play')show('paused');else if(mode==='paused')show('play')}
+  if(mode==='play'&&edge(8))restart();
+  if(mode!=='play'){
+    const b=[...document.querySelectorAll('section:not([hidden]) button:not(:disabled)')];
+    if(b.length){
+      if(edge(13)||edge(15))b[(b.indexOf(document.activeElement)+1)%b.length].focus();
+      if(edge(12)||edge(14))b[(b.indexOf(document.activeElement)+b.length-1)%b.length].focus();
+      if(edge(0))document.activeElement?.click();
+    }
+  }
+  padPrev={};for(let n=0;n<(gp.buttons?gp.buttons.length:0);n++)padPrev[n]=p(n);
+}
+let s,squash=0,wasGrounded=true,fall=0,camYaw=0,coyote=0,jumpLatch=false;
+function reset(){  s={speed:0,yaw:0,lean:0,wobble:0,vx:0,vz:0,power:1+0.08*save.speed,turn:1+0.1*save.grip};camYaw=0;coyote=0;jumpLatch=false;surface=ROAD;body.setTranslation(spawn,true);body.setLinvel({x:0,y:0,z:0},true);camera.position.set(0,spawn.y+3,spawn.z+7);
   for(const c of loose){c.b.setTranslation(c.home,true);c.b.setRotation({x:0,y:0,z:0,w:1},true);c.b.setLinvel({x:0,y:0,z:0},true);c.b.setAngvel({x:0,y:0,z:0},true)}
 }
 const save={coins:0,speed:0,grip:0,color:'steel',char:'red',owned:['steel','red'],times:{}};
@@ -310,7 +366,7 @@ function progress(p,i,dt){
 function restart(){
   spawn={...L.start};time=got=0;running=done=false;
   for(const c of coins) c.g.visible=true;
-  clearTimeout(timer);$('msg').hidden=true;reset();
+  clearTimeout(timer);$('msg').hidden=true;reset();resetWeather(spawn);
 }
 function startLevel(i){buildLevel(i);best=bestOf(L.id);restart()}
 startLevel(0);
@@ -376,7 +432,10 @@ function render(){
   $('scores').textContent=LEVELS.map(l=>l.name+': '+((save.times[l.id]||[]).map(clock).join(', ')||'no time yet')).join('\n');
   applyLook();
 }
-const open=i=>i===0||(save.times[LEVELS[i-1].id]||[]).length>0;
+//PROGRESS
+const levelOpen=(i,levels,times)=>i===0||(times[levels[i-1].id]||[]).length>0;
+//END PROGRESS
+const open=i=>levelOpen(i,LEVELS,save.times);
 function finished(n,t){
   const first=!(save.times[L.id]||[]).length;
   save.coins+=n;save.times[L.id]=[...(save.times[L.id]||[]),t].sort((a,b)=>a-b).slice(0,5);persist();render();
@@ -387,14 +446,12 @@ function step(dt){
   const p=body.translation(),v=body.linvel(),i=input();
   const hit=world.castRay(new RAPIER.Ray(p,{x:0,y:-1,z:0}),1.05,true,undefined,undefined,undefined,body);
   const grounded=!!hit&&v.y<9; // long ray keeps grip on ramps
-  if(grounded) coyote=0.12;else coyote=Math.max(0,coyote-dt); // a short grace period lets you jump just after leaving a ramp or ledge
-  if(done){i.throttle=i.steer=i.jump=0;s.speed=Math.max(0,s.speed-36*dt);const damp=Math.exp(-6*dt);s.vx*=damp;s.vz*=damp;} // auto-brake in the run-out zone, even in the air
-  const jumpNow=(grounded||coyote>0)&&i.jump;
-  if(jumpNow) coyote=0;
+  if(done){i.throttle=i.steer=i.jump=0;finishBrake(s,dt);}
+  const js=jumpState(grounded,coyote,!!i.jump,jumpLatch,dt);coyote=js.coyote;jumpLatch=js.latch;const jumpNow=js.jumpNow;
   if(grounded) surface=surfaceAt(p);
   const sl=grounded?slopeAt(p.z):0;
   drive(s,i,dt,grounded,sl?{...surface,max:surface.max*(1+sl*2.5)}:surface);
-  if(sl&&i.throttle>=0){const cap=(i.boost?22:14)*surface.max*(1+sl*2.5)*(s.power||1);if(s.speed<cap) s.speed=Math.min(cap,s.speed+22*sl*dt)} // downhill: gravity helps, capped at slope top speed
+  if(sl) downhill(s,i,dt,surface,sl);
   // velocity follows the heading quickly on road, slowly on ice, not at all in the air
   const k=grounded?1-Math.exp(-surface.grip*(s.turn||1)*dt):0;
   s.vx+=(-Math.sin(s.yaw)*s.speed-s.vx)*k;
@@ -419,6 +476,7 @@ function step(dt){
 }
 let last=performance.now(),acc=0,finishT=0;
 renderer.setAnimationLoop(now=>{
+  pollPad();
   const dt=Math.min(0.1,(now-last)/1000);last=now;if(mode==='play')acc+=dt;
   while(acc>=1/60){step(1/60);acc-=1/60}
   const p=body.translation();
@@ -442,7 +500,7 @@ renderer.setAnimationLoop(now=>{
   $('coins').textContent=got+'/'+coins.length;$('run').textContent='Time '+clock(time)+'\nBest '+(best?clock(best):'none');
   if(vol){vol.gain.value=mode==='play'&&opts.sound?Math.min(0.05,Math.abs(s.speed)*0.003):0;engine.frequency.value=40+Math.abs(s.speed)*5;}
   rider.rotation.x+=((wasGrounded?0:0.3)-rider.rotation.x)*0.12; // lean back in the air
-  if(snowPts.visible) snowFall(dt,p);
+  if(weatherPts.visible) updateWeather(dt,p);
   for(const g of props.flag??[]) g.rotation.y=Math.sin(now/350)*0.2;
   for(const k of ['cloud','smokecloud']) for(const g of props[k]??[]) g.position.x+=Math.sin(now/5000)*0.01;
   renderer.render(scene,camera);
@@ -450,6 +508,6 @@ renderer.setAnimationLoop(now=>{
 window.__cc={get s(){return s},get p(){return body.translation()},get L(){return L},get got(){return got},get done(){return done},get time(){return time},get spawn(){return spawn},
   get loose(){return loose},get barrels(){return barrels},get coins(){return coins},get world(){return world},roadY,secAt:z=>secs.find(q=>z<=q.z0&&z>=q.z1),
   force(i){forced=i},step(n=1){for(let k=0;k<n;k++)step(1/60)},start(i){startLevel(i)},ready:true}; // test hook
-$('help').textContent='WASD or arrows to drive, Space to jump, Shift to boost, R to restart. Esc to pause.'+(window.CC_MODELS?' Blender models on.':' Blender models off: models.js not found.');
+$('help').textContent='WASD or arrows to drive, Space to jump, Shift to boost, R to restart. Esc to pause. Gamepad: RT go, LT brake, stick steer, A jump, X boost, Start pause, Back restart.'+(window.CC_MODELS?' Blender models on.':' Blender models off: models.js not found.');
 }catch(e){$('help').textContent='Could not start the game: '+e.message}
 </script></body></html>

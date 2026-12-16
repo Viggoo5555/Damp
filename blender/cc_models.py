@@ -610,12 +610,196 @@ def build_snowisland(coll):
     b.ico(mat('#7f8ca5', .9), (3.0, -.6, .2), .4, sc=(1.2, 1, .7), sub=1)
     return b.build(coll)
 
+# ================================================================ LEVEL 3: MAGMA RUSH ASSETS
+BASALT, BASALT2, OBSIDIAN = '#443650', '#2e2540', '#201a2f'
+LAVA, LAVA_HOT, LAVA_YEL = '#ff5a1f', '#ffb02e', '#ffe36e'
+
+# ---------------------------------------------------------------- EMBER CRATE (1.2 cube, centred; pushable)
+def build_embercrate(coll):
+    b = Mesh('embercrate')
+    rock, frame = mat('#382e4a', .85), mat('#6d5a88', .55, .35)
+    iron = mat('#262033', .6, .4)
+    lava, hot = mat(LAVA, .45, 0, 1.4, 'lava'), mat('#ffc23d', .4, 0, 1.6, 'lavahot')
+    b.box(rock, (0, 0, 0), (1.08, 1.08, 1.08), bevel=.06)
+    for z in (-.53, .53):                                                                # top + bottom frames
+        for s in (-1, 1):
+            b.box(frame, (0, s * .53, z), (1.16, .12, .13), bevel=.025)
+            b.box(frame, (s * .53, 0, z), (.13, 1.16, .12), bevel=.025)
+    for x in (-.53, .53):                                                               # corner posts + iron caps
+        for y in (-.53, .53):
+            b.box(frame, (x, y, 0), (.13, .13, 1.16), bevel=.025)
+            for z in (-.56, .56): b.box(iron, (x, y, z), (.17, .17, .1), bevel=.02)
+    for s in (-1, 1):                                                                   # glowing diamond inlays
+        b.box(lava, (0, s * .575, 0), (.44, .04, .44), rot=(0, math.pi / 4, 0), bevel=.015)
+        b.box(hot, (0, s * .6, 0), (.18, .035, .18), rot=(0, math.pi / 4, 0))
+        b.box(lava, (s * .575, 0, 0), (.04, .44, .44), rot=(math.pi / 4, 0, 0), bevel=.015)
+        b.box(hot, (s * .6, 0, 0), (.035, .18, .18), rot=(math.pi / 4, 0, 0))
+    b.box(lava, (0, 0, .575), (.46, .46, .035), rot=(0, 0, math.pi / 4), bevel=.015)      # top rune
+    b.box(hot, (0, 0, .6), (.2, .2, .035), rot=(0, 0, math.pi / 4))
+    return b.build(coll)
+
+# ---------------------------------------------------------------- LAVA BOULDER (radius .8, centred; rolls around X)
+def build_lavaboulder(coll):
+    b = Mesh('lavaboulder')
+    rock, rock2, crust = mat('#3d324d', .88), mat('#2a233b', .9), mat('#56415d', .85)
+    lava, hot = mat(LAVA, .45, 0, 1.5, 'lava'), mat('#ffc23d', .4, 0, 1.6, 'lavahot')
+    b.ico(rock, (0, 0, 0), .8, sc=(1, 1, .97), sub=2)
+    for v in b.bm.verts:                                                                 # lumpy volcanic silhouette
+        v.co *= 1 + .06 * math.sin(v.co.x * 9 + v.co.y * 7 + 1.3) + .04 * math.sin(v.co.z * 11 + .4)
+    b.mats.append(lava)                                                                  # glowing fracture facets
+    for f in b.bm.faces:
+        c = f.calc_center_median().normalized()
+        if abs(c.x * .72 + c.y * .38 + c.z * .58) < .085 or abs(c.x * .25 - c.y * .82 + c.z * .5) < .055:
+            f.material_index = 1
+    for mat_, pos, rad, sc, rot in [(rock2, (.52, .28, .2), .26, (1, 1, .8), (.3, .2, 0)),
+                                    (crust, (-.5, .38, -.16), .27, (1.1, 1, .8), (0, .4, .2)),
+                                    (rock2, (-.22, -.5, .32), .25, (1, 1, .85), (0, 0, .3)),
+                                    (crust, (.1, .3, -.55), .28, (1, .9, .7), (.2, 0, 0))]:
+        b.ico(mat_, pos, rad, sc=sc, sub=1, rot=rot)                                    # protruding rock lumps
+    for mat_, pos, rad in [(hot, (.2, .52, .58), .11), (lava, (-.52, -.22, .5), .08), (hot, (.58, -.26, -.42), .09)]:
+        b.ico(mat_, pos, rad, sub=1)
+    return b.build(coll)
+
+# ---------------------------------------------------------------- EMBER TREE (origin on the ground)
+def build_embertree(coll):
+    b = Mesh('embertree')
+    trunk, bark = mat('#352a33', .95), mat('#56333c', .9)
+    fl1, fl2, fl3 = mat('#e8452c', .65, 0, .25, 'flame'), mat('#ff7a1f', .6, 0, .35, 'flame'), mat('#ffc23d', .55, 0, .4, 'flame')
+    b.cyl(trunk, (0, 0, 0), (.06, .04, 1.05), .23, .16, sides=7)                          # twisted trunk
+    b.cyl(trunk, (.06, .04, 1.0), (.26, .08, 1.9), .16, .12, sides=7)
+    b.bar(bark, (.08, .03, 1.25), (-.55, .12, 1.95), .12, .1)
+    b.bar(trunk, (-.55, .12, 1.9), (-.86, .2, 2.35), .09, .07)
+    b.bar(bark, (.2, .05, 1.55), (.7, -.15, 2.1), .1, .08)
+    b.bar(trunk, (.68, -.14, 2.05), (.95, -.28, 2.32), .07, .06)
+    for a in (.4, 2.5, 4.5):                                                             # roots
+        b.bar(trunk, (.02, .02, .22), (.38 * math.cos(a), .38 * math.sin(a), .02), .1, .08)
+    b.box(fl2, (.03, -.18, .55), (.05, .035, .24), rot=(0, .15, .08))                     # glowing bark seams
+    b.box(fl1, (.16, -.16, 1.35), (.045, .035, .2), rot=(0, -.25, -.2))
+    for mat_, pos, rad, sc, rot in [(fl1, (.1, .05, 2.45), .78, (1.08, 1.0, .82), (.2, .3, .1)),
+                                    (fl2, (.32, .1, 2.72), .55, (1.0, .95, .9), (.5, .1, .3)),
+                                    (fl1, (-.55, .16, 2.35), .46, (1.0, .9, .85), (.1, .4, .2)),
+                                    (fl2, (.62, -.2, 2.23), .4, (.95, 1.0, .85), (.3, .2, .5)),
+                                    (fl3, (.28, .06, 3.02), .31, (.95, .9, 1.1), (.2, .3, .2))]:
+        b.ico(mat_, pos, rad, sc=sc, sub=1, rot=rot)                                     # faceted ember canopy
+    for x, y, z, r, h, tw in [(-.2, 0, 2.85, .22, .55, .3), (.62, .08, 2.74, .19, .5, .8),
+                              (.12, -.3, 2.68, .18, .45, .2), (.38, .32, 2.66, .17, .42, .5)]:
+        b.pyramid(fl3 if r < .19 else fl2, (x, y, z), r, h, sides=5, twist=tw)             # flame tips
+    return b.build(coll)
+
+# ---------------------------------------------------------------- MAGMA FLOATING ISLAND (origin: centre of the basalt top)
+def build_magmaisland(coll):
+    b = Mesh('magmaisland')
+    rnd = random.Random(31)
+    n = 12
+    ang = [2 * math.pi * i / n for i in range(n)]
+    s = [1 + rnd.uniform(-.07, .07) for _ in range(n)]
+    def ring(r, z, off=0.0, jit=.03):
+        return [b.bm.verts.new((r * s[i] * (1 + rnd.uniform(-jit, jit)) * math.cos(ang[i] + off),
+                                r * s[i] * (1 + rnd.uniform(-jit, jit)) * math.sin(ang[i] + off), z)) for i in range(n)]
+    def band(m, A, B):
+        for i in range(n): b.bm.faces.new((A[i], B[i], B[(i + 1) % n], A[(i + 1) % n]))
+        b._seal(m)
+    top = ring(4.2, 0, jit=0)
+    centre = b.bm.verts.new((0, 0, .15))
+    for i in range(n):
+        b.bm.faces.new((centre, top[i], top[(i + 1) % n]))
+        b._seal(mat('#4a3a53', .9) if i % 2 == 0 else mat('#42344c', .9))
+    prev = top
+    for r, z, off, m in [(4.34, -.32, 0, mat('#8a3a3e', .9)), (3.95, -.95, 0, mat('#5a2d44', .95)),
+                         (3.2, -1.85, .2, mat('#3e2742', .95)), (2.0, -2.8, .1, mat('#2c203a', .95))]:
+        nxt = ring(r, z, off, jit=0 if r < 3 else .03)
+        band(m, prev, nxt)
+        prev = nxt
+    apex = b.bm.verts.new((0, 0, -3.9))
+    for i in range(n): b.bm.faces.new((prev[i], apex, prev[(i + 1) % n]))
+    b._seal(mat('#20182c', .95))
+    b.outward((0, 0, -1.6))
+    lava, hot, yel = mat(LAVA, .45, 0, 1.4, 'lava'), mat('#ffb02e', .4, 0, 1.6, 'lavahot'), mat('#ffe36e', .4, 0, 1.5, 'lavayel')
+    obsid, rim, ash = mat('#261f3a', .4, .2), mat('#2e2438', .9), mat('#5a4862', .9)
+    b.cyl(rim, (0, -.1, .12), (0, -.1, .2), 1.78, 1.78, sides=11, twist=.2)                # lava pool + hot rings
+    b.cyl(lava, (0, -.1, .18), (0, -.1, .24), 1.52, 1.52, sides=11, twist=.2)
+    b.cyl(hot, (.12, -.15, .23), (.12, -.15, .29), .95, .95, sides=9, twist=.5)
+    b.cyl(yel, (-.08, -.05, .28), (-.08, -.05, .33), .42, .42, sides=7, twist=.2)
+    for x, y, z, rx, ry, rz, w, d in [(-.75, .35, .3, .7, .2, -.4, .55, .25), (.7, -.6, .31, .2, .1, 1.1, .5, .22),
+                                      (.9, .6, .3, .1, -.3, .5, .42, .2), (-.5, -.85, .3, -.25, .1, -.8, .46, .2)]:
+        b.box(obsid, (x, y, z), (w, d, .07), rot=(rx, ry, rz), bevel=.02)                  # floating crust shards
+    for i in range(9):                                                                   # rim boulders
+        a = 2 * math.pi * i / 9 + .2
+        rr = 1.72 + rnd.uniform(-.06, .1)
+        b.ico(rim, (rr * math.cos(a), rr * math.sin(a) - .1, .19), rnd.uniform(.2, .3), sc=(1.2, .95, .65), sub=1, rot=(0, 0, a))
+    for a, l, w in [(0.2, 1.25, .09), (1.0, .9, .075), (1.95, 1.3, .085), (2.9, .85, .07), (3.8, 1.2, .08), (4.75, 1.0, .075), (5.55, .9, .07)]:
+        r1, r2 = 1.85, 1.85 + l                                                # glowing cracks across the top
+        for ang_, rr1, rr2 in [(a, r1, r2)] + ([(a + .35, r1 + l * .55, r1 + l * .95)] if l > 1 else []):
+            mid = (rr1 + rr2) / 2
+            z = .15 * (1 - mid / 4.2) + .025
+            b.box(lava, (mid * math.cos(ang_), mid * math.sin(ang_) - .05, z), (rr2 - rr1, w if ang_ == a else w * .7, .05), rot=(0, 0, ang_))
+    crys, crys2 = mat('#2b2244', .3, .25), mat('#4a3670', .35, .2)
+    for x, y, h, sd in [(3.05, .3, 1.05, .2), (2.7, .7, .62, .16), (-3.05, .0, .95, .2), (-2.7, .55, .55, .15), (-.9, -3.05, .8, .18), (-.45, -3.15, .5, .13)]:
+        b.cyl(crys, (x, y, 0), (x + .08 * sd, y, h * .95), sd, sd * .75, sides=6)
+        b.pyramid(crys2 if h < .9 else crys, (x + .08 * sd, y, h * .95), sd * .72, h * .36, sides=6, twist=.2)
+        b.pyramid(hot, (x + .11 * sd, y, h * 1.05), sd * .28, h * .22, sides=5, twist=.4)       # glowing tips
+    for x, y, r in [(2.6, -1.9, .55), (-3.0, -1.2, .5), (.9, 2.9, .45)]:
+        b.ico(ash, (x, y, .12), r, sc=(1.15, 1, .45), sub=1)                               # ash mounds
+    return b.build(coll)
+
+# ---------------------------------------------------------------- FIRE TOTEM (origin on the ground, faces -Y)
+def build_firetotem(coll):
+    b = Mesh('firetotem')
+    basalt, basalt2, obsid = mat(BASALT, .85), mat(BASALT2, .85), mat(OBSIDIAN, .5, .3)
+    frame = mat('#6d5a88', .5, .35)
+    lava, hot, yel = mat(LAVA, .45, 0, 1.4, 'lava'), mat('#ffb02e', .4, 0, 1.6, 'lavahot'), mat('#ffe36e', .4, 0, 1.5, 'lavayel')
+    b.cyl(basalt2, (0, 0, 0), (0, 0, .22), .64, .58, sides=8, twist=.2)                    # plinth
+    b.cyl(basalt, (0, 0, .2), (0, 0, 1.12), .46, .42, sides=8, twist=.2)                   # body column
+    b.cyl(lava, (0, 0, 1.0), (0, 0, 1.1), .47, .47, sides=8, twist=.2, cap=False)           # glowing belt
+    b.cyl(hot, (0, 0, 1.035), (0, 0, 1.07), .475, .475, sides=8, twist=.2, cap=False)
+    b.box(basalt2, (0, -.02, 1.38), (1.02, .78, .46), bevel=.08)                          # shoulders
+    for s in (-1, 1):
+        b.box(basalt, (s * .5, -.04, 1.42), (.28, .62, .38), bevel=.06)
+        b.pyramid(obsid, (s * .52, .0, 1.62), .13, .36, sides=6, twist=.3)                 # stone horns
+    b.box(basalt, (0, -.06, 1.92), (.84, .72, .6), bevel=.09)                             # carved head
+    b.box(frame, (0, -.06, 2.23), (.92, .8, .1), bevel=.03)
+    for s in (-1, 1):                                                                     # angry brows + glowing eyes
+        b.box(obsid, (s * .2, -.435, 2.09), (.34, .05, .11), rot=(0, -s * .32, 0), bevel=.015)
+        b.box(hot, (s * .2, -.43, 1.98), (.25, .04, .115), rot=(0, -s * .34, 0), bevel=.012)
+        b.box(yel, (s * .2, -.455, 1.985), (.12, .03, .06), rot=(0, -s * .34, 0))
+    b.box(frame, (0, -.45, 1.9), (.13, .1, .25), bevel=.03)                               # nose bridge
+    b.box(obsid, (0, -.43, 1.7), (.46, .07, .14), bevel=.02)                              # mouth
+    for k in range(4): b.box(yel, (-.165 + k * .11, -.47, 1.7), (.065, .04, .1), bevel=.012)
+    for s in (-1, 1):                                                                     # glowing seams
+        b.bar(lava, (s * .44, .22, .35), (s * .44, .12, .95), .055, .04)
+        b.bar(lava, (s * .3, -.38, .3), (s * .34, -.34, .95), .05, .04)
+    b.cyl(obsid, (0, 0, 2.26), (0, 0, 2.44), .3, .5, sides=8)                             # brazier bowl
+    b.cyl(frame, (0, 0, 2.4), (0, 0, 2.5), .55, .5, sides=8)
+    b.ico(hot, (0, 0, 2.5), .37, sc=(1, 1, .28), sub=1)                                   # coals
+    for a in (0.3, 2.3, 4.1): b.ico(obsid, (.32 * math.cos(a), .32 * math.sin(a), 2.5), .12, sub=1)
+    b.pyramid(lava, (0, 0, 2.5), .4, .72, sides=5, twist=.2)                              # layered low-poly flame
+    b.pyramid(hot, (0, 0, 2.5), .3, .66, sides=5, twist=.85)
+    b.pyramid(yel, (.03, .02, 2.53), .18, .5, sides=5, twist=.3)
+    return b.build(coll)
+
+# ---------------------------------------------------------------- VOLCANIC SMOKE CLOUD (8 x 4 x 2, centred)
+def build_smokecloud(coll):
+    b = Mesh('smokecloud')
+    dk, mid, glow = mat('#4c3d5d', 1.0), mat('#715c80', 1.0), mat('#ff8a4c', .9, 0, .5, 'under')
+    for x, y, z, r in [(-2.8, 0, -.1, 1.0), (-1.5, .3, .1, 1.35), (.1, -.1, .2, 1.65), (1.8, .3, .05, 1.3), (3.0, 0, -.15, 1.0), (.2, .9, -.1, 1.05), (-.9, -.85, -.2, .95)]:
+        b.ico(dk, (x, y, z), r, sc=(1, 1, .74), sub=2)
+    for v in b.bm.verts: v.co.z = max(v.co.z, -.48)
+    b.bm.normal_update()
+    b.mats.append(glow)
+    for f in b.bm.faces:
+        if f.normal.z < -.42: f.material_index = 1                                      # ember-lit underside
+    for x, y, z, r in [(-1.5, .2, .75, .8), (.2, .1, 1.0, .95), (1.75, .2, .7, .78)]:
+        b.ico(mid, (x, y, z), r, sc=(1, 1, .68), sub=1)                                  # lighter ash caps
+    return b.build(coll)
+
 # ---------------------------------------------------------------- orchestration
 ASSETS = [('cart', build_cart), ('character', build_character), ('ramp', build_ramp), ('crate', build_crate),
           ('barrier', build_barrier), ('barrel', build_barrel), ('coin', build_coin), ('flag', build_flag),
           ('finish', build_finish), ('tree', build_tree), ('island', build_island), ('cloud', build_cloud),
           ('snowman', build_snowman), ('snowball', build_snowball), ('icecube', build_icecube),
-          ('pine', build_pine), ('snowisland', build_snowisland)]
+          ('pine', build_pine), ('snowisland', build_snowisland),
+          ('embercrate', build_embercrate), ('lavaboulder', build_lavaboulder), ('embertree', build_embertree),
+          ('magmaisland', build_magmaisland), ('firetotem', build_firetotem), ('smokecloud', build_smokecloud)]
 
 def export_glb(ob, path):
     for o in bpy.context.view_layer.objects: o.select_set(False)
@@ -644,7 +828,9 @@ def clear_old(coll_name='CartChaos_Models'):
 LAYOUT = {'cart': (0, 0, 0), 'character': (0, 0, 0), 'ramp': (9.5, 0, 0), 'crate': (-4, 5, .6), 'barrier': (-6.5, 5, .5),
           'barrel': (-2, 5, .7), 'coin': (1, 5, .6), 'flag': (3.5, 5, 0), 'finish': (0, 15, 0), 'tree': (6, 6, 0),
           'island': (-12, 0, 0), 'cloud': (-12, 8, 4),
-          'snowman': (12, 5, 0), 'snowball': (9.5, 5, .8), 'icecube': (7, 5, .6), 'pine': (15, 6, 0), 'snowisland': (-12, 18, 0)}
+          'snowman': (12, 5, 0), 'snowball': (9.5, 5, .8), 'icecube': (7, 5, .6), 'pine': (15, 6, 0), 'snowisland': (-12, 18, 0),
+          'embercrate': (7, 9, .6), 'lavaboulder': (9.5, 9, .8), 'firetotem': (12, 9, 0), 'embertree': (15, 9, 0),
+          'magmaisland': (-12, 28, 0), 'smokecloud': (-12, 36, 4)}
 
 def build_all(out_dir=None, showcase=False, coll_name='CartChaos_Models', only=None):
     coll = clear_old(coll_name)

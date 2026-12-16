@@ -11,3 +11,7 @@ run(s,{throttle:0,steer:0},true);assert(s.speed<1,'coasting slows');
 s=run({speed:10,yaw:0,lean:0},{...go,steer:1},true,30);assert(s.yaw>0&&s.lean>0,'left turn');
 s=run({speed:0,yaw:0,lean:0},{...go,steer:1,throttle:0});assert(s.yaw===0,'no turning when stopped');
 console.log('All checks passed');
+const mud=run({speed:14,yaw:0,lean:0},go);for(let k=0;k<300;k++)drive(mud,go,1/60,true,{max:.45,drag:3,slow:30});assert(mud.speed<7,'mud slows '+mud.speed);
+const w=drive({speed:10,yaw:0,lean:0,wobble:1},{...go,steer:1},1/60,true),c=drive({speed:10,yaw:0,lean:0},{...go,steer:1},1/60,true);assert(w.yaw<c.yaw,'wobble weakens steering');
+JSON.parse(h.split('const BODY=')[1].split(';\n//END BODY')[0]);
+console.log('Stage 2 checks passed');

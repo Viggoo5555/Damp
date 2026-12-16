@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><title>Cart Chaos</title>
-<meta name="claude:search" content="Cart Chaos is an early 3D arcade driving game where you steer, boost and jump a shopping cart on a floating sky platform. It is a Stage 1 movement prototype with a low-poly look and keyboard controls.">
+<meta name="claude:search" content="Cart Chaos is an early 3D arcade driving game where you steer, boost and jump a shopping cart on a floating sky platform. A seated rider, ice and mud patches and bouncy crashes are in this Stage 2 prototype, with a low-poly look and keyboard controls.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>:root{color-scheme:light;--panel:#232a3d;--ink:#fff;--go:#43d17a}
 body{margin:0;overflow:hidden;background:#4aa8f5;color:var(--ink);font:700 16px system-ui,sans-serif}
@@ -18,16 +18,17 @@ const {GLTFLoader}=await import('https://cdn.jsdelivr.net/npm/three@0.160.0/exam
 const RAPIER=(await import('https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.12.0/rapier.es.js')).default;
 await RAPIER.init();
 //DRIVE
-function drive(s,i,dt,grounded){
-  const max=i.boost?22:14;
+function drive(s,i,dt,grounded,f={drag:0.7,max:1}){
+  const max=(i.boost?22:14)*f.max;
   if(grounded){
     if(i.throttle) s.speed+=i.throttle*(i.boost?18:11)*dt;
-    else s.speed*=Math.exp(-0.7*dt);
-    if(s.speed>max) s.speed=Math.max(max,s.speed-12*dt);
+    else s.speed*=Math.exp(-f.drag*dt);
+    if(s.speed>max) s.speed=Math.max(max,s.speed-(f.slow||12)*dt);
     s.speed=Math.max(-5,s.speed);
   }
   const grip=Math.max(-1,Math.min(1,s.speed/4));
-  s.yaw+=i.steer*2.1*grip*(grounded?1:0.35)*dt;
+  s.yaw+=i.steer*2.1*grip*(grounded?1:0.35)*(1-0.7*(s.wobble||0))*dt;
+  s.wobble=Math.max(0,(s.wobble||0)-0.8*dt);
   s.lean+=(i.steer*grip*0.22-s.lean)*Math.min(1,8*dt);
   return s;
 }
@@ -52,7 +53,11 @@ box(40,2,140,'#56a844',0,-1,-50,scene,true);
 for(let n=0;n<35;n++) box(10,0.1,3.8,n%2?'#c98b4e':'#d99c5c',0,0.02,14-n*4);
 for(let n=0;n<14;n++) for(const x of [-19,19]) box(1,2,1,n%2?'#e5322d':'#f7efe0',x,1,14-n*10,scene,true);
 const body=world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(0,1,8).enabledRotations(false,false,false).setCcdEnabled(true));
-world.createCollider(RAPIER.ColliderDesc.cuboid(0.6,0.6,0.85).setFriction(0),body);
+world.createCollider(RAPIER.ColliderDesc.cuboid(0.6,0.6,0.85).setFriction(0).setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min),body);
+const ROAD={grip:12,drag:0.7,max:1};
+const PATCHES=[{x:-6,z:-24,color:'#bfe9ff',grip:1.2,drag:0.15,max:1},{x:6,z:-48,color:'#6b4a2f',grip:12,drag:3,max:0.45,slow:30}];
+for(const f of PATCHES) box(9,0.1,14,f.color,f.x,0.04,f.z);
+const surfaceAt=p=>PATCHES.find(f=>Math.abs(p.x-f.x)<4.5&&Math.abs(p.z-f.z)<7)||ROAD;
 const cart=new THREE.Group(),tilt=new THREE.Group(),model=new THREE.Group();cart.add(tilt);tilt.add(model);scene.add(cart);
 // Temporary cart, replaced by cart.glb when present
 for(let k=0;k<=4;k++){const z=-0.7+k*0.35;for(const x of [-0.55,0.55]) box(0.05,0.65,0.05,'#aeb4c2',x,0.2,z,model);}
@@ -60,28 +65,60 @@ for(let k=0;k<=4;k++) for(const z of [-0.7,0.7]) box(0.05,0.65,0.05,'#aeb4c2',-0
 for(const y of [-0.12,0.52]){for(const x of [-0.55,0.55]) box(0.07,0.07,1.45,'#aeb4c2',x,y,0,model);for(const z of [-0.7,0.7]) box(1.17,0.07,0.07,'#aeb4c2',0,y,z,model);}
 box(1.25,0.12,0.12,'#e5322d',0,0.75,0.85,model);
 for(const x of [-0.5,0.5]) for(const z of [-0.6,0.6]){box(0.06,0.3,0.06,'#aeb4c2',x,-0.27,z,model);box(0.16,0.28,0.28,'#232a3d',x,-0.46,z,model);}
-new GLTFLoader().load('cart.glb',g=>{g.scene.traverse(o=>o.castShadow=true);g.scene.position.y=-0.6;model.clear();model.add(g.scene)},undefined,()=>{});
+//BODY
+const BODY=[
+[0.56,0.56,0.36,"#e5322d",0,0.38,0.3,0],
+[0.44,0.2,0.18,"#c4231f",0,0.62,0.5,0],
+[0.46,0.42,0.42,"#f2b98d",0,0.93,0.27,0],
+[0.52,0.24,0.48,"#5a3320",0,1.13,0.3,0],
+[0.5,0.3,0.14,"#5a3320",0,0.96,0.49,0],
+[0.16,0.2,0.16,"#5a3320",-0.15,1.28,0.25,0.4],
+[0.16,0.24,0.16,"#5a3320",0.04,1.3,0.33,-0.3],
+[0.14,0.18,0.14,"#5a3320",0.18,1.26,0.2,0.2],
+[0.16,0.16,0.62,"#e5322d",-0.38,0.48,0.05,-0.2],
+[0.16,0.16,0.62,"#e5322d",0.38,0.48,0.05,-0.2],
+[0.15,0.15,0.15,"#f2b98d",-0.44,0.42,-0.3,0],
+[0.15,0.15,0.15,"#f2b98d",0.44,0.42,-0.3,0],
+[0.22,0.2,0.62,"#34507a",-0.17,0.13,-0.06,0.25],
+[0.22,0.2,0.62,"#34507a",0.17,0.13,-0.06,0.25],
+[0.2,0.46,0.2,"#34507a",-0.17,0.14,-0.4,0.5],
+[0.2,0.46,0.2,"#34507a",0.17,0.14,-0.4,0.5],
+[0.24,0.16,0.36,"#f7efe0",-0.17,-0.02,-0.56,0],
+[0.24,0.16,0.36,"#f7efe0",0.17,-0.02,-0.56,0]
+];
+//END BODY
+const rider=new THREE.Group();tilt.add(rider);
+for(const [w,h,d,c,x,y,z,rx] of BODY) box(w,h,d,c,x,y,z,rider).rotation.x=rx;
+const loader=new GLTFLoader();
+for(const [file,group] of [['cart.glb',model],['character.glb',rider]]) loader.load(file,g=>{g.scene.traverse(o=>o.castShadow=true);g.scene.position.y=-0.6;group.clear();group.add(g.scene)},undefined,()=>{});
 const keys={};
 addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault();if(e.code==='KeyR')reset()});
 addEventListener('keyup',e=>keys[e.code]=false);
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
 const down=(...c)=>c.some(k=>keys[k])?1:0;
 const input=()=>({throttle:down('KeyW','ArrowUp')-down('KeyS','ArrowDown'),steer:down('KeyA','ArrowLeft')-down('KeyD','ArrowRight'),boost:down('ShiftLeft','ShiftRight'),jump:down('Space')});
-let s,squash=0,wasGrounded=true,fall=0;
-function reset(){s={speed:0,yaw:0,lean:0};body.setTranslation({x:0,y:1,z:8},true);body.setLinvel({x:0,y:0,z:0},true);camera.position.set(0,4,15)}
+let s,squash=0,wasGrounded=true,fall=0,camYaw=0,surface=ROAD;
+function reset(){s={speed:0,yaw:0,lean:0,wobble:0,vx:0,vz:0};camYaw=0;surface=ROAD;body.setTranslation({x:0,y:1,z:8},true);body.setLinvel({x:0,y:0,z:0},true);camera.position.set(0,4,15)}
 reset();
 function step(dt){
   const p=body.translation(),v=body.linvel(),i=input();
   const hit=world.castRay(new RAPIER.Ray(p,{x:0,y:-1,z:0}),0.72,true,undefined,undefined,undefined,body);
   const grounded=!!hit&&v.y<1;
-  // lose speed when a wall stops the cart
-  const actual=-v.x*Math.sin(s.yaw)-v.z*Math.cos(s.yaw);
-  if(Math.abs(actual)<Math.abs(s.speed)-4) s.speed=actual*0.5;
-  drive(s,i,dt,grounded);
+  if(grounded) surface=surfaceAt(p);
+  drive(s,i,dt,grounded,surface);
+  // velocity follows the heading quickly on road, slowly on ice, not at all in the air
+  const k=grounded?1-Math.exp(-surface.grip*dt):0;
+  s.vx+=(-Math.sin(s.yaw)*s.speed-s.vx)*k;
+  s.vz+=(-Math.cos(s.yaw)*s.speed-s.vz)*k;
   if(grounded&&!wasGrounded) squash=Math.min(0.35,fall*0.025);
   wasGrounded=grounded;fall=-v.y;
-  body.setLinvel({x:-Math.sin(s.yaw)*s.speed,y:grounded&&i.jump?8.5:v.y,z:-Math.cos(s.yaw)*s.speed},true);
+  body.setLinvel({x:s.vx,y:grounded&&i.jump?8.5:v.y,z:s.vz},true);
   world.step();
+  const a=body.linvel(),lost=Math.hypot(a.x-s.vx,a.z-s.vz);
+  if(lost>3){ // crash: bounce back and wobble
+    s.vx=a.x+(a.x-s.vx)*0.4;s.vz=a.z+(a.z-s.vz)*0.4;
+    s.speed*=0.3;s.wobble=Math.min(1,lost/10);
+  }
   if(body.translation().y<-12) reset();
 }
 let last=performance.now(),acc=0;
@@ -91,14 +128,18 @@ renderer.setAnimationLoop(now=>{
   const p=body.translation();
   cart.position.set(p.x,p.y,p.z);cart.rotation.y=s.yaw;
   squash*=Math.exp(-7*dt);
-  tilt.rotation.z=-s.lean;tilt.scale.y=1-squash*Math.cos(now/45);
-  const want=new THREE.Vector3(p.x+Math.sin(s.yaw)*6.5,p.y+3.2,p.z+Math.cos(s.yaw)*6.5);
-  camera.position.lerp(want,1-Math.exp(-6*dt));
-  camera.lookAt(p.x-Math.sin(s.yaw)*3,p.y+0.8,p.z-Math.cos(s.yaw)*3);
+  tilt.rotation.z=-s.lean+Math.sin(now/55)*s.wobble*0.25;
+  rider.rotation.z=-s.lean*0.5-Math.sin(now/55)*s.wobble*0.15;rider.position.y=squash*0.35;tilt.scale.y=1-squash*Math.cos(now/45);
+  camYaw+=(s.yaw-camYaw)*(1-Math.exp(-5*dt));
+  const pace=Math.min(1,Math.abs(s.speed)/22),dist=5.8+pace*1.8;
+  const want=new THREE.Vector3(p.x+Math.sin(camYaw)*dist,p.y+3,p.z+Math.cos(camYaw)*dist);
+  camera.position.lerp(want,1-Math.exp(-12*dt));
+  camera.lookAt(p.x-Math.sin(camYaw)*3,p.y+0.8+Math.sin(now/30)*s.wobble*0.12,p.z-Math.cos(camYaw)*3);
+  camera.fov=65+pace*12;camera.updateProjectionMatrix();
   sun.position.set(p.x+10,p.y+20,p.z+8);sun.target.position.copy(cart.position);
   const kmh=Math.round(Math.abs(s.speed)*3.6);$('spd').textContent=kmh+' km/h';$('bar').style.width=Math.min(100,kmh/0.8)+'%';
   renderer.render(scene,camera);
 });
-$('help').textContent='WASD or arrows to drive, Space to jump, Shift to boost, R to restart';
+$('help').textContent='WASD or arrows to drive, Space to jump, Shift to boost, R to restart. Blue is ice, brown is mud.';
 }catch(e){$('help').textContent='Could not start the game: '+e.message}
 </script></body></html>

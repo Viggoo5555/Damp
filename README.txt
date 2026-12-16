@@ -1,5 +1,5 @@
-Cart Chaos, Stage 2
+Cart Chaos, Stage 3
 
 Play: python -m http.server, then open http://localhost:8000
-Models: run blender/make_cart.py and blender/make_character.py with blender --background --python
+Models: the .glb files go next to index.html (made in Blender via MCP)
 Test: node test.mjs

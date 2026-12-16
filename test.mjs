@@ -15,3 +15,11 @@ const mud=run({speed:14,yaw:0,lean:0},go);for(let k=0;k<300;k++)drive(mud,go,1/6
 const w=drive({speed:10,yaw:0,lean:0,wobble:1},{...go,steer:1},1/60,true),c=drive({speed:10,yaw:0,lean:0},{...go,steer:1},1/60,true);assert(w.yaw<c.yaw,'wobble weakens steering');
 JSON.parse(h.split('const BODY=')[1].split(';\n//END BODY')[0]);
 console.log('Stage 2 checks passed');
+{ const src=h.split('//RUN')[1].split('//END RUN')[0];
+  const el={},$=id=>el[id]??={},coins=[{x:0,y:1,z:-5,g:{visible:true}}],checks=[-40];
+  const t=new Function('$','coins','checks',src+';spawn={z:8};time=got=0;running=done=false;return{progress,get:()=>({spawn,time,got,done,best})}')($,coins,checks);
+  const go={throttle:1};
+  t.progress({x:0,y:1,z:-5},go,1);t.progress({x:0,y:1,z:-5},go,1);assert(t.get().got===1,'coin counted once');
+  t.progress({x:0,y:1,z:-42},go,1);assert(t.get().spawn.z===-40,'checkpoint');
+  t.progress({x:0,y:1,z:-161},go,1);t.progress({x:0,y:1,z:-161},go,1);assert(t.get().done&&t.get().time===4&&t.get().best===4,'timer stops at finish');
+  console.log('Stage 4 checks passed'); process.exit(0); }

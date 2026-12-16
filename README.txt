@@ -1,4 +1,4 @@
-Cart Chaos, Stage 4
+Cart Chaos, Stage 5
 
 Play: python -m http.server, then open http://localhost:8000
 Models: the .glb files go next to index.html (made in Blender via MCP)

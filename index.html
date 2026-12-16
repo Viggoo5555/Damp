@@ -1,15 +1,31 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><title>Cart Chaos</title>
-<meta name="claude:search" content="Cart Chaos is an early 3D arcade driving game where you steer, boost and jump a shopping cart on a floating sky platform. A seated rider, ramps, gaps, crates, rolling barrels, coins, checkpoints, a timer and a finish line are in this Stage 4 prototype, with a low-poly look and keyboard controls.">
+<meta name="claude:search" content="Cart Chaos is an early 3D arcade driving game where you steer, boost and jump a shopping cart on a floating sky platform. A seated rider, ramps, gaps, crates, rolling barrels, coins, checkpoints, a timer, a finish line and main and pause menus are in this Stage 5 version, with a low-poly look and keyboard controls.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>:root{color-scheme:light;--panel:#232a3d;--ink:#fff;--go:#43d17a}
 body{margin:0;overflow:hidden;background:#4aa8f5;color:var(--ink);font:700 16px system-ui,sans-serif}
 div{position:fixed;background:var(--panel);border-radius:12px;padding:10px 16px}
 #hud{left:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));min-width:150px;font-size:24px}
 #bar{position:static;padding:0;height:6px;background:var(--go);width:0;border-radius:3px}
-div[hidden]{display:none}#run{right:16px;top:calc(70px + env(safe-area-inset-top,0px));font-size:22px;white-space:pre;text-align:right}
-#msg{left:50%;top:32%;transform:translateX(-50%);background:#ffc928;color:#232a3d;font-size:28px;white-space:nowrap}
-#help{left:16px;top:calc(16px + env(safe-area-inset-top,0px));font-size:14px}</style></head><body>
-<div id="help">Loading…</div><div id="run"></div><div id="msg" hidden></div><div id="hud"><span id="spd">0 km/h</span><div id="bar"></div></div>
+#coins{left:16px;top:calc(16px + env(safe-area-inset-top,0px));font-size:30px}
+#coins::before{content:'';display:inline-block;width:22px;height:22px;margin-right:12px;border-radius:50%;background:#ffc928;border:4px solid #e59a0c}
+#run{right:16px;top:calc(16px + env(safe-area-inset-top,0px));font-size:22px;white-space:pre;text-align:right}
+#msg{left:50%;top:30%;transform:translateX(-50%) rotate(-5deg);background:none;font-size:42px;white-space:nowrap;text-shadow:0 4px 0 #232a3d}
+#help{right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));font-size:13px;max-width:45%;z-index:3}
+section{position:fixed;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:12px;overflow:auto;background:#232a3d99}
+section[hidden],div[hidden],button[hidden]{display:none}
+h1,h2,#msg{font-family:'Lilita One',system-ui,sans-serif;font-weight:400}
+h1{font-size:clamp(52px,12vw,110px);line-height:.95;text-align:center;margin:0 0 16px;color:#ffc928;text-shadow:0 6px 0 #e5322d,0 12px 0 #232a3d;transform:rotate(-4deg)}
+h2{font-size:40px;margin:0}
+button{font:700 18px system-ui,sans-serif;min-width:220px;padding:12px 16px;border:0;border-radius:12px;background:#232a3d;color:#fff;box-shadow:0 4px 0 #0f1424;cursor:pointer}
+button:hover,button:focus-visible{background:#e5322d}button:disabled{opacity:.5}
+#pause{position:fixed;min-width:0;right:16px;top:calc(100px + env(safe-area-inset-top,0px))}</style>
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&display=swap" rel="stylesheet"></head><body>
+<div id="help">Loading…</div><div id="coins">0</div><div id="run"></div><button id="pause" data-go="paused" hidden>Pause</button><div id="msg" hidden></div>
+<section id="menu" hidden><h1>Cart<br>Chaos</h1><button data-go="new">Play</button><button data-go="levels">Levels</button><button data-go="garage">Garage</button><button data-go="settings">Settings</button></section>
+<section id="levels" hidden><h2>Levels</h2><button data-go="new">1. Sky Run</button><button disabled>2. Coming later</button><button data-go="menu">Back</button></section>
+<section id="garage" hidden><h2>Garage</h2><p>Cart colours and upgrades arrive in Stage 6.</p><button data-go="menu">Back</button></section>
+<section id="settings" hidden><h2>Settings</h2><button id="shake"></button><button id="far"></button><button data-go="menu">Back</button></section>
+<section id="paused" hidden><h2>Paused</h2><button data-go="play">Resume</button><button data-go="new">Restart</button><button data-go="menu">Main menu</button></section><div id="hud"><span id="spd">0 km/h</span><div id="bar"></div></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
 <script type="module">
 const $=id=>document.getElementById(id);
@@ -135,7 +151,13 @@ const loader=new GLTFLoader();
 for(const [file,group] of [['cart.glb',model],['character.glb',rider]]) loader.load(file,g=>{g.scene.traverse(o=>o.castShadow=true);g.scene.position.y=-0.6;group.clear();group.add(g.scene)},undefined,()=>{});
 for(const kind in props) loader.load(kind+'.glb',g=>{g.scene.traverse(o=>o.castShadow=o.receiveShadow=true);for(const p of props[kind]){p.clear();p.add(g.scene.clone())}},undefined,()=>{});
 const keys={};
-addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault();if(e.code==='KeyR')restart()});
+addEventListener('keydown',e=>{
+  if(e.code==='Escape'||e.code==='KeyP'){if(mode==='play')show('paused');else if(mode==='paused')show('play');return}
+  if(mode!=='play'){
+    if(e.code==='ArrowDown'||e.code==='ArrowUp'){const b=[...document.querySelectorAll('section:not([hidden]) button:not(:disabled)')];b[(b.indexOf(document.activeElement)+(e.code==='ArrowDown'?1:b.length-1))%b.length]?.focus();e.preventDefault()}
+    return;
+  }
+  keys[e.code]=true;if(e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault();if(e.code==='KeyR')restart()});
 addEventListener('keyup',e=>keys[e.code]=false);
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
 const down=(...c)=>c.some(k=>keys[k])?1:0;
@@ -166,6 +188,24 @@ function restart(){
   clearTimeout(timer);$('msg').hidden=true;reset();
 }
 restart();
+let mode='menu';const opts={shake:1,far:0};
+try{Object.assign(opts,JSON.parse(localStorage.getItem('cc-opts')))}catch{}
+function show(next){
+  mode=next;for(const k in keys)keys[k]=false;
+  for(const el of document.querySelectorAll('section')) el.hidden=el.id!==next;
+  $('pause').hidden=next!=='play';
+  document.activeElement?.blur();
+  document.querySelector('section:not([hidden]) button')?.focus();
+}
+function label(){$('shake').textContent='Camera shake: '+(opts.shake?'on':'off');$('far').textContent='Camera: '+(opts.far?'far':'close')}
+addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const go=b.dataset.go;
+  if(go==='new'){restart();show('play')}
+  else if(go){if(go==='menu')restart();show(go)}
+  else if(b.id==='shake'||b.id==='far'){opts[b.id]^=1;label();try{localStorage.setItem('cc-opts',JSON.stringify(opts))}catch{}}
+});
+label();show('menu');
 function step(dt){
   const p=body.translation(),v=body.linvel(),i=input();
   const hit=world.castRay(new RAPIER.Ray(p,{x:0,y:-1,z:0}),1.05,true,undefined,undefined,undefined,body);
@@ -192,7 +232,7 @@ function step(dt){
 }
 let last=performance.now(),acc=0;
 renderer.setAnimationLoop(now=>{
-  const dt=Math.min(0.1,(now-last)/1000);last=now;acc+=dt;
+  const dt=Math.min(0.1,(now-last)/1000);last=now;if(mode==='play')acc+=dt;
   while(acc>=1/60){step(1/60);acc-=1/60}
   const p=body.translation();
   cart.position.set(p.x,p.y,p.z);cart.rotation.y=s.yaw;
@@ -200,19 +240,19 @@ renderer.setAnimationLoop(now=>{
   tilt.rotation.z=-s.lean+Math.sin(now/55)*s.wobble*0.25;
   rider.rotation.z=-s.lean*0.5-Math.sin(now/55)*s.wobble*0.15;rider.position.y=squash*0.35;tilt.scale.y=1-squash*Math.cos(now/45);
   camYaw+=(s.yaw-camYaw)*(1-Math.exp(-5*dt));
-  const pace=Math.min(1,Math.abs(s.speed)/22),dist=5.8+pace*1.8;
+  const pace=Math.min(1,Math.abs(s.speed)/22),dist=5.8+pace*1.8+opts.far*2.5;
   const want=new THREE.Vector3(p.x+Math.sin(camYaw)*dist,p.y+3,p.z+Math.cos(camYaw)*dist);
   camera.position.lerp(want,1-Math.exp(-12*dt));
-  camera.lookAt(p.x-Math.sin(camYaw)*3,p.y+0.8+Math.sin(now/30)*s.wobble*0.12,p.z-Math.cos(camYaw)*3);
+  camera.lookAt(p.x-Math.sin(camYaw)*3,p.y+0.8+Math.sin(now/30)*s.wobble*0.12*opts.shake,p.z-Math.cos(camYaw)*3);
   camera.fov=65+pace*12;camera.updateProjectionMatrix();
   sun.position.set(p.x+10,p.y+20,p.z+8);sun.target.position.copy(cart.position);
   const kmh=Math.round(Math.abs(s.speed)*3.6);$('spd').textContent=kmh+' km/h';$('bar').style.width=Math.min(100,kmh/0.8)+'%';
   for(const {b,g} of loose){g.position.copy(b.translation());g.quaternion.copy(b.rotation())}
   for(const {b,g} of barrels){g.position.copy(b.translation());g.rotation.x+=10*dt}
   for(const c of coins) c.g.rotation.y=now/300;
-  $('run').textContent='Coins '+got+'/'+coins.length+'\nTime '+clock(time)+'\nBest '+(best?clock(best):'none');
+  $('coins').textContent=got+'/'+coins.length;$('run').textContent='Time '+clock(time)+'\nBest '+(best?clock(best):'none');
   renderer.render(scene,camera);
 });
-$('help').textContent='WASD or arrows to drive, Space to jump, Shift to boost, R to restart. Blue is ice, brown is mud.';
+$('help').textContent='WASD or arrows to drive, Space to jump, Shift to boost, R to restart. Esc to pause.';
 }catch(e){$('help').textContent='Could not start the game: '+e.message}
 </script></body></html>

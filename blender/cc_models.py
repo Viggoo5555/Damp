@@ -808,6 +808,292 @@ def build_smokecloud(coll):
         b.ico(mid, (x, y, z), r, sc=(1, 1, .68), sub=1)                                  # lighter ash caps
     return b.build(coll)
 
+# ================================================================ WORLD & COURSE PROPS (Stage 11)
+# ---------------------------------------------------------------- BIG DETAILED TREE (origin on the ground)
+def build_bigtree(coll):
+    b = Mesh('bigtree')
+    rnd = random.Random(44)
+    bark, bark2 = mat('#6f4630', .95), mat('#85583a', .9)
+    g1, g2, g3, g4 = mat('#2e7d45', .88), mat('#3b9452', .88), mat('#4cab62', .88), mat('#63c276', .85)
+    b.cyl(bark, (0, 0, 0), (.08, .04, 1.6), .34, .24, sides=8, twist=.2)
+    b.cyl(bark2, (.08, .04, 1.5), (-.12, .1, 2.9), .24, .17, sides=7, twist=.4)
+    for a in (.3, 1.9, 3.4, 4.9):                                           # roots
+        b.bar(bark, (.02, .03, .28), (.72 * math.cos(a), .72 * math.sin(a), .02), .16, .12)
+    for a, l, z in [(.4, 1.35, 2.1), (2.3, 1.2, 2.35), (4.1, 1.45, 2.0), (5.4, 1.1, 2.55)]:
+        ex, ey = l * math.cos(a), l * math.sin(a)
+        b.bar(bark2, (.02, .05, z), (ex, ey, z + .65), .17, .12)
+    # layered faceted canopy
+    for m, pos, r, sc, rot in [(g1, (-1.15, -.45, 3.55), 1.2, (1.12, 1.0, .82), (.2, .2, .4)),
+                               (g2, (1.05, -.25, 3.45), 1.3, (1.08, 1.05, .8), (.1, -.3, .2)),
+                               (g3, (.15, 1.0, 3.65), 1.15, (1.05, 1.0, .82), (.3, .1, .1)),
+                               (g1, (-.25, -.85, 3.35), 1.1, (1.0, 1.05, .78), (.1, .2, .5)),
+                               (g2, (.25, .15, 4.45), 1.35, (1.08, 1.05, .88), (.15, .25, .2)),
+                               (g3, (-.65, .35, 4.25), 1.0, (1.0, 1.0, .85), (.25, .1, .3)),
+                               (g4, (.55, -.45, 4.25), .95, (1.0, 1.0, .85), (.2, .2, .5)),
+                               (g2, (.05, .1, 5.25), .8, (1.0, 1.0, .9), (.2, .1, .2))]:
+        b.ico(m, pos, r, sc=sc, sub=1, rot=rot)
+    for x, y, z, r in [(-1.8, .2, 4.1, .45), (1.75, .55, 4.0, .5), (.25, -1.35, 4.2, .42), (-.6, 1.15, 4.9, .38)]:
+        b.ico(g4 if rnd.random() < .5 else g3, (x, y, z), r, sc=(1, 1, .8), sub=1)
+    return b.build(coll)
+
+# ---------------------------------------------------------------- MOSSY ROCK (origin on the ground)
+def build_rock(coll):
+    b = Mesh('rock')
+    r1, r2, r3 = mat('#878896', .95), mat('#6c6e7d', .95), mat('#a3a4b0', .92)
+    moss, moss2 = mat('#4f9b4d', .92), mat('#67b35f', .9)
+    for m, pos, rad, sc, rot in [(r1, (-.45, .1, .55), .62, (1.2, 1.0, .9), (.2, .3, .1)),
+                                 (r2, (.55, -.15, .42), .52, (1.1, 1.15, .82), (.1, -.2, .4)),
+                                 (r3, (.2, .55, .3), .38, (1.15, 1.0, .8), (.3, .1, .2)),
+                                 (r2, (-.15, -.55, .26), .32, (1.1, 1.0, .75), (0, .3, .3))]:
+        b.ico(m, pos, rad, sc=sc, sub=1, rot=rot)
+    for pos, rad, sc in [((-.5, .1, .98), .36, (1.3, 1.05, .32)), ((.5, -.05, .78), .3, (1.2, 1.1, .3)), ((.15, .55, .55), .22, (1.1, 1, .32))]:
+        b.ico(moss if rad > .25 else moss2, pos, rad, sc=sc, sub=1)
+    for k, (x, y) in enumerate([(-.95, .55), (.95, .5), (-.15, .95)]):
+        b.pyramid(moss if k % 2 else moss2, (x, y, 0), .09, .32 + .08 * (k % 2), sides=4, twist=k)
+    return b.build(coll)
+
+# ---------------------------------------------------------------- GRASS TUFT WITH FLOWERS (origin on the ground)
+def build_grass(coll):
+    b = Mesh('grass')
+    rnd = random.Random(51)
+    greens = [mat('#3f9e4f', .9), mat('#55b55b', .9), mat('#2f8344', .9), mat('#73c66b', .9)]
+    for i in range(11):
+        x, y = rnd.uniform(-.4, .4), rnd.uniform(-.4, .4)
+        h = rnd.uniform(.32, .62)
+        b.pyramid(greens[i % 4], (x, y, 0), rnd.uniform(.07, .12), h, sides=4, twist=rnd.uniform(0, 3))
+    for k, (x, y, col) in enumerate([(-.28, .2, '#ffd23f'), (.3, -.15, '#ffffff'), (.12, .32, '#ff7ab6')]):
+        b.cyl(greens[2], (x, y, 0), (x, y, .35), .022, sides=5)
+        for a in range(5):
+            ang = 2 * math.pi * a / 5
+            b.ico(mat(col, .75), (x + .07 * math.cos(ang), y + .07 * math.sin(ang), .39), .065, sc=(1, 1, .55), sub=1)
+        b.ico(mat('#ffd23f' if k != 1 else '#ffb02e', .7), (x, y, .41), .055, sub=1)
+    return b.build(coll)
+
+# ---------------------------------------------------------------- WOODEN BRIDGE POST (origin on the ground)
+def build_bridgepost(coll):
+    b = Mesh('bridgepost')
+    wood, dwood, stone = mat('#a86b3d', .9), mat('#7a4a2b', .92), mat('#7d8493', .95)
+    rope, metal = mat('#d7b57e', .95), mat('#343a4c', .55, .4)
+    lamp, lamp2 = mat('#ffd66b', .35, 0, 1.2, 'lamp'), mat('#ff9f43', .4, 0, .9, 'lamp2')
+    b.box(stone, (0, 0, .14), (.72, .72, .28), bevel=.05)
+    b.box(dwood, (0, 0, .38), (.5, .5, .2), bevel=.03)
+    b.cyl(wood, (0, 0, .42), (0, 0, 2.75), .19, .15, sides=7)
+    for z in (.85, 1.55, 2.2):
+        b.cyl(dwood, (0, 0, z), (0, 0, z + .11), .21, .21, sides=7)
+    b.box(dwood, (0, 0, 2.55), (1.0, .18, .18), bevel=.03)                         # rope crossbar
+    for s in (-1, 1):
+        b.cyl(metal, (s * .42, 0, 2.42), (s * .42, 0, 2.56), .045, sides=6)
+        for y in (-.06, .06):
+            b.cyl(rope, (s * .42, y, 2.42), (s * .2, y, 2.4), .025, sides=5)       # short rope loops
+    # lantern hanging from the front arm
+    b.bar(metal, (0, 0, 2.7), (.52, 0, 3.05), .055, .055)
+    b.cyl(metal, (.52, 0, 2.82), (.52, 0, 3.02), .03, sides=5)
+    b.box(metal, (.52, 0, 2.82), (.28, .28, .08), bevel=.02)
+    b.box(lamp, (.52, 0, 2.66), (.23, .23, .28), bevel=.02)
+    b.box(lamp2, (.52, 0, 2.52), (.16, .16, .1), bevel=.015)
+    b.pyramid(metal, (.52, 0, 2.88), .23, .18, sides=4, twist=.78)
+    return b.build(coll)
+
+# ---------------------------------------------------------------- STONE TUNNEL MODULE (12 m long, 13.4 m clear opening)
+def build_tunnel(coll):
+    b = Mesh('tunnel')
+    rnd = random.Random(61)
+    stone1, stone2, stone3 = mat('#6f7484', .95), mat('#868b9b', .93), mat('#5a5f70', .95)
+    dark, wood, beam = mat('#3b4052', .9), mat('#8a5a36', .92), mat('#a86b3d', .9)
+    moss, moss2 = mat('#4c9a4c', .92), mat('#68b15d', .9)
+    lamp, lamp2 = mat('#ffd66b', .35, 0, 1.3, 'lamp'), mat('#ffb14e', .4, 0, 1.0, 'lamp2')
+    L = 12.0
+    # side walls (three low-poly stone bands)
+    for s in (-1, 1):
+        x = s * 7.15
+        for k, (z, h, m) in enumerate([(.9, 1.8, stone2), (2.45, 1.3, stone1), (3.65, 1.1, stone3)]):
+            off = (k % 2) * .04
+            b.box(m, (x + s * off, 0, z), (1.5, L, h), bevel=.06)
+        # buttress columns every 4 m
+        for y in (-4.6, 0, 4.6):
+            b.box(stone3, (x + s * .62, y, 2.25), (1.0, 1.15, 4.5), bevel=.06)
+            b.box(stone2, (x + s * .66, y, 4.45), (1.25, 1.35, .35), bevel=.05)
+        # moss strips on top edge
+        for y in (-5.2, -1.4, 2.8):
+            b.box(moss if y != -1.4 else moss2, (x + s * .1, y, 4.25), (.55, 2.1, .2), bevel=.04)
+        # interior timber posts and wall lamps
+        for y in (-5.2, 0, 5.2):
+            b.box(wood, (s * 6.52, y, 2.1), (.28, .32, 4.2), bevel=.03)
+            b.box(beam, (s * 6.44, y, 4.12), (.42, .5, .3), bevel=.04)
+            b.box(dark, (s * 6.38, y + .55, 2.35), (.16, .36, .5), bevel=.02)
+            b.box(lamp2, (s * 6.3, y + .55, 2.35), (.08, .24, .34), bevel=.015)
+    # arched stone roof built from angled slabs, with an inner ceiling shell and spring beams so no sky shows through
+    N = 16
+    for i in range(N):
+        x = -7.4 + 14.8 * (i + .5) / N
+        u = x / 7.7
+        if abs(u) > 1: u = math.copysign(1, u)
+        z = 4.75 + 2.0 * math.sqrt(max(0, 1 - u * u))
+        u2 = (x + 14.8 / N / 7.7)
+        if abs(u2) > 1: u2 = math.copysign(1, u2)
+        z2 = 4.75 + 2.0 * math.sqrt(max(0, 1 - u2 * u2))
+        th = math.atan2(z2 - z, 14.8 / N)
+        m = [stone1, stone2, stone3][i % 3]
+        b.box(m, (x, 0, z + .30), (14.8 / N + .55, L, 1.0), rot=(0, -th, 0), bevel=.05)
+        b.box(stone3, (x, 0, 4.75 + 1.86 * math.sqrt(max(0, 1 - u * u))), (14.8 / N + .6, L - .1, .28), rot=(0, -th, 0), bevel=.04)
+    for s in (-1, 1):
+        b.box(stone2, (s * 7.05, 0, 4.55), (1.35, L, .9), bevel=.05)
+    # inner roof band + hanging lanterns down the centre line
+    for y in (-5.2, 0, 5.2):
+        b.box(beam, (0, y, 6.46), (11.8, .32, .34), bevel=.04)
+        for x in (-2.2, 2.2):
+            b.cyl(dark, (x, y, 6.32), (x, y, 5.68), .05, sides=5)
+            b.box(dark, (x, y, 5.62), (.36, .36, .1), bevel=.02)
+            b.box(lamp, (x, y, 5.43), (.28, .28, .3), bevel=.02)
+            b.pyramid(dark, (x, y, 5.66), .28, .18, sides=4, twist=.78)
+    # outer cap stones and little flags at both portals
+    for y in (-5.95, 5.95):
+        for x in (-7.8, 7.8):
+            b.box(stone3, (x, y, 4.85), (1.9, .5, .55), bevel=.06)
+            b.box(moss, (x - math.copysign(.25, x), y, 5.15), (.9, .45, .18), bevel=.03)
+    for y in (-6.05, 6.05):
+        for s in (-1, 1):
+            b.cyl(dark, (s * 5.9, y, 0), (s * 5.9, y, 3.6), .06, sides=5)
+            b.box(mat('#e5322d', .7) if s < 0 else mat('#ffc928', .7), (s * 5.9 + .45, y, 3.25), (.9, .06, .5), bevel=.02)
+    return b.build(coll)
+
+# ---------------------------------------------------------------- SPEED BOOST PAD (4 x 6 m, arrows point +Y)
+def build_boostpad(coll):
+    b = Mesh('boostpad')
+    base, rim = mat('#1f2b45', .55, .25), mat('#344a70', .5, .35)
+    glow, hot = mat('#42e6ff', .35, 0, 1.5, 'glow'), mat('#fff3a0', .35, 0, 1.7, 'hot')
+    b.box(base, (0, 0, .035), (4.0, 6.0, .07), bevel=.02)
+    for s in (-1, 1):
+        b.box(rim, (s * 1.92, 0, .075), (.16, 6.0, .08))
+        b.box(glow, (s * 1.72, 0, .086), (.07, 5.2, .03))
+    for y in (-2.94, 2.94): b.box(rim, (0, y, .075), (4.0, .16, .08))
+    for k in range(3):                                                       # glowing forward chevrons
+        y = -1.65 + k * 1.55
+        for s in (-1, 1):
+            b.bar(glow, (0, y + .52, .095), (s * 1.28, y - .42, .095), .34, .035)
+            b.bar(hot, (0, y + .4, .105), (s * .72, y - .15, .105), .13, .03)
+    for s in (-1, 1): b.box(hot, (s * 1.5, 2.72, .1), (.28, .22, .03))
+    return b.build(coll)
+
+# ---------------------------------------------------------------- TRAFFIC CONE (origin on the ground)
+def build_cone(coll):
+    b = Mesh('cone')
+    orange, white, dark = mat('#ff7a1f', .65), mat('#f7efe0', .7), mat('#232a3d', .9)
+    b.box(dark, (0, 0, .055), (.5, .5, .11), bevel=.03)
+    b.cyl(orange, (0, 0, .1), (0, 0, .36), .2, .14, sides=9)
+    b.cyl(white, (0, 0, .36), (0, 0, .46), .14, .115, sides=9)
+    b.cyl(orange, (0, 0, .46), (0, 0, .68), .115, .045, sides=9)
+    return b.build(coll)
+
+# ---------------------------------------------------------------- WOODEN ARROW SIGN (origin on the ground, faces -Y)
+def build_sign(coll):
+    b = Mesh('sign')
+    wood, dwood, cream, red = mat('#a86b3d', .9), mat('#754829', .92), mat('#f7efe0', .8), mat('#e5322d', .7)
+    metal, gold = mat('#343a4c', .55, .35), mat('#ffc928', .55)
+    b.box(dwood, (0, 0, .14), (.62, .62, .28), bevel=.04)
+    b.cyl(wood, (0, 0, .25), (0, 0, 2.25), .13, .11, sides=7)
+    b.box(dwood, (0, 0, 1.9), (1.95, .16, 1.08), bevel=.04)
+    b.box(cream, (0, -.088, 1.9), (1.72, .05, .86), bevel=.02)
+    for x in (-.86, .86):
+        b.box(dwood, (x, 0, 1.9), (.14, .2, 1.14), bevel=.03)
+    for z in (1.48, 2.32): b.box(dwood, (0, 0, z), (1.9, .2, .12), bevel=.03)
+    # raised arrow pointing +X on the front (-Y) face, proud of the cream board
+    pts = [(-.62, -.14), (.12, -.14), (.12, -.3), (.68, 0), (.12, .3), (.12, .14), (-.62, .14)]
+    b.prism(red, pts, -.175, -.112, axis='y')
+    b.box(gold, (.78, 0, 2.47), (.22, .22, .22), rot=(0, 0, math.pi / 4))
+    b.box(metal, (0, 0, 1.32), (1.7, .18, .12), bevel=.025)
+    return b.build(coll)
+
+# ---------------------------------------------------------------- LOOKOUT TOWER LANDMARK (origin on the ground)
+def build_tower(coll):
+    b = Mesh('tower')
+    stone, stone2 = mat('#7f8595', .95), mat('#999eab', .92)
+    cream, wood, dwood = mat('#f3e3c4', .9), mat('#9a613a', .92), mat('#6e4428', .92)
+    roof1, roof2 = mat('#e5322d', .75), mat('#c4231f', .78)
+    glass, gold, lamp = mat('#63c7f2', .25, .1, .45, 'glass'), mat('#ffc928', .5), mat('#ffd66b', .35, 0, 1.2, 'lamp')
+    b.cyl(stone, (0, 0, 0), (0, 0, .9), 2.05, 1.85, sides=8, twist=.18)
+    b.cyl(stone2, (0, 0, .9), (0, 0, 1.4), 1.82, 1.72, sides=8, twist=.18)
+    b.cyl(cream, (0, 0, 1.4), (0, 0, 5.3), 1.58, 1.22, sides=8, twist=.18)
+    for z, r in [(2.2, 1.52), (3.5, 1.4), (4.8, 1.3)]:                                    # timber bands
+        b.cyl(dwood, (0, 0, z), (0, 0, z + .2), r + .06, r + .04, sides=8, twist=.18)
+    for k in range(8):                                                                     # corner beams
+        a = .18 + 2 * math.pi * k / 8
+        b.bar(dwood, (1.62 * math.cos(a), 1.62 * math.sin(a), 1.4), (1.26 * math.cos(a), 1.26 * math.sin(a), 5.3), .16, .14)
+    # windows with glowing glass
+    for k in range(4):
+        a = 2 * math.pi * k / 4 + .55
+        x, y = 1.32 * math.cos(a), 1.32 * math.sin(a)
+        rot = (0, 0, a + math.pi / 2)
+        b.box(dwood, (x, y, 3.95), (.82, .16, .95), rot=rot, bevel=.04)
+        b.box(glass, (x * 1.04, y * 1.04, 3.95), (.56, .08, .68), rot=rot, bevel=.03)
+        b.box(dwood, (x * 1.06, y * 1.06, 3.95), (.09, .14, .72), rot=rot)
+    # wooden gallery / balcony
+    b.cyl(dwood, (0, 0, 5.25), (0, 0, 5.5), 2.0, 1.95, sides=8, twist=.18)
+    b.cyl(wood, (0, 0, 5.5), (0, 0, 5.74), 1.95, 1.8, sides=8, twist=.18)
+    for k in range(8):
+        a = .18 + 2 * math.pi * k / 8
+        b.cyl(dwood, (1.86 * math.cos(a), 1.86 * math.sin(a), 5.55), (1.86 * math.cos(a), 1.86 * math.sin(a), 6.45), .06, sides=5)
+    b.cyl(wood, (0, 0, 6.42), (0, 0, 6.55), 1.9, 1.88, sides=8, twist=.18, cap=False)
+    # peaked roof
+    b.pyramid(roof1, (0, 0, 5.72), 2.18, 2.45, sides=8, twist=.18)
+    b.pyramid(roof2, (0, 0, 7.25), 1.16, 1.55, sides=8, twist=.18)
+    b.cyl(stone2, (0, 0, 5.72), (0, 0, 5.9), 2.1, 2.05, sides=8, twist=.18)
+    b.cyl(gold, (0, 0, 8.35), (0, 0, 9.0), .07, .03, sides=5)
+    b.ico(gold, (0, 0, 9.05), .17, sub=1)
+    b.box(roof1, (.55, 0, 8.72), (1.05, .06, .46), bevel=.02)                              # pennant
+    # little lantern over the door
+    b.box(dwood, (0, -1.62, 2.25), (.86, .16, 1.5), bevel=.04)
+    b.box(wood, (0, -1.68, 1.55), (.66, .1, 1.05), bevel=.03)
+    b.box(lamp, (.78, -1.48, 2.72), (.22, .22, .28), bevel=.02)
+    return b.build(coll)
+
+# ---------------------------------------------------------------- WIDE CURVED WOODEN KICKER RAMP
+# 8 m wide x 6 m long, top profile H * t^1.6 (t = 0 at low -Y end, 1 at high +Y lip)
+def build_rampwood(coll):
+    b = Mesh('rampwood')
+    pa, pb, dw, hz, blk = mat('#d99c5c', .88), mat('#c4874d', .88), mat('#7a4f2d', .92), mat('#ffc928', .6), mat('#232a3d', .8)
+    steel, red = mat('#3a4056', .6, .2), mat('#e5322d', .65)
+    W, L, H = 4.0, 6.0, 1.25
+    prof = lambda t: H * max(0.0, t) ** 1.6
+    N = 14
+    for i in range(N):
+        t0, t1 = i / N, (i + 1) / N
+        y0, y1 = -L / 2 + L * t0, -L / 2 + L * t1
+        z0, z1 = prof(t0), prof(t1)
+        ym, zm = (y0 + y1) / 2, (z0 + z1) / 2
+        th = math.atan2(z1 - z0, y1 - y0)
+        nx, nz = 0, 1
+        # planks across the top (slightly below the collision line)
+        seg = math.hypot(y1 - y0, z1 - z0) - .035
+        b.box(pa if i % 2 == 0 else pb, (0, ym, zm - .065), (2 * W, seg, .12), rot=(th, 0, 0))
+        b.box(dw, (0, ym, zm - .26), (2 * W - .12, seg, .26), rot=(th, 0, 0))
+    # side frames following the curved profile
+    for s in (-1, 1):
+        x = s * (W - .05)
+        for i in range(8):
+            t0, t1 = i / 8, (i + 1) / 8
+            y0, y1 = -L / 2 + L * t0, -L / 2 + L * t1
+            b.bar(dw, (x, y0, prof(t0) - .16), (x, y1, prof(t1) - .16), .18, .22)
+        for yy, hh in [(-2.4, .17), (-1.5, .38), (-.5, .69), (.55, .96), (1.6, 1.17), (2.45, 1.26)]:
+            b.bar(dw, (x, yy, 0), (x, yy, hh), .18, .2)
+            b.bar(steel, (x, yy - .55, .08), (x, yy + .35, max(.2, hh - .35)), .05, .09)
+        b.bar(red, (x, -L / 2 + .3, .1), (x, L / 2 - .35, H - .2), .05, .07)
+        for yy in (-2.2, -.6, 1.0, 2.5):                                                    # little side pennants
+            hh = prof((yy + L / 2) / L)
+            b.cyl(dw, (x, yy, hh), (x, yy, hh + .8), .035, sides=5)
+            b.box(red if yy < 0 else hz, (x + s * .22, yy, hh + .64), (.42, .05, .28), bevel=.015)
+    # hazard lip at the top edge
+    segs = 10
+    w = 2 * W / segs
+    th_lip = math.atan2(1.6 * H / L, 1.0)
+    for i in range(segs):
+        b.box(hz if i % 2 == 0 else blk, (-W + w * (i + .5), L / 2 - .18, H - .13), (w, .48, .045), rot=(th_lip, 0, 0))
+    # cross braces under the deck
+    for yy in (-1.8, -.2, 1.4, 2.3):
+        hh = prof((yy + L / 2) / L)
+        b.box(dw, (0, yy, hh - .55), (2 * W - .5, .16, .22), bevel=.03)
+    return b.build(coll)
+
 # ---------------------------------------------------------------- orchestration
 ASSETS = [('cart', build_cart), ('wheel', build_wheel), ('character', build_character), ('ramp', build_ramp), ('crate', build_crate),
           ('barrier', build_barrier), ('barrel', build_barrel), ('coin', build_coin), ('flag', build_flag),
@@ -815,7 +1101,10 @@ ASSETS = [('cart', build_cart), ('wheel', build_wheel), ('character', build_char
           ('snowman', build_snowman), ('snowball', build_snowball), ('icecube', build_icecube),
           ('pine', build_pine), ('snowisland', build_snowisland),
           ('embercrate', build_embercrate), ('lavaboulder', build_lavaboulder), ('embertree', build_embertree),
-          ('magmaisland', build_magmaisland), ('firetotem', build_firetotem), ('smokecloud', build_smokecloud)]
+          ('magmaisland', build_magmaisland), ('firetotem', build_firetotem), ('smokecloud', build_smokecloud),
+          ('bigtree', build_bigtree), ('rock', build_rock), ('grass', build_grass), ('bridgepost', build_bridgepost),
+          ('tunnel', build_tunnel), ('boostpad', build_boostpad), ('cone', build_cone), ('sign', build_sign),
+          ('tower', build_tower), ('rampwood', build_rampwood)]
 
 def export_glb(ob, path):
     for o in bpy.context.view_layer.objects: o.select_set(False)
@@ -846,7 +1135,10 @@ LAYOUT = {'cart': (0, 0, 0), 'wheel': (3.5, 0, .2), 'character': (0, 0, 0), 'ram
           'island': (-12, 0, 0), 'cloud': (-12, 8, 4),
           'snowman': (12, 5, 0), 'snowball': (9.5, 5, .8), 'icecube': (7, 5, .6), 'pine': (15, 6, 0), 'snowisland': (-12, 18, 0),
           'embercrate': (7, 9, .6), 'lavaboulder': (9.5, 9, .8), 'firetotem': (12, 9, 0), 'embertree': (15, 9, 0),
-          'magmaisland': (-12, 28, 0), 'smokecloud': (-12, 36, 4)}
+          'magmaisland': (-12, 28, 0), 'smokecloud': (-12, 36, 4),
+          'bigtree': (18, 12, 0), 'rock': (21, 9, 0), 'grass': (5, 9, 0), 'bridgepost': (8, 12, 0),
+          'tunnel': (-4, 24, 0), 'boostpad': (4, 20, 0), 'cone': (6, 15, 0), 'sign': (21, 15, 0),
+          'tower': (-22, 12, 0), 'rampwood': (0, 38, 0)}
 
 def build_all(out_dir=None, showcase=False, coll_name='CartChaos_Models', only=None):
     coll = clear_old(coll_name)

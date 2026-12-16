@@ -77,27 +77,46 @@ const w=drive({speed:10,yaw:0,lean:0,wobble:1},{...go,steer:1},1/60,true),c=driv
 JSON.parse(h.split('const BODY=')[1].split(';\n//END BODY')[0]);
 console.log('Stage 2 checks passed');
 { const lv=new Function(h.split('//LEVELS')[1].split('//END LEVELS')[0]+';return LEVELS')();
+  const tf=new Function(h.split('//TRACK')[1].split('//END TRACK')[0]+';return {compileTrack,trackAt,trackRef,lateralAt}')();
   assert(lv.length>=3,'three levels'); assert(new Set(lv.map(l=>l.id)).size===lv.length,'unique level ids');
   const models=fs.readFileSync('models.js','utf8');
+  for(const kind of ['bigtree','rock','grass','bridgepost','tunnel','boostpad','cone','sign','tower','rampwood','wheel','cart']) assert(models.includes('"'+kind+'":"'),'GLB for '+kind+' is in models.js');
   for(const l of lv){
-    for(const kind of [l.crateKind,l.roll.kind,l.theme.island,l.theme.tree,l.theme.cloud,l.menKind||'snowman']) assert(models.includes('"'+kind+'":"'),l.id+': GLB for '+kind+' is in models.js');
-    assert(l.theme.sky&&l.theme.fog&&l.theme.road&&l.theme.ramp,l.id+': theme colours set');
-    let y=0;const secs=l.sections.map(([z0,z1,w,drop=0])=>{const o={z0,z1,w,drop,y0:y};y-=drop;return o});
-    const on=(z,pad=0)=>secs.find(q=>z<=q.z0-pad&&z>=q.z1+pad);
-    secs.forEach((q,i)=>{assert(q.z0>q.z1,l.id+': section runs toward -z'); if(i) assert(secs[i-1].z1>=q.z0,l.id+': sections do not overlap')});
-    assert(on(l.start.z),l.id+': start is on the road');
-    assert(on(l.finishZ,3),l.id+': finish gate sits on the last stretch'); assert(on(l.finishZ)===secs[secs.length-1],l.id+': finish in last section');
-    assert(l.finishZ-secs[secs.length-1].z1>=12,l.id+': finish has at least 12 m of run-out road');
-    for(const z of l.ramps){const q=on(z,2.5);assert(q&&q.drop===0,l.id+': ramp '+z+' fully on flat road')}
-    for(const [z] of l.flags) assert(on(z)&&on(z-6),l.id+': checkpoint '+z+' zone on road');
-    for(const f of l.patches) assert(on(f.z)&&on(f.z).drop===0,l.id+': surface patch on flat road');
-    for(const [x,dy,z] of l.coins) assert(on(z)||dy>1,l.id+': coin at '+z+' is over road or in the air');
-    for(const [x,z] of [...l.barriers,...l.men,...l.roll.list,...l.crates.map(c=>[c[0],c[2]])]) assert(on(z),l.id+': obstacle at '+z+' on road');
-    for(const [x,z] of l.roll.list) assert(on(z)&&on(z).drop===0&&on(l.roll.start)&&on(l.roll.end),l.id+': rolling hazards run on flat road');
-    assert(l.roll.start<l.roll.end,l.id+': hazards respawn upstream');
-    assert(l.coins.length===24,l.id+': 24 coins');
-    assert(l.flags.length>=3,l.id+': checkpoints');
+    for(const kind of [l.crateKind,l.theme.island,l.theme.tree,l.theme.cloud,l.menKind||'snowman',...l.roll.map(r=>r.kind),...l.ramps.map(r=>r.kind)]) assert(models.includes('"'+kind+'":"'),l.id+': GLB for '+kind+' is in models.js');
+    assert(l.theme.sky&&l.theme.fog&&l.theme.road&&l.theme.ramp&&l.theme.wood,l.id+': theme colours set');
+    const tr=tf.compileTrack(l),on=z=>tf.trackAt(tr,z);
+    assert(tr.runs.length>=2,l.id+': has a jump gap');
+    for(const run of tr.runs){const S=run.samples;for(let i=1;i<S.length;i++)assert(S[i-1].z>S[i].z,l.id+': samples run toward -z')}
+    assert(tr.samples.every(s=>Number.isFinite(s.x)&&Number.isFinite(s.y)&&Number.isFinite(s.w)),l.id+': track samples are finite');
+    const xs=tr.samples.map(s=>s.x),ys=tr.samples.map(s=>s.y),ws=tr.samples.map(s=>s.w);
+    assert(Math.max(...xs)-Math.min(...xs)>8&&Math.max(...ys)-Math.min(...ys)>20,l.id+': curved roads and real downhill height');
+    assert(Math.max(...ws)-Math.min(...ws)>4,l.id+': road width varies');
+    assert(on(l.start.z),l.id+': start is on the road');assert(l.start.z<l.track[0].z,l.id+': start has road behind it');
+    const fz=on(l.finishZ),lastRun=tr.runs[tr.runs.length-1],lastEnd=lastRun.samples[lastRun.samples.length-1];
+    assert(fz&&fz.w>=10.5,l.id+': finish gate fits on a wide road');
+    assert(l.finishZ>lastEnd.z,l.id+': finish is in last run');
+    assert(l.finishZ-lastEnd.z>=12,l.id+': finish has at least 12 m of run-out road');
+    for(const rp of l.ramps){const lip=rp.z,len=rp.kind==='rampwood'?6:5,low=lip+len;const q=on(low),n=on(lip+.1);assert(q&&!n,l.id+': ramp at '+lip+' bridges the road end into the gap');assert(q&&Math.abs(q.slope)<.02,l.id+': ramp base sits on flat road')}
+    for(const t of l.tunnels||[]){assert(on(t.z0)&&on(t.z1),l.id+': tunnel on road');for(let z=t.z0;z>=t.z1;z-=1.5){const a=on(z);assert(a&&a.w<=12.6,l.id+': tunnel road fits through the arch')}}
+    for(const c of l.collapse||[]){const a=on(c.z0),b=on(c.z1);assert(c.z0>c.z1&&a&&b&&a.w<=10,l.id+': collapsing bridge span on a narrow wooden deck')}
+    for(const z of l.flags)assert(on(z)&&on(z-6),l.id+': checkpoint '+z+' zone on road');
+    for(const p of l.boostPads){const a=on(p.z);assert(a&&Math.abs(p.off)+p.w/2<=a.w/2+.1,l.id+': boost pad '+p.z+' inside road')}
+    for(const f of l.patches){const a=on(f.z);assert(a,l.id+': surface patch on road');assert(Math.abs(f.off)+(f.w||9)/2<=a.w/2+.5,l.id+': surface patch fits road')}
+    for(const [off,dy,z] of l.coins){const a=on(z);assert(a&&Math.abs(off)<a.w/2-.2,l.id+': coin at '+z+' sits on the road')}
+    for(const [off,y,z] of l.airCoins||[])assert(!on(z),l.id+': air coin '+z+' is over the gap');
+    assert(l.coins.length+(l.airCoins||[]).length>=30,l.id+': lots of coins');assert((l.airCoins||[]).length>=4,l.id+': jump coin trail');
+    for(const [off,z] of l.barriers){const a=on(z);assert(a&&Math.abs(off)+1.5<=a.w/2,l.id+': barrier at '+z+' fits the road')}
+    for(const [off,z] of l.men){const a=on(z);assert(a&&Math.abs(off)+.75<=a.w/2,l.id+': snowman/totem at '+z+' fits')}
+    for(const [off,z] of l.cones){const a=on(z);assert(a&&Math.abs(off)+.3<=a.w/2,l.id+': cone at '+z+' fits')}
+    for(const [off,dy,z] of l.crates){const a=on(z);assert(a&&Math.abs(off)+.6<=a.w/2,l.id+': crate at '+z+' fits')}
+    for(const m of l.movers){const a=on(m.z);assert(a&&Math.abs(m.off)+(m.range||0)+1.5<=a.w/2,l.id+': moving barrier at '+m.z+' sweeps inside the road')}
+    for(const rg of l.roll){assert(on(rg.startZ)&&on(rg.endZ)&&rg.startZ<rg.endZ,l.id+': rolling hazards travel on the road');for(const lane of rg.offs)for(const z of [rg.startZ,(rg.startZ+rg.endZ)/2,rg.endZ]){const a=on(z);assert(a&&Math.abs(lane)+.85<=a.w/2,l.id+': rolling hazard lane fits at '+z)}}
+    assert(tr.samples.some(s=>s.w<=5.6&&s.style==='wood'),l.id+': narrow wooden bridge');
+    assert(tr.samples.filter(s=>s.style==='wood').length>=6,l.id+': wooden bridge deck');
+    assert(l.boostPads.length>=2&&l.movers.length>=2&&l.roll.length>=1&&l.towers.length>=3&&l.signs.length>=4&&l.collapse.length>=1,l.id+': course features');
   }
+  const sky=lv[0];assert(sky.id==='sky'&&sky.tunnels.length>=1&&sky.boostPads.length>=4&&sky.ramps.some(r=>r.kind==='rampwood'),'Sky Run has all nine section types');
+  assert(tf.compileTrack(sky).runs.length===2&&sky.collapse.length>=1,'Sky Run has a big gap jump and a collapsing bridge');
   console.log('Level data checks passed ('+lv.map(l=>l.name).join(', ')+')'); }
 
 // --- run progress: coins, checkpoints, timer and finish

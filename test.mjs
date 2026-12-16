@@ -114,6 +114,10 @@ console.log('Stage 2 checks passed');
     assert(tr.samples.some(s=>s.w<=5.6&&s.style==='wood'),l.id+': narrow wooden bridge');
     assert(tr.samples.filter(s=>s.style==='wood').length>=6,l.id+': wooden bridge deck');
     assert(l.boostPads.length>=2&&l.movers.length>=2&&l.roll.length>=1&&l.towers.length>=3&&l.signs.length>=4&&l.collapse.length>=1,l.id+': course features');
+    const rampZ=Math.min(...l.ramps.map(r=>r.z));
+    assert(l.boostPads.filter(p=>p.z<rampZ-20).length>=3,l.id+': speed section has at least three boost pads after the big jump');
+    assert(l.movers.some(m=>m.z<l.collapse[0].z1),l.id+': final challenge has a moving barrier after the collapsing bridge');
+    assert(l.flags.some(z=>z<l.collapse[0].z1)&&l.coins.some(c=>c[2]<l.collapse[0].z1-10),l.id+': final stretch has a checkpoint and coin trail');
   }
   const sky=lv[0];assert(sky.id==='sky'&&sky.tunnels.length>=1&&sky.boostPads.length>=4&&sky.ramps.some(r=>r.kind==='rampwood'),'Sky Run has all nine section types');
   assert(tf.compileTrack(sky).runs.length===2&&sky.collapse.length>=1,'Sky Run has a big gap jump and a collapsing bridge');

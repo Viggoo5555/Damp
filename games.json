@@ -227,5 +227,12 @@
     "category": "Party",
     "image": "img/draw-pass.jpg",
     "party": true
+  },
+  {
+    "title": "Cart Chaos",
+    "description": "A 3D arcade driving game: steer, boost and jump a shopping cart across floating obstacle courses. Three levels, coins, checkpoints, upgrades and a garage.",
+    "file": "games/cart-chaos/index.html",
+    "category": "Racing",
+    "image": "img/cart-chaos.png"
   }
 ]

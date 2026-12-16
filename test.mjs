@@ -1,0 +1,13 @@
+import fs from 'fs';import assert from 'assert';
+const h=fs.readFileSync('index.html','utf8');
+fs.writeFileSync('/tmp/m.mjs',h.split('<script type="module">')[1].split('</script>')[0]);
+(await import('child_process')).execSync('node --check /tmp/m.mjs');
+const drive=eval('('+h.split('//DRIVE')[1].split('//END')[0]+')');
+const run=(s,i,g=true,n=300)=>{for(let k=0;k<n;k++)drive(s,i,1/60,g);return s};
+const go={throttle:1,steer:0,boost:0};
+let s=run({speed:0,yaw:0,lean:0},go);assert(Math.abs(s.speed-14)<.3,'top speed '+s.speed);
+run(s,{...go,boost:1});assert(s.speed>21,'boost');
+run(s,{throttle:0,steer:0},true);assert(s.speed<1,'coasting slows');
+s=run({speed:10,yaw:0,lean:0},{...go,steer:1},true,30);assert(s.yaw>0&&s.lean>0,'left turn');
+s=run({speed:0,yaw:0,lean:0},{...go,steer:1,throttle:0});assert(s.yaw===0,'no turning when stopped');
+console.log('All checks passed');

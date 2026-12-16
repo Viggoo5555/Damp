@@ -506,10 +506,116 @@ def build_cloud(coll):
         if f.normal.z < -.5: f.material_index = 1
     return b.build(coll)
 
+
+# ================================================================ LEVEL 2: FROSTY PEAKS ASSETS
+SNOW, SNOW2, ICE = '#f4f8fc', '#e1ecf6', '#9fd6f2'
+
+# ---------------------------------------------------------------- SNOWMAN (origin on the ground, faces -Y = toward the oncoming cart)
+def build_snowman(coll):
+    b = Mesh('snowman')
+    snow, snow2, coal, carrot = mat(SNOW, .9), mat(SNOW2, .9), mat(BLACK, .6), mat('#ff8a1f', .6)
+    scarf, hat, twig = mat(RED, .85), mat(NAVY, .6), mat('#7a4f2d', .95)
+    b.ico(snow, (0, 0, .62), .68, sc=(1, 1, .92), sub=2)
+    b.ico(snow2, (0, 0, 1.42), .5, sub=2)
+    b.ico(snow, (0, 0, 2.0), .37, sub=2)
+    for x in (-.13, .13): b.sphere(coal, (x, -.33, 2.08), .045, seg=6, rings=4)           # eyes
+    b.cyl(carrot, (0, -.33, 1.99), (0, -.72, 1.95), .06, .01, sides=6)                    # nose
+    for i in range(5):                                                                      # smile
+        a = math.radians(-60 + i * 30)
+        b.sphere(coal, (.2 * math.sin(a), -.31, 1.9 - .06 * math.cos(a) * 0 - .07 * (1 - math.cos(a))), .03, seg=5, rings=3)
+    for z in (1.22, 1.4, 1.58): b.sphere(coal, (0, -.46 + (z - 1.4) ** 2 * .5, z), .05, seg=6, rings=4)   # buttons
+    b.cyl(scarf, (0, 0, 1.64), (0, 0, 1.76), .41, .4, sides=9)                              # scarf + tail
+    b.box(scarf, (.22, -.36, 1.5), (.14, .05, .42), rot=(0, .15, 0))
+    b.cyl(hat, (0, 0, 2.33), (0, 0, 2.37), .46, sides=10)                                   # top hat
+    b.cyl(hat, (0, 0, 2.37), (0, 0, 2.72), .27, sides=10)
+    b.cyl(scarf, (0, 0, 2.37), (0, 0, 2.45), .275, sides=10)
+    for s in (-1, 1):                                                                       # stick arms
+        b.bar(twig, (s * .4, 0, 1.45), (s * 1.0, 0, 1.95), .05)
+        b.bar(twig, (s * .78, 0, 1.75), (s * .98, 0, 1.65), .035)
+    return b.build(coll)
+
+# ---------------------------------------------------------------- SNOWBALL (radius .8, centred; rolls around X)
+def build_snowball(coll):
+    b = Mesh('snowball')
+    rnd = random.Random(5)
+    snow, patch = mat(SNOW, .95), mat('#bcd6ee', .95)
+    b.ico(snow, (0, 0, 0), .8, sub=2)
+    for v in b.bm.verts: v.co *= 1 + rnd.uniform(-.05, .04)
+    b.mats.append(patch)
+    for f in b.bm.faces:
+        if rnd.random() < .28: f.material_index = 1
+    return b.build(coll)
+
+# ---------------------------------------------------------------- ICE CUBE (1.2 cube, centred; pushable obstacle)
+def build_icecube(coll):
+    b = Mesh('icecube')
+    ice, ice2, frost = mat(ICE, .18), mat('#d6f1fd', .12), mat(SNOW, .9)
+    b.box(ice, (0, 0, 0), (1.2, 1.2, 1.2), bevel=.14)
+    for s in (-1, 1):                                                                       # glassy facets + cracks
+        b.box(ice2, (s * .61, 0, 0), (.02, .7, .7), bevel=.05)
+        b.box(ice2, (0, s * .61, 0), (.7, .02, .7), bevel=.05)
+        b.bar(ice2, (s * .612, -.3, -.4), (s * .612, .2, .35), .03, .03)
+        b.bar(ice2, (-.25, s * .612, .35), (.3, s * .612, -.3), .03, .03)
+    b.box(frost, (0, 0, .6), (1.0, 1.0, .12), bevel=.04)                                    # snow cap with drips
+    for x, y, d in [(-.45, -.52, .22), (.1, .52, .3), (.48, -.5, .18), (-.5, .3, .26)]:
+        b.box(frost, (x, y, .6 - d / 2 - .03), (.14, .1, d), bevel=.02)
+    return b.build(coll)
+
+# ---------------------------------------------------------------- SNOWY PINE (origin on the ground)
+def build_pine(coll):
+    b = Mesh('pine')
+    trunk, snow = mat('#6b4a2f', .95), mat(SNOW, .9)
+    greens = [mat('#2a6e4a', .85), mat('#2f8050', .85), mat('#3a9561', .85)]
+    b.cyl(trunk, (0, 0, 0), (0, 0, 1.2), .17, .11, sides=7)
+    for i, (z, r, h) in enumerate([(.8, 1.05, 1.25), (1.5, .85, 1.15), (2.15, .62, 1.1)]):
+        b.pyramid(greens[i], (0, 0, z), r, h, sides=7, twist=i * .6)
+        k = .42                                                                              # snow cap covers the upper part of each tier
+        b.pyramid(snow, (0, 0, z + h * k - .02), r * (1 - k) * 1.04 + .03, h * (1 - k) + .05, sides=7, twist=i * .6)
+    b.ico(snow, (0, 0, .06), .42, sc=(1, 1, .35), sub=1)
+    return b.build(coll)
+
+# ---------------------------------------------------------------- SNOWY FLOATING ISLAND (origin: centre of the snow top)
+def build_snowisland(coll):
+    b = Mesh('snowisland')
+    rnd = random.Random(21)
+    n = 12
+    ang = [2 * math.pi * i / n for i in range(n)]
+    s = [1 + rnd.uniform(-.07, .07) for _ in range(n)]
+    def ring(r, z, off=0.0, jit=.03):
+        return [b.bm.verts.new((r * s[i] * (1 + rnd.uniform(-jit, jit)) * math.cos(ang[i] + off),
+                                r * s[i] * (1 + rnd.uniform(-jit, jit)) * math.sin(ang[i] + off), z)) for i in range(n)]
+    def band(m, A, B):
+        for i in range(n): b.bm.faces.new((A[i], B[i], B[(i + 1) % n], A[(i + 1) % n]))
+        b._seal(m)
+    top = ring(4.2, 0, jit=0)
+    centre = b.bm.verts.new((0, 0, .15))
+    for i in range(n):
+        b.bm.faces.new((centre, top[i], top[(i + 1) % n]))
+        b._seal(mat(SNOW if i % 2 == 0 else '#e8f0f8', .9))
+    prev = top
+    for r, z, off, m in [(4.34, -.35, 0, mat('#cfe3f2', .9)), (3.9, -.95, 0, mat('#9fcbe6', .35)),
+                         (3.2, -1.85, .2, mat('#5d6b85', .95)), (2.0, -2.8, .1, mat('#4c5870', .95))]:
+        nxt = ring(r, z, off)
+        band(m, prev, nxt)
+        prev = nxt
+    apex = b.bm.verts.new((0, 0, -3.9))
+    for i in range(n): b.bm.faces.new((prev[i], apex, prev[(i + 1) % n]))
+    b._seal(mat('#3f4a60', .95))
+    b.outward((0, 0, -1.6))
+    crys = mat('#8fd8ff', .15, 0, .35, 'crystal')
+    for x, y, h in [(2.6, 2.3, 1.0), (2.9, 1.8, .6), (-3.1, -1.0, .9), (-2.7, -1.5, .55)]:   # ice crystals
+        b.cyl(crys, (x, y, 0), (x, y, h), .2, .2, sides=6)
+        b.pyramid(crys, (x, y, h), .2, .35, sides=6)
+    for x, y, r in [(-.8, -3.0, .6), (.6, 3.1, .5)]: b.ico(mat(SNOW, .9), (x, y, .1), r, sc=(1, 1, .45), sub=1)
+    b.ico(mat('#7f8ca5', .9), (3.0, -.6, .2), .4, sc=(1.2, 1, .7), sub=1)
+    return b.build(coll)
+
 # ---------------------------------------------------------------- orchestration
 ASSETS = [('cart', build_cart), ('character', build_character), ('ramp', build_ramp), ('crate', build_crate),
           ('barrier', build_barrier), ('barrel', build_barrel), ('coin', build_coin), ('flag', build_flag),
-          ('finish', build_finish), ('tree', build_tree), ('island', build_island), ('cloud', build_cloud)]
+          ('finish', build_finish), ('tree', build_tree), ('island', build_island), ('cloud', build_cloud),
+          ('snowman', build_snowman), ('snowball', build_snowball), ('icecube', build_icecube),
+          ('pine', build_pine), ('snowisland', build_snowisland)]
 
 def export_glb(ob, path):
     for o in bpy.context.view_layer.objects: o.select_set(False)
@@ -536,8 +642,9 @@ def clear_old(coll_name='CartChaos_Models'):
 
 # showcase positions (x, y, z) so a human can look at everything in the viewport
 LAYOUT = {'cart': (0, 0, 0), 'character': (0, 0, 0), 'ramp': (9.5, 0, 0), 'crate': (-4, 5, .6), 'barrier': (-6.5, 5, .5),
-          'barrel': (-2, 5, .7), 'coin': (1, 5, .6), 'flag': (3.5, 5, 0), 'finish': (0, -9, 0), 'tree': (6, 6, 0),
-          'island': (-12, 0, 0), 'cloud': (-12, 8, 4)}
+          'barrel': (-2, 5, .7), 'coin': (1, 5, .6), 'flag': (3.5, 5, 0), 'finish': (0, 15, 0), 'tree': (6, 6, 0),
+          'island': (-12, 0, 0), 'cloud': (-12, 8, 4),
+          'snowman': (12, 5, 0), 'snowball': (9.5, 5, .8), 'icecube': (7, 5, .6), 'pine': (15, 6, 0), 'snowisland': (-12, 18, 0)}
 
 def build_all(out_dir=None, showcase=False, coll_name='CartChaos_Models', only=None):
     coll = clear_old(coll_name)

@@ -33,6 +33,26 @@ const w=drive({speed:10,yaw:0,lean:0,wobble:1},{...go,steer:1},1/60,true),c=driv
   r=jumpState(false,0,true,false,1/60);assert(!r.jumpNow,'no jump after coyote time expires');
   console.log('Jump edge and coyote checks passed'); }
 
+// --- suspension spring/damper and speed-sensitive steering
+{ const {SUSP,HARD_Y,RIDE,springDamper,steerAngle}=new Function(h.split('//SUSP')[1].split('//END SUSP')[0]+';return{SUSP,HARD_Y,RIDE,springDamper,steerAngle}')();
+  assert(RIDE>0.2&&RIDE<0.5,'ride height is sensible: '+RIDE);
+  assert(SUSP.spring>0&&SUSP.damping>0&&SUSP.travel>0,'suspension setup is positive');
+  const sag=SUSP.mass*SUSP.gravity/(4*SUSP.spring);
+  assert(sag>0.02&&sag<SUSP.travel,'static sag sits inside suspension travel: '+sag);
+  assert(springDamper(0,0)===0,'no force at zero compression');
+  assert(springDamper(0.04,0)>0,'compressed spring pushes up');
+  assert(springDamper(0.04,-1)>springDamper(0.04,0),'compressing damper adds force');
+  assert(springDamper(0.04,1)<springDamper(0.04,0),'extending damper reduces force');
+  assert(springDamper(0,5)===0,'suspension never pulls the wheel into the ground');
+  assert(springDamper(SUSP.travel+0.03,0)>springDamper(SUSP.travel,0),'bump stop adds force');
+  assert(Math.abs(steerAngle(1,0)-SUSP.maxSteer)<1e-9,'full steer at rest');
+  assert(steerAngle(0,10)===0&&steerAngle(-1,5)<0,'steer sign and neutral');
+  assert(steerAngle(1,20)<steerAngle(1,0),'less steering lock at high speed');
+  assert(steerAngle(1,20)>0,'steering still works at top speed');
+  const models=fs.readFileSync('models.js','utf8');
+  assert(models.includes('"wheel":"')&&models.includes('"cart":"'),'cart body and suspension wheels are in models.js');
+  console.log('Suspension spring, damper and steering checks passed'); }
+
 // --- gamepad mapping
 { const {padInput}=new Function(h.split('//INPUT')[1].split('//END INPUT')[0]+';return{padInput}')();
   const B=(pressed,value)=>({pressed,value}),pad=(axes,buttons)=>({axes,buttons});

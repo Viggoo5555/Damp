@@ -198,13 +198,11 @@ def build_cart(coll):
         b.bar(steel, (x, .6, tz), (x * .86, .6, bot_z), 0.045)
     for y in (-.6, .6): b.bar(steel, (-.42, y, tz), (.42, y, tz), 0.045)
     for x in (-.28, -.14, 0, .14, .28): b.bar(steel, (x, -.6, tz), (x, .6, tz), 0.028)
-    # wheels with caster forks
+    # caster mounts (the wheels are separate so the game can animate suspension)
     for x in (-.42, .42):
         for y in (-.56, .56):
-            b.box(dark, (x, y, .285), (.11, .11, .03))
-            for s in (-1, 1): b.box(dark, (x + s * .055, y, .19), (.022, .1, .19))
-            b.cyl(tire, (x - .04, y, .13), (x + .04, y, .13), .13, sides=10, twist=0.15)
-            b.cyl(hub, (x - .05, y, .13), (x + .05, y, .13), .065, sides=8)
+            b.box(dark, (x, y, .43), (.13, .13, .035))
+            for s in (-1, 1): b.box(dark, (x + s * .06, y, .32), (.026, .11, .22))
     # handle
     for x in (-.52, .52): b.bar(steel, (x, -.76, 1.08), (x * 1.04, -.9, 1.3), 0.05)
     b.cyl(red, (-.6, -.9, 1.3), (.6, -.9, 1.3), 0.05, sides=8)
@@ -222,6 +220,24 @@ def build_cart(coll):
     # antenna flag
     b.bar(dark, (.5, -.82, 1.1), (.5, -.82, 1.95), 0.022)
     b.prism(orange, [(-.82, 1.95), (-.82, 1.66), (-1.2, 1.8)], .49, .51, axis='x')
+    return b.build(coll)
+
+# ---------------------------------------------------------------- WHEEL (centred, axle along X, radius 0.17)
+def build_wheel(coll):
+    b = Mesh('wheel')
+    tire, tread = mat(BLACK, .95), mat('#2d3140', .9)
+    rim, hub = mat(STEEL, .38, .25), mat('#6c7386', .4, .35)
+    R, W = .17, .13
+    b.cyl(tire, (-W / 2, 0, 0), (W / 2, 0, 0), R, sides=14, twist=.12)
+    for i in range(12):                                             # chunky low-poly tread lugs
+        a = 2 * math.pi * i / 12
+        b.box(tread, (0, R * .98 * math.cos(a), R * .98 * math.sin(a)), (W * .86, .065, .04), rot=(a, 0, 0))
+    b.cyl(rim, (-W / 2 - .008, 0, 0), (W / 2 + .008, 0, 0), R * .64, sides=12, twist=.12)
+    b.cyl(hub, (-W / 2 - .02, 0, 0), (W / 2 + .02, 0, 0), R * .3, sides=8)
+    for i in range(5):                                              # hub bolts
+        a = 2 * math.pi * i / 5
+        b.cyl(hub, (-W / 2 - .026, R * .42 * math.cos(a), R * .42 * math.sin(a)),
+              (W / 2 + .026, R * .42 * math.cos(a), R * .42 * math.sin(a)), .022, sides=6)
     return b.build(coll)
 
 # ---------------------------------------------------------------- CHARACTER (seated in the cart)
@@ -793,7 +809,7 @@ def build_smokecloud(coll):
     return b.build(coll)
 
 # ---------------------------------------------------------------- orchestration
-ASSETS = [('cart', build_cart), ('character', build_character), ('ramp', build_ramp), ('crate', build_crate),
+ASSETS = [('cart', build_cart), ('wheel', build_wheel), ('character', build_character), ('ramp', build_ramp), ('crate', build_crate),
           ('barrier', build_barrier), ('barrel', build_barrel), ('coin', build_coin), ('flag', build_flag),
           ('finish', build_finish), ('tree', build_tree), ('island', build_island), ('cloud', build_cloud),
           ('snowman', build_snowman), ('snowball', build_snowball), ('icecube', build_icecube),
@@ -825,7 +841,7 @@ def clear_old(coll_name='CartChaos_Models'):
     return c
 
 # showcase positions (x, y, z) so a human can look at everything in the viewport
-LAYOUT = {'cart': (0, 0, 0), 'character': (0, 0, 0), 'ramp': (9.5, 0, 0), 'crate': (-4, 5, .6), 'barrier': (-6.5, 5, .5),
+LAYOUT = {'cart': (0, 0, 0), 'wheel': (3.5, 0, .2), 'character': (0, 0, 0), 'ramp': (9.5, 0, 0), 'crate': (-4, 5, .6), 'barrier': (-6.5, 5, .5),
           'barrel': (-2, 5, .7), 'coin': (1, 5, .6), 'flag': (3.5, 5, 0), 'finish': (0, 15, 0), 'tree': (6, 6, 0),
           'island': (-12, 0, 0), 'cloud': (-12, 8, 4),
           'snowman': (12, 5, 0), 'snowball': (9.5, 5, .8), 'icecube': (7, 5, .6), 'pine': (15, 6, 0), 'snowisland': (-12, 18, 0),

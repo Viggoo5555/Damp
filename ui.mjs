@@ -4,3 +4,9 @@ const ids=[...h.matchAll(/<section id="(\w+)"/g)].map(m=>m[1]).concat('play','ne
 for(const m of h.matchAll(/data-go="(\w+)"/g)) assert(ids.includes(m[1]),'button leads nowhere: '+m[1]);
 for(const m of h.matchAll(/\$\('(\w+)'\)/g)) assert(h.includes('id="'+m[1]+'"'),'missing element '+m[1]);
 console.log('Menu checks passed');
+const {buy}=new Function(h.split('//SHOP')[1].split('//END SHOP')[0]+';return{buy}')();
+const v={coins:70,speed:0,grip:0,color:'steel',char:'red',owned:['steel','red']};
+buy(v,'speed');assert(v.speed===1&&v.coins===50,'upgrade');
+buy(v,'gold');assert(v.color==='steel'&&v.coins===50,'cannot overspend');
+buy(v,'blue');buy(v,'steel');buy(v,'blue');assert(v.color==='blue'&&v.coins===20,'pay once');
+console.log('Shop checks passed');

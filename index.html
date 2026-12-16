@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><title>Cart Chaos</title>
-<meta name="claude:search" content="Cart Chaos is an early 3D arcade driving game where you steer, boost and jump a shopping cart on a floating sky platform. A seated rider, ramps, gaps, crates, rolling barrels, coins, checkpoints, a timer, a finish line and main and pause menus and a garage with upgrades are in this Stage 6 version, with a low-poly look and keyboard controls.">
+<meta name="claude:search" content="Cart Chaos is an early 3D arcade driving game where you steer, boost and jump a shopping cart on a floating sky platform. A seated rider, ramps, gaps, crates, rolling barrels, coins, checkpoints, a timer, a finish line and main and pause menus and a garage with upgrades, sound and floating island scenery are in this Stage 7 version, with a low-poly look and keyboard controls.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>:root{color-scheme:light;--panel:#232a3d;--ink:#fff;--go:#43d17a}
 body{margin:0;overflow:hidden;background:#4aa8f5;color:var(--ink);font:700 16px system-ui,sans-serif}
@@ -25,7 +25,7 @@ button:hover,button:focus-visible{background:#e5322d}button:disabled{opacity:.5}
 <section id="menu" hidden><h1>Cart<br>Chaos</h1><button data-go="new">Play</button><button data-go="levels">Levels</button><button data-go="garage">Garage</button><button data-go="settings">Settings</button></section>
 <section id="levels" hidden><h2>Levels</h2><button data-go="new">1. Sky Run</button><button disabled>2. Coming later</button><p id="scores"></p><button data-go="menu">Back</button></section>
 <section id="garage" hidden><h2>Garage</h2><p id="bank"></p><p id="shop"></p><button data-go="menu">Back</button></section>
-<section id="settings" hidden><h2>Settings</h2><button id="shake"></button><button id="far"></button><button data-go="menu">Back</button></section>
+<section id="settings" hidden><h2>Settings</h2><button id="sound"></button><button id="shake"></button><button id="far"></button><button data-go="menu">Back</button></section>
 <section id="paused" hidden><h2>Paused</h2><button data-go="play">Resume</button><button data-go="new">Restart</button><button data-go="menu">Main menu</button></section><div id="hud"><span id="spd">0 km/h</span><div id="bar"></div></div>
 <script src="models.js"></script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
@@ -54,7 +54,7 @@ function drive(s,i,dt,grounded,f={drag:0.7,max:1}){
 }
 //END
 const renderer=new THREE.WebGLRenderer({antialias:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.shadowMap.enabled=true;
 document.body.prepend(renderer.domElement);
 const scene=new THREE.Scene();scene.background=new THREE.Color('#4aa8f5');scene.fog=new THREE.Fog('#a9d8fb',50,160);
 const camera=new THREE.PerspectiveCamera(65,1,0.1,400);
@@ -90,6 +90,12 @@ for(const z of checks){const g=prop('flag',z===-73?1.7:5.8,0,z);box(0.1,2.7,0.1,
 const coins=[];
 for(const [x,y,z] of [[0,0.7,-6],[0,0.7,-10],[0,0.7,-14],[0,0.7,-18],[0,3,-31],[0,3,-33],[0,3,-35],[0,0.7,-52],[0,0.7,-55],[0,0.7,-58],[0,0.7,-61],[0,0.7,-75],[0,0.7,-79],[0,0.7,-83],[0,0.7,-87],[-2,0.7,-96],[2,0.7,-108],[-2,0.7,-118],[0,3,-131],[0,3,-133.5],[0,3,-136],[0,0.7,-146],[0,0.7,-150],[0,0.7,-154]])
   coins.push({x,y,z,g:prop('coin',x,y,z,0.8,0.8,0.15,'#ffc928')});
+for(let n=0;n<12;n++){
+  const side=n%2?1:-1,x=side*(17+(n*7)%12),y=-4+(n*5)%8,z=4-n*15;
+  prop('island',x,y,z,8,1,8,'#56a844');
+  for(const d of [-2.2,1.8]) prop('tree',x+d,y,z+d,1,3,1,'#2f7d4a');
+  prop('cloud',-side*(28+n*2),-6+(n*7)%20,-n*17,8,2,4,'#ffffff');
+}
 for(const z of [-27.5,-127.5]){
   const pts=new Float32Array([-3,0,2.5, 3,0,2.5, -3,0,-2.5, 3,0,-2.5, -3,1.8,-2.5, 3,1.8,-2.5]);
   const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(pts,3));
@@ -155,7 +161,7 @@ const gltf=new GLTFLoader(),loader={load(file,done,_,fail){
   else gltf.load(file,done,undefined,fail);
 }};
 for(const [file,group] of [['cart.glb',model],['character.glb',rider]]) loader.load(file,g=>{g.scene.traverse(o=>o.castShadow=true);g.scene.position.y=-0.6;group.clear();group.add(g.scene);applyLook()},undefined,()=>{});
-for(const kind in props) loader.load(kind+'.glb',g=>{g.scene.traverse(o=>o.castShadow=o.receiveShadow=true);for(const p of props[kind]){p.clear();p.add(g.scene.clone())}},undefined,()=>{});
+for(const kind in props) loader.load(kind+'.glb',g=>{g.scene.traverse(o=>o.castShadow=o.receiveShadow=!['tree','island','cloud'].includes(kind));for(const p of props[kind]){p.clear();p.add(g.scene.clone())}},undefined,()=>{});
 const keys={};
 addEventListener('keydown',e=>{
   if(e.code==='Escape'||e.code==='KeyP'){if(mode==='play')show('paused');else if(mode==='paused')show('play');return}
@@ -197,7 +203,20 @@ function restart(){
   clearTimeout(timer);$('msg').hidden=true;reset();
 }
 restart();
-let mode='menu';const opts={shake:1,far:0};
+let mode='menu';const opts={shake:1,far:0,sound:1};
+let ac,engine,vol;
+function audio(){
+  if(ac){ac.resume();return}
+  ac=new AudioContext();engine=ac.createOscillator();vol=ac.createGain();engine.type='triangle';vol.gain.value=0;engine.connect(vol).connect(ac.destination);engine.start();
+}
+function beep(from,to,len,type='square',level=0.06){
+  if(!ac||!opts.sound) return;
+  const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.type=type;
+  o.frequency.setValueAtTime(from,t);o.frequency.exponentialRampToValueAtTime(to,t+len);
+  g.gain.setValueAtTime(level,t);g.gain.exponentialRampToValueAtTime(0.001,t+len);
+  o.connect(g).connect(ac.destination);o.start(t);o.stop(t+len);
+}
+addEventListener('pointerdown',audio);addEventListener('keydown',audio);
 try{Object.assign(opts,JSON.parse(localStorage.getItem('cc-opts')))}catch{}
 function show(next){
   mode=next;for(const k in keys)keys[k]=false;
@@ -206,7 +225,7 @@ function show(next){
   document.activeElement?.blur();
   document.querySelector('section:not([hidden]) button')?.focus();
 }
-function label(){$('shake').textContent='Camera shake: '+(opts.shake?'on':'off');$('far').textContent='Camera: '+(opts.far?'far':'close')}
+function label(){$('sound').textContent='Sound: '+(opts.sound?'on':'off');$('shake').textContent='Camera shake: '+(opts.shake?'on':'off');$('far').textContent='Camera: '+(opts.far?'far':'close')}
 addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   const id=b.dataset.buy;
@@ -214,7 +233,7 @@ addEventListener('click',e=>{
   const go=b.dataset.go;
   if(go==='new'){restart();show('play')}
   else if(go){if(go==='menu')restart();show(go)}
-  else if(b.id==='shake'||b.id==='far'){opts[b.id]^=1;label();try{localStorage.setItem('cc-opts',JSON.stringify(opts))}catch{}}
+  else if(b.id==='shake'||b.id==='far'||b.id==='sound'){opts[b.id]^=1;label();try{localStorage.setItem('cc-opts',JSON.stringify(opts))}catch{}}
 });
 //SHOP
 const ITEMS={steel:{name:'Steel cart',cost:0,cart:'#aeb4c2'},blue:{name:'Blue cart',cost:30,cart:'#3d9bf0'},gold:{name:'Gold cart',cost:60,cart:'#ffc928'},
@@ -256,7 +275,7 @@ function step(dt){
   const k=grounded?1-Math.exp(-surface.grip*(s.turn||1)*dt):0;
   s.vx+=(-Math.sin(s.yaw)*s.speed-s.vx)*k;
   s.vz+=(-Math.cos(s.yaw)*s.speed-s.vz)*k;
-  if(grounded&&!wasGrounded) squash=Math.min(0.35,fall*0.025);
+  if(grounded&&!wasGrounded) squash=Math.min(0.35,fall*0.025),fall>3&&beep(110,50,0.12,'sine',0.25);
   wasGrounded=grounded;fall=-v.y;
   body.setLinvel({x:s.vx,y:grounded&&i.jump?8.5:v.y,z:s.vz},true);
   world.step();
@@ -264,9 +283,14 @@ function step(dt){
   for(const {b} of barrels){const t=b.translation();if(t.z>-91) b.setTranslation({x:t.x,y:0.7,z:-122},true);}
   if(lost>4){ // crash: bounce back and wobble
     s.vx=a.x+(a.x-s.vx)*0.4;s.vz=a.z+(a.z-s.vz)*0.4;
-    s.speed*=0.3;s.wobble=Math.min(1,lost/10);
+    s.speed*=0.3;s.wobble=Math.min(1,lost/10);beep(140,40,0.35,'sawtooth',0.15);
   }
+  if(grounded&&i.jump&&v.y<1) beep(220,520,0.2,'triangle',0.15);
+  const was=[got,spawn.z,done];
   progress(body.translation(),i,dt);
+  if(got>was[0]) beep(900,1500,0.12);
+  if(spawn.z!==was[1]) beep(500,1000,0.3);
+  if(done&&!was[2]) beep(600,1800,0.7);
   if(body.translation().y<-12) reset();
 }
 let last=performance.now(),acc=0;
@@ -290,6 +314,10 @@ renderer.setAnimationLoop(now=>{
   for(const {b,g} of barrels){g.position.copy(b.translation());g.rotation.x+=10*dt}
   for(const c of coins) c.g.rotation.y=now/300;
   $('coins').textContent=got+'/'+coins.length;$('run').textContent='Time '+clock(time)+'\nBest '+(best?clock(best):'none');
+  if(vol){vol.gain.value=mode==='play'&&opts.sound?Math.min(0.05,Math.abs(s.speed)*0.003):0;engine.frequency.value=40+Math.abs(s.speed)*5;}
+  rider.rotation.x+=((wasGrounded?0:0.3)-rider.rotation.x)*0.12; // lean back in the air
+  for(const g of props.flag) g.rotation.y=Math.sin(now/350)*0.2;
+  for(const g of props.cloud) g.position.x+=Math.sin(now/5000)*0.01;
   renderer.render(scene,camera);
 });
 $('help').textContent='WASD or arrows to drive, Space to jump, Shift to boost, R to restart. Esc to pause.'+(window.CC_MODELS?' Blender models on.':' Blender models off: models.js not found.');

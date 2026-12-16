@@ -1,0 +1,559 @@
+# CART CHAOS - Blender model library.
+# Builds every game asset as low-poly, flat-shaded geometry with named materials and exports GLBs.
+#   blender --background --python blender/make_models.py        (writes GLBs + models.js next to index.html)
+# or paste/exec this file in a live Blender and call build_all(out_dir, showcase=True).
+#
+# Conventions: Blender Z is up and +Y is the way the cart drives. The glTF exporter turns that into the
+# game's Y-up with the cart driving toward -Z. Every asset is built around its own origin:
+#   ground-based (origin on the floor): cart, character, flag, tree, finish, island (origin = grass top)
+#   centred: coin, crate, barrier, barrel, cloud, ramp (origin = ramp floor centre)
+# Materials are named "cc#rrggbb" because the game recolours cart / kid materials by that name.
+import bpy, bmesh, math, os, json, base64, random
+from mathutils import Matrix, Vector, Euler
+
+# ---------------------------------------------------------------- materials
+def _lin(c): return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+def hex2lin(h): return tuple(_lin(int(h[i:i + 2], 16) / 255) for i in (1, 3, 5))
+
+def mat(hexcol, rough=0.65, metal=0.0, emit=0.0, tag=''):
+    name = 'cc' + hexcol + tag
+    m = bpy.data.materials.get(name)
+    if m: return m
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    b = m.node_tree.nodes['Principled BSDF']
+    c = hex2lin(hexcol)
+    b.inputs['Base Color'].default_value = (*c, 1)
+    b.inputs['Roughness'].default_value = rough
+    b.inputs['Metallic'].default_value = metal
+    if emit:
+        b.inputs['Emission Color'].default_value = (*c, 1)
+        b.inputs['Emission Strength'].default_value = emit
+    m.diffuse_color = (*c, 1)
+    m.roughness = rough
+    m.metallic = metal
+    return m
+
+# ---------------------------------------------------------------- mesh builder
+class Mesh:
+    def __init__(self, name):
+        self.name = name
+        self.bm = bmesh.new()
+        self.mats = []
+        self.done = self.bm.faces.layers.int.new('done')
+
+    def _seal(self, m):
+        if m not in self.mats: self.mats.append(m)
+        mi = self.mats.index(m)
+        for f in self.bm.faces:
+            if not f[self.done]:
+                f[self.done] = 1
+                f.material_index = mi
+
+    def _M(self, c, rot=(0, 0, 0), s=(1, 1, 1)):
+        return Matrix.Translation(c) @ Euler(rot).to_matrix().to_4x4() @ Matrix.Diagonal((*s, 1))
+
+    def box(self, m, c=(0, 0, 0), s=(1, 1, 1), rot=(0, 0, 0), bevel=0):
+        r = bmesh.ops.create_cube(self.bm, size=1.0, matrix=self._M(c, rot, s))
+        if bevel:
+            es = list({e for v in r['verts'] for e in v.link_edges})
+            bmesh.ops.bevel(self.bm, geom=es, offset=bevel, segments=1, affect='EDGES')
+        self._seal(m)
+
+    def bar(self, m, a, b, w, w2=None):
+        a, b = Vector(a), Vector(b)
+        d = b - a
+        q = Vector((0, 0, 1)).rotation_difference(d)
+        M = Matrix.Translation((a + b) / 2) @ q.to_matrix().to_4x4() @ Matrix.Diagonal((w, w2 or w, d.length, 1))
+        bmesh.ops.create_cube(self.bm, size=1.0, matrix=M)
+        self._seal(m)
+
+    def cyl(self, m, a, b, r1, r2=None, sides=8, cap=True, twist=0.0):
+        a, b = Vector(a), Vector(b)
+        d = b - a
+        q = Vector((0, 0, 1)).rotation_difference(d)
+        M = Matrix.Translation((a + b) / 2) @ q.to_matrix().to_4x4() @ Matrix.Rotation(twist, 4, 'Z')
+        bmesh.ops.create_cone(self.bm, cap_ends=cap, cap_tris=False, segments=sides, radius1=r1,
+                              radius2=r1 if r2 is None else r2, depth=d.length, matrix=M)
+        self._seal(m)
+
+    def sphere(self, m, c, r, sc=(1, 1, 1), seg=8, rings=6, rot=(0, 0, 0)):
+        bmesh.ops.create_uvsphere(self.bm, u_segments=seg, v_segments=rings, radius=1.0,
+                                  matrix=self._M(c, rot, (r * sc[0], r * sc[1], r * sc[2])))
+        self._seal(m)
+
+    def ico(self, m, c, r, sc=(1, 1, 1), sub=1, rot=(0, 0, 0)):
+        bmesh.ops.create_icosphere(self.bm, subdivisions=sub, radius=1.0,
+                                   matrix=self._M(c, rot, (r * sc[0], r * sc[1], r * sc[2])))
+        self._seal(m)
+
+    def pyramid(self, m, c, r, h, sides=7, twist=0.0, jit=0.0, rnd=None):
+        rnd = rnd or random.Random(1)
+        ring = []
+        for i in range(sides):
+            a = twist + 2 * math.pi * i / sides
+            rr = r * (1 + rnd.uniform(-jit, jit))
+            ring.append(self.bm.verts.new((c[0] + rr * math.cos(a), c[1] + rr * math.sin(a), c[2])))
+        apex = self.bm.verts.new((c[0], c[1], c[2] + h))
+        fs = [self.bm.faces.new((ring[(i + 1) % sides], ring[i], apex)) for i in range(sides)]
+        fs.append(self.bm.faces.new(ring[::-1]))
+        bmesh.ops.recalc_face_normals(self.bm, faces=fs)
+        self._seal(m)
+
+    def prism(self, m, pts, c0, c1, axis='y'):
+        """Extrude the 2D polygon pts between c0 and c1 along `axis` (x: pts=(y,z) | y: pts=(x,z) | z: pts=(x,y))."""
+        def P(p, t): return {'x': (t, p[0], p[1]), 'y': (p[0], t, p[1]), 'z': (p[0], p[1], t)}[axis]
+        a = [self.bm.verts.new(P(p, c0)) for p in pts]
+        b = [self.bm.verts.new(P(p, c1)) for p in pts]
+        n = len(pts)
+        fs = [self.bm.faces.new(a), self.bm.faces.new(b[::-1])]
+        fs += [self.bm.faces.new((a[i], a[(i + 1) % n], b[(i + 1) % n], b[i])) for i in range(n)]
+        bmesh.ops.recalc_face_normals(self.bm, faces=fs)
+        self._seal(m)
+
+    def lathe(self, m, prof, sides=10, axis='x', c=(0, 0, 0), cap=True, twist=0.0):
+        rings = []
+        for t, r in prof:
+            ring = []
+            for i in range(sides):
+                a = twist + 2 * math.pi * i / sides
+                u, v = r * math.cos(a), r * math.sin(a)
+                p = {'x': (t, u, v), 'y': (v, t, u), 'z': (u, v, t)}[axis]
+                ring.append(self.bm.verts.new(Vector(p) + Vector(c)))
+            rings.append(ring)
+        fs = []
+        for k in range(len(rings) - 1):
+            for i in range(sides):
+                j = (i + 1) % sides
+                fs.append(self.bm.faces.new((rings[k][i], rings[k][j], rings[k + 1][j], rings[k + 1][i])))
+        if cap:
+            fs.append(self.bm.faces.new(rings[0]))
+            fs.append(self.bm.faces.new(rings[-1][::-1]))
+        bmesh.ops.recalc_face_normals(self.bm, faces=fs)
+        self._seal(m)
+
+    def outward(self, centre):
+        """Flip faces that point toward `centre` (for convex-ish blobs built from open bands)."""
+        centre = Vector(centre)
+        self.bm.normal_update()
+        for f in self.bm.faces:
+            if f.normal.dot(f.calc_center_median() - centre) < 0: f.normal_flip()
+
+    def build(self, coll, name=None):
+        bm = self.bm
+        bmesh.ops.triangulate(bm, faces=bm.faces[:])
+        me = bpy.data.meshes.new(name or self.name)
+        bm.to_mesh(me)
+        bm.free()
+        for m in self.mats: me.materials.append(m)
+        for p in me.polygons: p.use_smooth = False
+        ob = bpy.data.objects.new(name or self.name, me)
+        coll.objects.link(ob)
+        return ob
+
+def lerp(a, b, t): return tuple(i + (j - i) * t for i, j in zip(a, b))
+
+# ---------------------------------------------------------------- palette
+STEEL, RED, DRED = '#aeb4c2', '#e5322d', '#c4231f'
+NAVY, CREAM, GOLD, DGOLD = '#232a3d', '#f7efe0', '#ffc928', '#e59a0c'
+BLACK = '#1b1d26'
+
+# ---------------------------------------------------------------- CART
+def build_cart(coll):
+    b = Mesh('cart')
+    steel = mat(STEEL, 0.38, 0.25)
+    red = mat(RED, 0.5)
+    tire = mat(BLACK, 0.95)
+    hub = mat('#8a91a3', 0.4, 0.3)
+    orange = mat('#ff8a1f', 0.6)
+    lamp = mat('#fff1a8', 0.3, 0, 0.9, 'lamp')
+    dark = mat('#3a4056', 0.6, 0.2)
+    top_z, bot_z = 1.1, 0.46
+    T = [(-.58, -.78), (.58, -.78), (.5, .78), (-.5, .78)]       # basket rim: back-left, back-right, front-right, front-left
+    B = [(-.42, -.62), (.42, -.62), (.36, .6), (-.36, .6)]        # basket floor
+    P = lambda pt, z: (pt[0], pt[1], z)
+    for k in range(4):
+        j = (k + 1) % 4
+        b.bar(steel, P(T[k], top_z), P(T[j], top_z), 0.06, 0.05)        # chunky rim
+        b.bar(steel, P(B[k], bot_z), P(B[j], bot_z), 0.04)
+        b.bar(steel, P(B[k], bot_z), P(T[k], top_z), 0.05)             # corner posts
+        for t in (1 / 3, 2 / 3):                                        # horizontal wires
+            za = bot_z + (top_z - bot_z) * t
+            b.bar(steel, P(lerp(B[k], T[k], t), za), P(lerp(B[j], T[j], t), za), 0.03)
+        n = 5 if k % 2 == 0 else 7                                      # vertical wires
+        for s in range(1, n):
+            u = s / n
+            b.bar(steel, P(lerp(B[k], B[j], u), bot_z), P(lerp(T[k], T[j], u), top_z), 0.026)
+    for s in range(1, 5):                                               # floor wires
+        u = s / 5
+        b.bar(steel, P(lerp(B[0], B[1], u), bot_z), P(lerp(B[3], B[2], u), bot_z), 0.026)
+    for s in range(1, 7):
+        u = s / 7
+        b.bar(steel, P(lerp(B[0], B[3], u), bot_z), P(lerp(B[1], B[2], u), bot_z), 0.026)
+    # lower tray + frame
+    tz = 0.27
+    for x in (-.42, .42):
+        b.bar(steel, (x, -.6, tz), (x, .6, tz), 0.05)
+        b.bar(steel, (x, -.6, tz), (x * 1.0, -.62, bot_z), 0.045)
+        b.bar(steel, (x, .6, tz), (x * .86, .6, bot_z), 0.045)
+    for y in (-.6, .6): b.bar(steel, (-.42, y, tz), (.42, y, tz), 0.045)
+    for x in (-.28, -.14, 0, .14, .28): b.bar(steel, (x, -.6, tz), (x, .6, tz), 0.028)
+    # wheels with caster forks
+    for x in (-.42, .42):
+        for y in (-.56, .56):
+            b.box(dark, (x, y, .285), (.11, .11, .03))
+            for s in (-1, 1): b.box(dark, (x + s * .055, y, .19), (.022, .1, .19))
+            b.cyl(tire, (x - .04, y, .13), (x + .04, y, .13), .13, sides=10, twist=0.15)
+            b.cyl(hub, (x - .05, y, .13), (x + .05, y, .13), .065, sides=8)
+    # handle
+    for x in (-.52, .52): b.bar(steel, (x, -.76, 1.08), (x * 1.04, -.9, 1.3), 0.05)
+    b.cyl(red, (-.6, -.9, 1.3), (.6, -.9, 1.3), 0.05, sides=8)
+    for x in (-.6, .6): b.cyl(mat(NAVY, .6), (x, -.9, 1.3), (x * 1.04, -.9, 1.3), .058, sides=8)
+    # child seat flap + legs
+    b.box(red, (0, -.5, .7), (.8, .44, .045), bevel=.01)
+    for x in (-.36, .36): b.bar(steel, (x, -.3, .68), (x, -.32, .46), 0.03)
+    # front bumper
+    b.cyl(red, (-.4, .72, .34), (.4, .72, .34), .04, sides=8)
+    for x in (-.36, .36): b.bar(steel, (x, .6, tz), (x, .72, .34), 0.03)
+    # headlights
+    for x in (-.3, .3):
+        b.cyl(dark, (x, .74, .98), (x, .81, .98), .085, sides=8)
+        b.cyl(lamp, (x, .8, .98), (x, .835, .98), .062, sides=8)
+    # antenna flag
+    b.bar(dark, (.5, -.82, 1.1), (.5, -.82, 1.95), 0.022)
+    b.prism(orange, [(-.82, 1.95), (-.82, 1.66), (-1.2, 1.8)], .49, .51, axis='x')
+    return b.build(coll)
+
+# ---------------------------------------------------------------- CHARACTER (seated in the cart)
+def build_character(coll):
+    b = Mesh('character')
+    skin, hood, dhood, hair = mat('#f2b98d', .8), mat(RED, .85), mat(DRED, .85), mat('#5a3320', .9)
+    jeans, shoe, sole = mat('#34507a', .9), mat(CREAM, .7), mat(NAVY, .8)
+    toe = mat(RED, .6)
+    strap, lens, eye, mouth = mat(NAVY, .6), mat('#6fd6ff', .15, .0, .45, 'lens'), mat(BLACK, .5), mat('#b5483a', .8)
+    hc = (0, -.45, 1.52)   # head centre
+    # pelvis + torso + hoodie details
+    b.box(jeans, (0, -.45, .82), (.42, .3, .2), bevel=.04)
+    b.box(hood, (0, -.47, 1.06), (.46, .3, .4), bevel=.07)
+    b.box(dhood, (0, -.47, .89), (.48, .32, .06), bevel=.02)                 # hem
+    b.sphere(dhood, (0, -.58, 1.27), .2, sc=(1.1, .65, .55), seg=8, rings=5)  # hood bunched behind the neck
+    b.box(dhood, (0, -.33, .98), (.28, .06, .13), bevel=.02)                  # pocket
+    b.cyl(skin, (0, -.45, 1.22), (0, -.45, 1.33), .075, sides=7)              # neck
+    # head
+    b.ico(skin, hc, .24, sc=(1.05, .98, 1.0), sub=2)
+    for s in (-1, 1):
+        b.sphere(skin, (s * .25, -.45, 1.5), .06, sc=(.5, .8, 1), seg=6, rings=4)       # ears
+        b.sphere(eye, (s * .09, -.217, 1.5), .028, seg=6, rings=4)                       # eyes
+    b.sphere(skin, (0, -.215, 1.46), .04, seg=6, rings=4)                                # nose
+    b.box(mouth, (0, -.222, 1.4), (.1, .02, .03))
+    # hair (cap covers the top + back of the head) and tufts
+    b.ico(hair, (0, -.5, 1.575), .26, sc=(1.02, .98, .78), sub=2)
+    rnd = random.Random(4)
+    for k, (x, y, rz) in enumerate([(-.15, -.45, .5), (-.03, -.38, -.2), (.12, -.47, .3), (.02, -.58, -.5), (-.14, -.6, .6), (.15, -.6, -.3)]):
+        b.pyramid(hair, (x, y, 1.72 + rnd.uniform(-.02, .02)), .075, .15 + rnd.uniform(0, .05), sides=5, twist=rz)
+    # goggles pushed up on the forehead: strap around the head + two lenses
+    for i in range(14):
+        a = 2 * math.pi * i / 14
+        px, py = .265 * math.cos(a), -.45 + .245 * math.sin(a)
+        b.box(strap, (px, py, 1.645), (.075, .075, .07), rot=(0, 0, a + math.pi / 2))
+    for s in (-1, 1):
+        b.cyl(strap, (s * .1, -.2, 1.65), (s * .1, -.255, 1.65), .08, sides=8)
+        b.cyl(lens, (s * .1, -.195, 1.65), (s * .1, -.22, 1.65), .056, sides=8)
+    # arms: shoulder -> elbow -> hands resting on the basket rim
+    for s in (-1, 1):
+        sh, el, hd = (s * .27, -.45, 1.2), (s * .43, -.33, 1.02), (s * .52, .02, 1.1)
+        b.sphere(hood, sh, .1, seg=7, rings=5)
+        b.cyl(hood, sh, el, .08, .072, sides=7)
+        b.cyl(hood, el, hd, .072, .066, sides=7)
+        b.cyl(dhood, lerp(el, hd, .8), hd, .07, .07, sides=7)                    # cuff
+        b.sphere(skin, (hd[0], hd[1] + .05, hd[2]), .068, seg=7, rings=5)       # hand
+    # legs: thigh -> knee -> ankle, sneakers
+    for s in (-1, 1):
+        hip, knee, ank = (s * .12, -.4, .82), (s * .13, .1, .88), (s * .14, .26, .58)
+        b.sphere(jeans, hip, .105, seg=7, rings=5)
+        b.cyl(jeans, hip, knee, .1, .088, sides=7)
+        b.sphere(jeans, knee, .09, seg=7, rings=5)
+        b.cyl(jeans, knee, ank, .086, .068, sides=7)
+        b.box(shoe, (s * .14, .33, .53), (.15, .28, .12), bevel=.03)
+        b.box(sole, (s * .14, .33, .475), (.16, .29, .03))
+        b.box(toe, (s * .14, .42, .54), (.12, .08, .1), bevel=.025)   # toe cap
+    return b.build(coll)
+
+# ---------------------------------------------------------------- RAMP  (origin: centre of the floor, low end at -Y, 6 wide x 5 long x 1.8 high)
+def build_ramp(coll):
+    b = Mesh('ramp')
+    pa, pb, dw, hz, steel = mat('#d99c5c', .85), mat('#c98b4e', .85), mat('#7a4f2d', .9), mat('#ffc928', .6), mat('#3a4056', .6, .2)
+    blk = mat(BLACK, .7)
+    W, Lh, H = 3.0, 2.5, 1.8
+    L = math.hypot(2 * Lh, H)
+    th = math.atan2(H, 2 * Lh)
+    u = Vector((0, math.cos(th), math.sin(th)))      # along the slope
+    n = Vector((0, -math.sin(th), math.cos(th)))     # slope normal
+    start = Vector((0, -Lh, 0))
+    # solid core slightly below the boards (sides stay visible)
+    b.prism(dw, [(-Lh, 0), (Lh, 0), (Lh, H - .13), (-Lh + .15, 0.001)], -W + .08, W - .08, axis='x')
+    # planks across the slope
+    N = 12
+    seg = L / N
+    for i in range(N):
+        c = start + u * (seg * (i + .5)) - n * .05
+        b.box(pa if i % 2 == 0 else pb, tuple(c), (2 * W, seg - .035, .1), rot=(th, 0, 0))
+    # side beams, posts and braces
+    for s in (-1, 1):
+        x = s * (W - .03)
+        b.bar(dw, (x, -Lh, .08), (x, Lh, .08), .14, .16)
+        b.bar(dw, (x, -Lh + .1, .12), (x, Lh - .05, H - .08), .1, .14)           # top stringer follows the slope
+        for yy in (-1.5, -.5, .5, 1.5, 2.4):
+            zz = (yy + Lh) / (2 * Lh) * H
+            b.bar(dw, (x, yy, .05), (x, yy, max(.12, zz - .12)), .13, .13)
+        b.bar(steel, (x, -1.6, .1), (x, 1.5, H - .35), .05, .09)                 # diagonal brace
+    # hazard lip at the high edge
+    segs = 8
+    w = 2 * W / segs
+    for i in range(segs):
+        x0 = -W + i * w
+        c = start + u * (L - .22) + n * .015
+        b.box(hz if i % 2 == 0 else blk, (x0 + w / 2, c.y, c.z), (w, .42, .035), rot=(th, 0, 0))
+    return b.build(coll)
+
+# ---------------------------------------------------------------- CRATE (1.2 cube, centred)
+def build_crate(coll):
+    b = Mesh('crate')
+    wood, dwood, nail = mat('#c98b4e', .9), mat('#9c6535', .9), mat('#4a4f5e', .5, .3)
+    b.box(wood, (0, 0, 0), (1.12, 1.12, 1.12))
+    for x in (-.53, .53):
+        for y in (-.53, .53): b.box(dwood, (x, y, 0), (.14, .14, 1.2))                # corner posts
+    for z in (-.53, .53):                                                              # rim bars top and bottom
+        for x in (-.53, .53): b.box(dwood, (x, 0, z), (.14, .92, .14))
+        for y in (-.53, .53): b.box(dwood, (0, y, z), (.92, .14, .14))
+    d = .78
+    for s in (-1, 1):
+        b.bar(dwood, (s * .585, -d / 2 * 1.0, -d / 2), (s * .585, d / 2, d / 2), .06, .11)     # diagonals on the x faces
+        b.bar(dwood, (-d / 2, s * .585, -d / 2), (d / 2, s * .585, d / 2), .11, .06)           # on the y faces
+    b.bar(dwood, (-d / 2, -d / 2, .585), (d / 2, d / 2, .585), .11, .06)                       # top
+    b.bar(dwood, (-d / 2, d / 2, -.585), (d / 2, -d / 2, -.585), .11, .06)                     # bottom
+    for x in (-.53, .53):
+        for y in (-.53, .53):
+            for z in (-.53, .53): b.box(nail, (x * 1.0, y * 1.0, z * 1.0), (.17, .17, .17))
+    return b.build(coll)
+
+# ---------------------------------------------------------------- BARRIER (3 x 0.6 x 1, centred)
+def build_barrier(coll):
+    b = Mesh('barrier')
+    white, red, leg = mat(CREAM, .7), mat(RED, .7), mat('#3a4056', .6, .2)
+    amber = mat('#ffb400', .3, 0, .9, 'amber')
+    for zc in (.28, -.12):                                                              # two striped boards
+        hh = .3
+        b.box(white, (0, 0, zc), (3.0, .09, hh), bevel=.012)
+        for k in range(-7, 7):                                                          # diagonal stripes, both faces
+            x0 = k * .21
+            pts = [(x0, zc - hh / 2), (x0 + .105, zc - hh / 2), (x0 + .105 + .12, zc + hh / 2), (x0 + .12, zc + hh / 2)]
+            pts = [(min(max(x, -1.5), 1.5), z) for x, z in pts]
+            if abs(pts[0][0] - pts[1][0]) < .01 and abs(pts[2][0] - pts[3][0]) < .01: continue
+            b.prism(red, pts, .045, .052, axis='y')
+            b.prism(red, pts, -.052, -.045, axis='y')
+    for x in (-1.2, 1.2):                                                               # A-frame legs
+        for s in (-1, 1): b.bar(leg, (x, s * .05, .4), (x, s * .27, -.5), .07, .06)
+        b.bar(leg, (x, -.21, -.28), (x, .21, -.28), .04)
+    b.cyl(leg, (1.2, 0, .42), (1.2, 0, .5), .1, .08, sides=8)
+    b.cyl(amber, (1.2, 0, .5), (1.2, 0, .6), .08, .07, sides=8)                         # warning lamp
+    return b.build(coll)
+
+# ---------------------------------------------------------------- BARREL (axis = X, 1.6 long, centred)
+def build_barrel(coll):
+    b = Mesh('barrel')
+    red, steel, yel, dk = mat(RED, .55), mat('#c3c8d4', .4, .4), mat('#ffc928', .6), mat(DRED, .6)
+    prof = lambda x: .56 + .14 * (1 - (x / .8) ** 2)                  # bulged barrel
+    xs = [-.8, -.65, -.4, -.15, 0, .15, .4, .65, .8]
+    b.lathe(red, [(x, prof(x)) for x in xs], sides=10)
+    b.lathe(yel, [(x, prof(x) + .02) for x in (-.2, -.1, 0, .1, .2)], sides=10, cap=False)
+    for x0 in (-.6, .6):
+        b.lathe(steel, [(x0 - .05, prof(x0 - .05) + .025), (x0 + .05, prof(x0 + .05) + .025)], sides=10, cap=False)
+    for s in (-1, 1):
+        b.lathe(dk, [(s * .8, .5), (s * .83, .5)], sides=10, cap=True)          # raised end lids
+        b.cyl(steel, (s * .83, 0, .2), (s * .86, 0, .2), .07, sides=6)              # bung
+    return b.build(coll)
+
+# ---------------------------------------------------------------- COIN (disc faces +/-Y, 0.8 across)
+def build_coin(coll):
+    b = Mesh('coin')
+    rim, face, star = mat(DGOLD, .35, .4, .25, 'rim'), mat(GOLD, .3, .5, .35, 'face'), mat('#fff2a8', .3, .2, .5, 'star')
+    b.cyl(rim, (0, -.06, 0), (0, .06, 0), .4, sides=14, twist=.2)
+    b.cyl(face, (0, -.07, 0), (0, .07, 0), .33, sides=14, twist=.2)
+    pts = []
+    for i in range(10):
+        r = .22 if i % 2 == 0 else .09
+        a = math.pi / 2 + i * math.pi / 5
+        pts.append((r * math.cos(a), r * math.sin(a)))
+    b.prism(star, pts, .07, .085, axis='y')
+    b.prism(star, pts[::-1], -.085, -.07, axis='y')
+    return b.build(coll)
+
+# ---------------------------------------------------------------- CHECKPOINT FLAG (origin on the ground, flag toward +X)
+def build_flag(coll):
+    b = Mesh('flag')
+    pole, base, gold, dk, wh = mat(CREAM, .6), mat(RED, .6), mat(GOLD, .3, .5, .3, 'face'), mat(NAVY, .7), mat(CREAM, .8)
+    b.cyl(base, (0, 0, 0), (0, 0, .12), .3, .26, sides=8)
+    b.cyl(pole, (0, 0, .12), (0, 0, 2.75), .045, sides=8)
+    b.sphere(gold, (0, 0, 2.8), .09, seg=8, rings=6)
+    nx, nz, w, h = 8, 6, 1.0, .72
+    for i in range(nx):
+        for k in range(nz):
+            m = dk if (i + k) % 2 == 0 else wh
+            def vtx(ii, kk, t):
+                u = ii / nx
+                wave = .07 * math.sin(u * 5.0) * u
+                return (.05 + w * u, wave + t, 1.85 + h * kk / nz)
+            vs = [b.bm.verts.new(vtx(i + di, k + dk_, t)) for t in (-.012, .012) for di, dk_ in ((0, 0), (1, 0), (1, 1), (0, 1))]
+            fs = [b.bm.faces.new(f) for f in ((vs[0], vs[1], vs[2], vs[3]), (vs[7], vs[6], vs[5], vs[4]), (vs[0], vs[4], vs[5], vs[1]),
+                                              (vs[1], vs[5], vs[6], vs[2]), (vs[2], vs[6], vs[7], vs[3]), (vs[3], vs[7], vs[4], vs[0]))]
+            bmesh.ops.recalc_face_normals(b.bm, faces=fs)
+            b._seal(m)
+    return b.build(coll)
+
+# ---------------------------------------------------------------- FINISH GATE (origin: centre of the line on the ground)
+def build_finish(coll):
+    b = Mesh('finish')
+    red, white, dk, gold = mat(RED, .55), mat(CREAM, .7), mat(NAVY, .7), mat(GOLD, .3, .4, .3, 'face')
+    for x in (-5.5, 5.5):
+        b.box(dk, (x, 0, .2), (1.0, 1.0, .4), bevel=.04)                              # base block
+        b.box(red, (x, 0, 2.2), (.6, .6, 3.6), bevel=.04)
+        for z in (.8, 1.6, 2.4, 3.2): b.box(white, (x, 0, z), (.68, .68, .26), bevel=.02)
+        b.box(dk, (x, 0, 4.05), (.8, .8, .2), bevel=.03)
+        pts = [(x + (.34 if i % 2 == 0 else .14) * math.cos(math.pi / 2 + i * math.pi / 5), 4.5 + (.34 if i % 2 == 0 else .14) * math.sin(math.pi / 2 + i * math.pi / 5)) for i in range(10)]
+        b.prism(gold, pts, -.06, .06, axis='y')
+    b.box(white, (0, 0, 3.4), (10.5, .3, .9), bevel=.03)                               # banner
+    cell = .3
+    for k in range(35):
+        for r in range(3):
+            if (k + r) % 2: continue
+            z = 3.4 - .45 + cell * (r + .5)
+            b.box(dk, (-5.25 + cell * (k + .5), .16, z), (cell, .03, cell))
+            b.box(dk, (-5.25 + cell * (k + .5), -.16, z), (cell, .03, cell))
+    cols = [mat(RED, .6), mat('#3d9bf0', .6), mat(GOLD, .6), mat('#3fae5a', .6)]      # bunting under the banner
+    for i in range(14):
+        x = -4.8 + i * .74
+        b.prism(cols[i % 4], [(x - .27, 2.94), (x + .27, 2.94), (x, 2.45)], -.03, .03, axis='y')
+    # painted finish line on the road
+    b.box(white, (0, 0, .018), (10.8, 1.2, .036))
+    for k in range(36):
+        for r in range(4):
+            if (k + r) % 2: continue
+            b.box(dk, (-5.4 + .3 * (k + .5), -.6 + .3 * (r + .5), .04), (.3, .3, .02))
+    return b.build(coll)
+
+# ---------------------------------------------------------------- TREE (origin on the ground)
+def build_tree(coll):
+    b = Mesh('tree')
+    rnd = random.Random(3)
+    trunk = mat('#7a4f2d', .95)
+    greens = [mat('#2f7d4a', .85), mat('#3a9158', .85), mat('#47a86a', .85)]
+    b.cyl(trunk, (0, 0, 0), (0, 0, 1.2), .17, .11, sides=7)
+    for i, (z, r, h) in enumerate([(.8, 1.05, 1.25), (1.5, .85, 1.15), (2.15, .62, 1.1)]):
+        b.pyramid(greens[i], (0, 0, z), r, h, sides=7, twist=i * .6, jit=.08, rnd=rnd)
+    return b.build(coll)
+
+# ---------------------------------------------------------------- FLOATING ISLAND (origin: centre of the grass top)
+def build_island(coll):
+    b = Mesh('island')
+    rnd = random.Random(11)
+    n = 12
+    ang = [2 * math.pi * i / n for i in range(n)]
+    s = [1 + rnd.uniform(-.07, .07) for _ in range(n)]
+    def ring(r, z, off=0.0, jit=.03):
+        return [b.bm.verts.new((r * s[i] * (1 + rnd.uniform(-jit, jit)) * math.cos(ang[i] + off),
+                                r * s[i] * (1 + rnd.uniform(-jit, jit)) * math.sin(ang[i] + off), z)) for i in range(n)]
+    def band(m, A, B, rev=False):
+        for i in range(n):
+            j = (i + 1) % n
+            b.bm.faces.new((A[i], B[i], B[j], A[j]))
+        b._seal(m)
+    g1, g2 = mat('#5fb34c', .9), mat('#56a844', .9)
+    top = ring(4.2, 0, jit=0)
+    centre = b.bm.verts.new((0, 0, .12))
+    for i in range(n):
+        b.bm.faces.new((centre, top[i], top[(i + 1) % n]))
+        b._seal(g1 if i % 2 == 0 else g2)
+    prev = top
+    for r, z, off, m in [(4.32, -.3, 0, mat('#3f8f3a', .9)), (3.9, -.95, 0, mat('#8a5a35', .95)),
+                         (3.2, -1.85, .2, mat('#7a6a78', .95)), (2.0, -2.8, .1, mat('#6a5a68', .95))]:
+        nxt = ring(r, z, off)
+        band(m, prev, nxt)
+        prev = nxt
+    apex = b.bm.verts.new((0, 0, -3.9))
+    for i in range(n): b.bm.faces.new((prev[i], apex, prev[(i + 1) % n]))
+    b._seal(mat('#5f5262', .95))
+    b.outward((0, 0, -1.6))
+    # dressing on top: bushes, boulder, flowers (trees are placed by the game)
+    bush = mat('#3f9a4a', .9)
+    for x, y, r in [(2.6, 2.3, .5), (-.8, -3.0, .42), (-3.3, -.8, .55)]: b.ico(bush, (x, y, r * .55), r, sc=(1, 1, .8), sub=1)
+    b.ico(mat('#9a9aa8', .9), (.6, 3.0, .2), .38, sc=(1.2, 1, .7), sub=1)
+    for k, (x, y) in enumerate([(2.0, 1.3), (-1.5, -2.0), (1.1, -2.6), (-2.8, 1.0), (3.0, -.5), (.3, 1.6)]):
+        b.cyl(mat('#3f8f3a', .9), (x, y, 0), (x, y, .2), .012, sides=4)
+        b.ico(mat(['#ff7ab6', '#ffd23f', '#ffffff'][k % 3], .8), (x, y, .24), .08, sub=1)
+    return b.build(coll)
+
+# ---------------------------------------------------------------- CLOUD (8 x 4 x 2, centred)
+def build_cloud(coll):
+    b = Mesh('cloud')
+    white, belly = mat('#ffffff', 1.0), mat('#dcebf9', 1.0)
+    for x, y, z, r in [(-2.7, 0, -.15, 1.0), (-1.4, .35, .1, 1.35), (.1, -.15, .25, 1.65), (1.7, .3, .05, 1.35), (3.0, 0, -.2, .95), (.2, 1.0, -.1, 1.1), (-.9, -.9, -.2, .95)]:
+        b.ico(white, (x, y, z), r, sc=(1, 1, .72), sub=2)
+    for v in b.bm.verts: v.co.z = max(v.co.z, -.5)
+    b.bm.normal_update()
+    b.mats.append(belly)
+    for f in b.bm.faces:
+        if f.normal.z < -.5: f.material_index = 1
+    return b.build(coll)
+
+# ---------------------------------------------------------------- orchestration
+ASSETS = [('cart', build_cart), ('character', build_character), ('ramp', build_ramp), ('crate', build_crate),
+          ('barrier', build_barrier), ('barrel', build_barrel), ('coin', build_coin), ('flag', build_flag),
+          ('finish', build_finish), ('tree', build_tree), ('island', build_island), ('cloud', build_cloud)]
+
+def export_glb(ob, path):
+    for o in bpy.context.view_layer.objects: o.select_set(False)
+    ob.select_set(True)
+    bpy.context.view_layer.objects.active = ob
+    bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True, export_apply=True,
+                              export_cameras=False, export_lights=False)
+
+def write_models_js(out_dir, names):
+    data = {n: base64.b64encode(open(os.path.join(out_dir, n + '.glb'), 'rb').read()).decode() for n in names}
+    with open(os.path.join(out_dir, 'models.js'), 'w') as f:
+        f.write('window.CC_MODELS=' + json.dumps(data, separators=(',', ':')) + ';\n')
+
+def clear_old(coll_name='CartChaos_Models'):
+    c = bpy.data.collections.get(coll_name)
+    if c:
+        for o in list(c.objects): bpy.data.objects.remove(o, do_unlink=True)
+    else:
+        c = bpy.data.collections.new(coll_name)
+        bpy.context.scene.collection.children.link(c)
+    for m in [m for m in bpy.data.materials if m.name.startswith('cc#')]: bpy.data.materials.remove(m)
+    for me in [me for me in bpy.data.meshes if me.users == 0]: bpy.data.meshes.remove(me)
+    return c
+
+# showcase positions (x, y, z) so a human can look at everything in the viewport
+LAYOUT = {'cart': (0, 0, 0), 'character': (0, 0, 0), 'ramp': (9.5, 0, 0), 'crate': (-4, 5, .6), 'barrier': (-6.5, 5, .5),
+          'barrel': (-2, 5, .7), 'coin': (1, 5, .6), 'flag': (3.5, 5, 0), 'finish': (0, -9, 0), 'tree': (6, 6, 0),
+          'island': (-12, 0, 0), 'cloud': (-12, 8, 4)}
+
+def build_all(out_dir=None, showcase=False, coll_name='CartChaos_Models', only=None):
+    coll = clear_old(coll_name)
+    made = {}
+    for name, fn in ASSETS:
+        if only and name not in only: continue
+        ob = fn(coll)
+        ob.name = 'CC_' + name
+        made[name] = ob
+        if out_dir:
+            os.makedirs(out_dir, exist_ok=True)
+            export_glb(ob, os.path.join(out_dir, name + '.glb'))
+    if out_dir: write_models_js(out_dir, list(made))
+    if showcase:
+        for name, ob in made.items(): ob.location = LAYOUT[name]
+    return made
+
+if __name__ == '__main__':
+    pass

@@ -27,6 +27,7 @@ button:hover,button:focus-visible{background:#e5322d}button:disabled{opacity:.5}
 <section id="garage" hidden><h2>Garage</h2><p id="bank"></p><p id="shop"></p><button data-go="menu">Back</button></section>
 <section id="settings" hidden><h2>Settings</h2><button id="shake"></button><button id="far"></button><button data-go="menu">Back</button></section>
 <section id="paused" hidden><h2>Paused</h2><button data-go="play">Resume</button><button data-go="new">Restart</button><button data-go="menu">Main menu</button></section><div id="hud"><span id="spd">0 km/h</span><div id="bar"></div></div>
+<script src="models.js"></script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
 <script type="module">
 const $=id=>document.getElementById(id);
@@ -148,7 +149,11 @@ const BODY=[
 //END BODY
 const rider=new THREE.Group();tilt.add(rider);
 for(const [w,h,d,c,x,y,z,rx] of BODY) box(w,h,d,c,x,y,z,rider).rotation.x=rx;
-const loader=new GLTFLoader();
+const gltf=new GLTFLoader(),loader={load(file,done,_,fail){
+  const d=window.CC_MODELS?.[file.slice(0,-4)];
+  if(d) gltf.parse(Uint8Array.from(atob(d),c=>c.charCodeAt(0)).buffer,'',done,fail);
+  else gltf.load(file,done,undefined,fail);
+}};
 for(const [file,group] of [['cart.glb',model],['character.glb',rider]]) loader.load(file,g=>{g.scene.traverse(o=>o.castShadow=true);g.scene.position.y=-0.6;group.clear();group.add(g.scene);applyLook()},undefined,()=>{});
 for(const kind in props) loader.load(kind+'.glb',g=>{g.scene.traverse(o=>o.castShadow=o.receiveShadow=true);for(const p of props[kind]){p.clear();p.add(g.scene.clone())}},undefined,()=>{});
 const keys={};
@@ -287,6 +292,6 @@ renderer.setAnimationLoop(now=>{
   $('coins').textContent=got+'/'+coins.length;$('run').textContent='Time '+clock(time)+'\nBest '+(best?clock(best):'none');
   renderer.render(scene,camera);
 });
-$('help').textContent='WASD or arrows to drive, Space to jump, Shift to boost, R to restart. Esc to pause.';
+$('help').textContent='WASD or arrows to drive, Space to jump, Shift to boost, R to restart. Esc to pause.'+(window.CC_MODELS?' Blender models on.':' Blender models off: models.js not found.');
 }catch(e){$('help').textContent='Could not start the game: '+e.message}
 </script></body></html>

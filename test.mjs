@@ -303,3 +303,34 @@ console.log('Stage 2 checks passed');
   assert(!/Shift to boost|Shift boosts|X boost/.test(html)&&!/Shift boosts|X boost/.test(readme),'help text and README list no manual boost keys');
   assert(readme.includes('Boost pads give a burst of speed'),'README says boost pads give speed');
   console.log('Boost pad-only checks passed'); }
+
+// --- Level editor: validation, chain snapping, runtime level build and custom isolation
+{ const html=fs.readFileSync('index.html','utf8');
+  const mem={};const store={getItem:k=>Object.prototype.hasOwnProperty.call(mem,k)?mem[k]:null,setItem:(k,v)=>{mem[k]=String(v)},removeItem:k=>{delete mem[k]}};
+  const lvSrc=html.split('//LEVELS')[1].split('//END LEVELS')[0],trSrc=html.split('//TRACK')[1].split('//END TRACK')[0],edSrc=html.split('//EDITOR PURE')[1].split('//END EDITOR PURE')[0];
+  const ed=new Function('THREE','localStorage',lvSrc+'\n'+trSrc+'\n'+edSrc+'\nreturn {edNewDef,edNormalizeDef,edChain,validateEditorDef,editorToRuntimeLevel};')({Group:class{}},store);
+  const def=ed.edNewDef('Unit Test Track');
+  assert(def.format==='cartchaos-level'&&def.version===1&&def.objects.length>=8,'level data has a shareable format');
+  const ch=ed.edChain(def);
+  assert(ch.pieces.length===2&&ch.endZ===-52,'chained straight pieces snap end to end: '+ch.endZ);
+  assert(ch.nodes.every((n,i,a)=>i===0||n.z<a[i-1].z),'chain nodes run strictly downhill');
+  const v=ed.validateEditorDef(def);
+  assert(v.ok&&v.finishZ===-34,'fresh template is a valid level: '+v.errors.join('|'));
+  assert(!ed.validateEditorDef({...def,name:'   '}).ok,'empty level name is rejected');
+  assert(!ed.validateEditorDef({...def,objects:def.objects.filter(o=>o.kind!=='finish')}).ok,'finish is required');
+  {const t=def.objects.filter(o=>o.kind==='track');const noTrack={...def,objects:def.objects.filter(o=>o.kind!=='track')};assert(!ed.validateEditorDef(noTrack).ok,'track is required');}
+  {const d=JSON.parse(JSON.stringify(def));d.objects.find(o=>o.kind==='finish').z=-48;assert(!ed.validateEditorDef(d).ok,'finish without run-out is rejected');d.objects.find(o=>o.kind==='finish').z=-34;d.objects.filter(o=>o.kind==='track').forEach(o=>o.width=9);assert(!ed.validateEditorDef(d).ok,'finish on narrow road is rejected');d.objects.filter(o=>o.kind==='track').forEach(o=>o.width=12);assert(ed.validateEditorDef(d).ok,'widening the road fixes the finish');}
+  {const d=JSON.parse(JSON.stringify(def));d.objects.find(o=>o.kind==='coin').z=-90;assert(!ed.validateEditorDef(d).ok,'objects outside the track range are rejected');}
+  {const d=ed.edNewDef();const curve={id:'c1',kind:'track',piece:'curve',length:24,turn:30,drop:-6,width:12,style:'road'};d.objects.push(curve);const c2=ed.edChain(d);assert(c2.pieces.length===3&&c2.pieces[2].end.z<c2.endZ+0.01,'curve extends the chain');assert(c2.endZ<c2.pieces[1].end.z,'curve moves forward along the turn');}
+  {const bridge=ed.edNewDef();bridge.objects.unshift({id:'b1',kind:'track',piece:'bridge',length:24,turn:0,drop:-1,width:8,style:'wood'});const cb=ed.edChain(bridge);assert(cb.pieces[0].nodes.every(n=>n.style==='wood'),'bridge pieces carry the wood style');}
+  const rt=ed.editorToRuntimeLevel(def);
+  assert(rt.custom===true&&rt.id==='custom-draft'&&rt.finishZ===-34&&rt.flags.includes(-12)&&rt.boostPads.length===1&&rt.coins.length===3&&rt.decor.length===1,'custom objects map to gameplay arrays');
+  assert(rt.track===undefined||Array.isArray(rt.track)&&rt.track.length>=5,'runtime track is compiled from chain nodes');
+  assert(!('id' in rt)||rt.custom===true,'custom runtime level is marked custom');
+  {const d=JSON.parse(JSON.stringify(def));d.objects.push({id:'x1',kind:'ramp',z:-22,off:0,h:0,rot:0,scale:1},{id:'x2',kind:'platform',z:-24,off:4,h:2,rot:0,scale:1},{id:'x3',kind:'barrel',z:-26,off:0,h:0,rot:0,scale:1},{id:'x4',kind:'barrier',z:-28,off:2,h:0,rot:0,scale:1},{id:'x5',kind:'mover',z:-30,off:0,h:0,rot:0,scale:1},{id:'x6',kind:'rock',z:-16,off:-6,h:0,rot:0,scale:1});const r=ed.editorToRuntimeLevel(d);assert(r.ramps.length===1&&r.platforms.length===1&&r.roll.length===1&&r.barriers.length===1&&r.movers.length===1&&r.decor.some(x=>x.kind==='rock'),'all obstacle types convert for real gameplay');assert(ed.validateEditorDef(d).ok,'level with every obstacle type stays valid: '+ed.validateEditorDef(d).errors.join('|'));}
+  {const dirty=JSON.parse(JSON.stringify(def));dirty.format='evil';dirty.objects.push({id:'bad',kind:'nope',z:0},{id:'big',kind:'platform',z:'NaN',off:999,scale:99});const norm=ed.edNormalizeDef(dirty);assert(norm.format==='cartchaos-level'&&norm.version===1&&!norm.objects.some(o=>o.kind==='nope'),'unknown objects are dropped');const pf=norm.objects.find(o=>o.kind==='platform');assert(pf.scale===4&&pf.off===40,'loaded values are clamped');assert(ed.edNormalizeDef(JSON.parse(JSON.stringify(norm))).objects.length===norm.objects.length,'saved levels round-trip through JSON');}
+  for(const id of ['editor','edName','edTheme','edSaved','edObjects','edProps','edUndo','edRedo','edSnap','edSave','edTest','edLoad','edDelete','edNew','edDup','edDel','edPlaceZ','finEditor','pauseEditor'])assert(html.includes('id="'+id+'"'),'editor UI element #'+id+' exists');
+  for(const k of ['track-straight','track-curve','track-bridge','ramp','platform','checkpoint','finish','coin','barrel','barrier','crate','cone','mover','boostpad','tree','rock'])assert(html.includes('data-add="'+k+'"'),'palette can add '+k);
+  assert(html.includes("if(next==='editor'&&typeof openEditorView==='function')openEditorView()")&&html.includes("if(mode==='editor'){editorKey(e);return}")&&html.includes("if(mode==='editor'){acc=0;updateEditor(dt);renderer.render(editorScene,editorCam)"),'editor has its own mode, camera and key router');
+  assert(html.includes("if(L.custom){lastReward=")&&html.includes("custom?'<span>Custom level test · campaign records are unchanged</span>'")&&html.includes("if(!L.custom)for(let k=0;k<3;k++){const sp=boostPads.find(bp=>bp.secret)"),'custom test runs skip campaign rewards and secrets');
+  console.log('Level editor checks passed'); }

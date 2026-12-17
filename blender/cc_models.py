@@ -2075,6 +2075,241 @@ def build_frosttower(coll):
         b.ico(snow2, (x, y, .24), rad, sc=(1.25, 1.05, .48), sub=1)
     return b.build(coll)
 
+# ================================================================ VOLCANO VALLEY ASSETS
+# ---------------------------------------------------------------- CRAGGY VOLCANIC ROCK (origin on the ground)
+def build_volcanorock(coll):
+    b = Mesh('volcanorock'); rnd = random.Random(79)
+    r1, r2, r3, r4 = mat('#3a2f45', .92), mat('#2a2238', .94), mat('#4b3a54', .9), mat('#1f1a2e', .86)
+    lava, hot, yel = mat(LAVA, .45, 0, 1.4, 'lava'), mat('#ffb02e', .4, 0, 1.6, 'lavahot'), mat('#ffe36e', .4, 0, 1.5, 'lavayel')
+    ash = mat('#5a4862', .92)
+    for m, pos, rad, sc, rot in [(r1, (-.5, .1, .5), .7, (1.25, 1, .9), (.2, .3, .2)), (r2, (.55, -.1, .42), .6, (1.15, 1.1, .85), (.1, -.2, .5)),
+                                 (r3, (.1, .5, .68), .5, (1.1, .9, .85), (.3, .1, .2)), (r4, (-.2, -.5, .32), .42, (1.2, 1, .7), (0, .3, .4))]:
+        b.ico(m, pos, rad, sc=sc, sub=1, rot=rot)
+    for x, y, z, w, h, d, rot in [(-.55, -.1, 1.0, .32, .95, .34, (.2, .35, .2)), (.45, .15, .95, .28, .8, .3, (-.15, -.25, .5)), (.05, -.45, .55, .26, .62, .26, (.3, 0, .1)), (.65, -.3, .35, .24, .5, .24, (0, .2, .6))]:
+        b.box(r4 if x > 0 else r2, (x, y, z), (w, h, d), rot=rot, bevel=.07); b.box(r1, (x + .04, y, z + .1), (w * .55, h * .7, d * .6), rot=rot, bevel=.04)
+    for x, y, z, w, d, rz in [(-.3, -.63, .52, .62, .06, .25), (.35, .28, .74, .08, .58, -.35), (.15, -.52, .82, .4, .05, -.4), (-.62, .25, .32, .05, .5, .2), (.52, .1, .52, .46, .06, .5)]:
+        b.box(lava, (x, y, z), (w, .11, d), rot=(0, rz, .1), bevel=.02); b.box(hot, (x, y, z + .02), (w * .55, .08, d * .7), rot=(0, rz, .1), bevel=.015)
+    for x, y, z, h in [(-.85, .42, .08, .55), (.88, -.45, .06, .45), (.2, .82, .05, .4)]:
+        b.cyl(ash, (x, y, z), (x, y, z + h), .15, .11, sides=5)
+        b.pyramid(hot, (x, y, z + h), .11, .26, sides=5, twist=.3)
+    b.ico(hot, (.1, .22, 1.16), .09, sub=1); b.ico(lava, (-.34, -.02, 1.15), .07, sub=1)
+    return b.build(coll)
+
+# ---------------------------------------------------------------- LAVA FALL (origin at the top lip, lava pours down -Z)
+def build_lavafall(coll):
+    b = Mesh('lavafall'); rnd = random.Random(83)
+    rock, rock2, rock3 = mat('#382c46', .92), mat('#281f36', .94), mat('#4c3857', .9)
+    obsid, frame = mat('#1b1629', .5, .3), mat('#6d5a88', .5, .35)
+    lava, lava2, hot, yel = mat(LAVA, .45, 0, 1.5, 'lava'), mat('#ff7a24', .45, 0, 1.45, 'lava'), mat('#ffb02e', .4, 0, 1.7, 'lavahot'), mat('#ffe36e', .4, 0, 1.6, 'lavayel')
+    smoke, smoke2, glow = mat('#453650', .98), mat('#5e4a68', .98), mat('#ff8a4c', .9, 0, .7, 'under')
+    # jagged basalt cliff behind the cascade
+    b.box(rock, (0, 1.15, -2.55), (4.7, 1.75, 5.1), bevel=.28)
+    b.box(rock2, (-1.95, .5, -2.0), (1.4, 1.3, 4.3), rot=(.12, .1, .15), bevel=.22)
+    b.box(rock3, (2.0, .55, -2.3), (1.3, 1.25, 4.7), rot=(-.08, .08, -.12), bevel=.2)
+    for x, y, z, h, rot in [(-2.15, .1, -1.2, 1.8, (.1, .25, .1)), (2.2, .2, -1.5, 2.1, (-.1, -.2, .05)), (-1.7, 1.4, .0, 1.6, (.05, .15, .1)), (1.75, 1.4, .05, 1.4, (0, -.15, -.1))]:
+        b.box(obsid, (x, y, z), (.55, .6, h), rot=rot, bevel=.12)
+    b.ico(rock2, (0, .55, -5.2), 2.25, sc=(1.22, 1, .55), sub=1)
+    # glowing top basin and lip
+    b.box(rock3, (0, .65, .12), (5.0, 2.55, .44), bevel=.16)
+    b.cyl(rock, (0, .4, .34), (0, .4, .52), 2.15, 2.0, sides=9, twist=.2)
+    b.cyl(lava, (0, .4, .44), (0, .4, .56), 1.85, 1.75, sides=9, twist=.2)
+    b.cyl(hot, (.1, .45, .55), (.1, .45, .62), 1.15, 1.1, sides=8, twist=.4)
+    b.cyl(yel, (-.1, .3, .6), (-.1, .3, .65), .52, .48, sides=7, twist=.2)
+    for k in range(8):
+        a = k * math.pi / 4 + .2; x, y = 2.1 * math.cos(a), .4 + 1.15 * math.sin(a)
+        b.ico(obsid if k % 2 else rock3, (x, y, .48), .42 + rnd.uniform(0, .12), sc=(1.1, 1, .86), sub=1, rot=(0, 0, a))
+    # falling molten ribbon: layered glowing slabs and bright channels
+    for k in range(9):
+        t = k / 8; z = -.15 - t * 4.8; y = -.08 - .28 * t - .42 * t * t; w = 2.85 + t * .45
+        b.box(lava if k % 2 == 0 else lava2, (0, y, z), (w, .25, .64), rot=(-.12 - .2 * t, 0, 0), bevel=.08)
+        b.box(hot, (-w * .2, y - .14, z + .02), (.58, .08, .54), rot=(-.12 - .2 * t, 0, 0), bevel=.05)
+        b.box(yel, (w * .18, y - .15, z - .01), (.32, .07, .5), rot=(-.12 - .2 * t, 0, 0), bevel=.04)
+        b.box(hot, (w * .2, y - .14, z + .1 + rnd.uniform(-.1, .1)), (.26, .07, .34), rot=(-.12 - .2 * t, 0, 0), bevel=.04)
+        for s in (-1, 1):
+            w2 = .34 + rnd.uniform(0, .16); x = s * (w * .44 + rnd.uniform(-.08, .08))
+            b.box(lava, (x, y, z - .34), (w2, .22, .95 + rnd.uniform(0, .5)), rot=(-.15 - .2 * t, 0, 0), bevel=.08)
+    b.box(hot, (0, -.5, -.22), (3.2, .32, .28), bevel=.1)
+    # bubbling lava pool and cooled obsidian crust at the bottom
+    b.ico(lava, (0, -1.3, -5.15), 2.05, sc=(1.38, 1.15, .35), sub=1)
+    b.ico(hot, (0, -1.4, -5.02), 1.3, sc=(1.2, 1, .34), sub=1)
+    b.ico(yel, (.2, -1.5, -4.9), .62, sc=(1.2, 1, .36), sub=1)
+    for x, y, z, w, d, rz in [(-1.1, -1.7, -4.94, 1.1, .5, .3), (1.0, -1.9, -4.9, .9, .42, -.4), (-.1, -2.15, -4.84, .8, .34, .8), (1.5, -1.25, -4.92, .7, .4, .2)]:
+        b.box(obsid, (x, y, z), (w, d, .09), rot=(0, 0, rz), bevel=.03)
+    for x, y, rad, sc in [(-1.6, -2.0, .5, (1.2, 1, .5)), (1.7, -2.0, .48, (1.15, 1, .5))]:
+        b.ico(smoke, (x, y, rad * .2), rad, sc=sc, sub=1)
+    b.ico(glow, (0, -1.4, -5.45), 1.6, sc=(1.3, 1.1, .2), sub=1)
+    return b.build(coll)
+
+# ---------------------------------------------------------------- FLOATING LAVA RIVER ISLAND (origin at basalt top centre)
+def build_lavariver(coll):
+    b = Mesh('lavariver'); rnd = random.Random(89)
+    rock, rock2, rock3, rock4 = mat('#3a2c48', .93), mat('#2a2139', .94), mat('#1e1830', .9), mat('#51405e', .9)
+    lava, hot, yel = mat(LAVA, .45, 0, 1.45, 'lava'), mat('#ffb02e', .4, 0, 1.65, 'lavahot'), mat('#ffe36e', .4, 0, 1.55, 'lavayel')
+    obsid, ash, glowable = mat('#181327', .5, .28), mat('#66506f', .94), mat('#ff8a4c', .9, 0, .6, 'under')
+    # floating basalt base with glowing underside
+    b.cyl(rock3, (0, 0, -5.6), (0, 0, -4.3), 2.4, 4.1, sides=12, twist=.15)
+    b.cyl(rock2, (0, 0, -4.3), (0, 0, -2.2), 4.2, 5.35, sides=12, twist=.25)
+    b.cyl(rock, (0, 0, -2.2), (0, 0, -.75), 5.45, 5.85, sides=12, twist=.1)
+    b.cyl(rock4, (0, 0, -.75), (0, 0, -.25), 5.9, 5.95, sides=12, twist=.15)
+    b.cyl(rock, (0, 0, -.25), (0, 0, 0), 5.85, 5.6, sides=12, twist=.15)
+    b.ico(glowable, (0, 0, -5.35), 2.2, sc=(1.15, 1.1, .36), sub=1)
+    for a in (.4, 2.2, 4.0, 5.3):
+        r = 4.2
+        b.ico(rock3 if int(a * 10) % 2 else obsid, (r * math.cos(a), r * math.sin(a), -2.0), .95, sc=(1.15, 1, 1.25), sub=1, rot=(0, 0, a))
+    # winding river: dark bank, lava channel, hot core and yellow heart
+    def rib(y):
+        return 1.55 * math.sin(y * .85 + .4) + .35 * math.sin(y * 1.9)
+    for k in range(22):
+        y = -4.9 + k * .46; x = rib(y)
+        b.cyl(rock4, (x, y, .03), (x, y, .09), 1.42, 1.42, sides=9, twist=.2)
+        b.cyl(lava, (x, y, .08), (x, y, .16), 1.12, 1.12, sides=9, twist=.2)
+    for k in range(22):
+        y = -4.9 + k * .46; x = rib(y)
+        b.cyl(hot, (x + .08 * math.sin(k * 1.3), y, .15), (x + .08 * math.sin(k * 1.3), y, .21), .62, .62, sides=8, twist=.4)
+    for k in range(12):
+        y = -4.4 + k * .8; x = rib(y) + .22 * math.sin(k * 1.7)
+        b.cyl(yel, (x, y, .2), (x, y, .25), .28 + .06 * math.sin(k), .26, sides=7, twist=.3)
+    # crust plates floating on the stream
+    for k in range(8):
+        y = -4.2 + k * 1.15; x = rib(y) + (rnd.uniform(-.35, .35))
+        b.box(obsid, (x, y, .28), (.55 + rnd.random() * .25, .42 + rnd.random() * .2, .09), rot=(0, 0, rnd.uniform(0, 3)), bevel=.04)
+    # basalt banks, glowing seams, shards and fire crystals
+    for k in range(22):
+        y = -5.0 + k * .46; x = rib(y)
+        for s in (-1, 1):
+            if rnd.random() < .55:
+                bx, by = x + s * (1.6 + rnd.random() * .45), y + rnd.uniform(-.2, .2)
+                b.ico(rock3 if k % 2 else rock2, (bx, by, .26), .38 + rnd.random() * .24, sc=(1.15, 1.05, .8), sub=1, rot=(0, 0, k * .7))
+    for x, y, w, d, rz in [(-2.8, 2.6, 1.7, .16, .5), (-3.1, -.4, 1.3, .14, -.35), (2.9, -2.0, 1.5, .16, .4), (3.2, 2.8, 1.1, .14, -.5), (1.4, 4.3, 1.3, .15, .15), (-1.2, -4.2, 1.4, .15, .25)]:
+        b.box(lava, (x, y, .08), (w, .5, d + .05), rot=(0, 0, rz), bevel=.03); b.box(hot, (x, y, .1), (w * .55, .24, d + .08), rot=(0, 0, rz), bevel=.02)
+    for x, y, z, h in [(-3.5, .9, .05, 1.3), (-3.25, 1.2, .05, .8), (3.4, -.7, .05, 1.0), (3.15, -1.0, .05, .65), (1.8, 3.6, .05, .9), (-2.1, -3.2, .05, .8)]:
+        b.cyl(obsid if h > 1 else rock4, (x, y, z), (x + .06, y, z + h), .16, .11, sides=6); b.pyramid(hot, (x + .06, y, z + h), .1, .26, sides=5, twist=.2)
+    for x, y, rad in [(2.3, 3.6, .45), (-2.4, -3.9, .5), (3.8, 2.0, .4), (-3.8, -2.2, .46)]:
+        b.ico(ash, (x, y, .15), rad, sc=(1.15, 1, .5), sub=1)
+    return b.build(coll)
+
+# ---------------------------------------------------------------- COLOSSAL FLOATING VOLCANO (origin at base centre)
+def build_volcano(coll):
+    b = Mesh('volcano'); rnd = random.Random(97)
+    rock, rock2, rock3, rock4 = mat('#392c3f', .94), mat('#2c2334', .94), mat('#463444', .92), mat('#211a2c', .9)
+    obsid, ash, ash2 = mat('#1a1428', .52, .28), mat('#4a3a54', .96), mat('#63506d', .96)
+    lava, hot, yel = mat(LAVA, .45, 0, 1.5, 'lava'), mat('#ffb02e', .4, 0, 1.7, 'lavahot'), mat('#ffe36e', .4, 0, 1.6, 'lavayel')
+    glow = mat('#ff8a4c', .9, 0, .8, 'under')
+    # floating base with molten underside
+    b.cyl(rock4, (0, 0, -6.2), (0, 0, -4.6), 3.3, 5.4, sides=13, twist=.15)
+    b.cyl(rock3, (0, 0, -4.6), (0, 0, -2.2), 5.5, 6.9, sides=13, twist=.25)
+    b.cyl(rock2, (0, 0, -2.2), (0, 0, -.75), 7.0, 7.35, sides=13, twist=.1)
+    b.cyl(rock, (0, 0, -.75), (0, 0, 0), 7.4, 7.2, sides=13, twist=.15)
+    b.ico(glow, (0, 0, -6.0), 2.6, sc=(1.2, 1.15, .3), sub=1)
+    for a, r, z, rad in [(.4, 5.2, -3.4, 1.0), (2.1, 5.6, -2.9, .9), (3.7, 5.1, -3.8, 1.1), (5.2, 5.4, -3.1, .95), (1.2, 4.6, -5.2, .75)]:
+        b.ico(rock4 if rad > .85 else rock3, (r * math.cos(a), r * math.sin(a), z), rad, sc=(1.15, 1, 1.25), sub=1, rot=(0, 0, a))
+    # glowing cracks ringing the base
+    for k in range(11):
+        a = k * 2 * math.pi / 11 + .15; r1, r2 = 6.2, 4.6
+        b.box(lava, ((r1 + r2) / 2 * math.cos(a) - .2, (r1 + r2) / 2 * math.sin(a), .05), (1.6, .2, .09), rot=(0, 0, a + 1.2), bevel=.03)
+        b.box(hot, ((r1 + r2) / 2 * math.cos(a) - .1, (r1 + r2) / 2 * math.sin(a) - .08, .07), (.9, .12, .06), rot=(0, 0, a + 1.2), bevel=.02)
+    # cone body stacked from faceted layers
+    cone = [(0, 0, 0, 5.7, 5.35, rock), (0, 0, 1.85, 5.35, 4.45, rock3), (.1, .05, 4.05, 4.45, 3.55, rock2), (-.08, .1, 5.75, 3.55, 2.85, rock4),
+            (.05, -.05, 7.35, 2.85, 2.25, rock3), (-.05, .05, 8.75, 2.25, 1.72, rock2), (0, 0, 9.95, 1.72, 1.35, rock)]
+    for i, (x, y, z0, r1, r2, m) in enumerate(cone):
+        b.cyl(m, (x, y, z0), (x, y, z0 + (1.85 if i < 5 else 1.25)), r1, r2, sides=9, twist=i * .3)
+        for k in range(3):
+            a = i * 1.3 + k * 2.1
+            rr = (r1 + r2) / 2; zc = z0 + .7
+            b.box(rock4 if (i + k) % 2 == 0 else rock3, (x + rr * math.cos(a), y + rr * math.sin(a), zc), (rr * .8, rr * .45, 1.05), rot=(.28, 0, a + math.pi / 2), bevel=.12)
+    # jagged shoulder spires
+    for a, r, z0, rad, h in [(.35, 5.2, .25, .65, 2.6), (1.7, 5.5, .2, .55, 2.1), (3.1, 5.1, .25, .7, 2.9), (4.4, 5.3, .2, .55, 2.0), (5.5, 5.0, .25, .6, 2.4)]:
+        x, y = r * math.cos(a), r * math.sin(a)
+        b.box(obsid, (x, y, z0 + h * .45), (rad * 1.5, rad * 1.25, h), rot=(.15 * math.sin(a), .12 * math.cos(a), a), bevel=.14)
+        b.box(rock3, (x * 1.02, y * 1.02, z0 + h * .82), (rad, rad * .85, h * .42), rot=(.1 * math.sin(a), .1 * math.cos(a), a + .2), bevel=.1)
+    # crater rim and molten lake
+    b.cyl(rock4, (0, 0, 10.0), (0, 0, 11.25), 1.72, 1.5, sides=10, twist=.2)
+    for k in range(9):
+        a = k * 2 * math.pi / 9 + .2
+        b.box(obsid if k % 2 else rock2, (1.48 * math.cos(a), 1.48 * math.sin(a), 11.35 + .12 * math.sin(k * 2)), (.72, .62, .62), rot=(0, .15 * math.sin(k), a + .5), bevel=.13)
+    b.cyl(lava, (0, 0, 11.3), (0, 0, 11.42), 1.28, 1.2, sides=10, twist=.3)
+    b.cyl(hot, (.12, .05, 11.4), (.12, .05, 11.52), .82, .78, sides=9, twist=.5)
+    b.cyl(yel, (-.1, .02, 11.5), (-.1, .02, 11.6), .4, .36, sides=8, twist=.2)
+    for a, r, y, z, rad in [(.4, .7, 11.62, 0, .26), (2.2, .45, 11.58, 0, .2), (4.1, .55, 11.6, 0, .22)]:
+        b.ico(hot if rad > .22 else yel, (r * math.cos(a), r * math.sin(a), z), rad, sc=(1, 1, .6), sub=1)
+    # lava streams pouring down the front and sides
+    for a0, w0, ln in [(-math.pi / 2 - .62, .85, .93), (-math.pi / 2 + .05, 1.05, 1.0), (-math.pi / 2 + .7, .8, .9), (2.4, .72, .86), (.45, .68, .84)]:
+        for k in range(9):
+            t = k / 8; r = 1.42 + t * 4.15; z = 11.25 - t * 10.3; x, y = r * math.cos(a0 + .12 * t * math.sin(k * 1.3)), r * math.sin(a0 + .12 * t * math.sin(k * 1.3))
+            w = w0 + t * .6; tilt = -.5 - .14 * t
+            b.box(lava, (x, y, z), (.26, w, .98), rot=(0, tilt, a0), bevel=.07)
+            b.box(hot, (x * 1.035, y * 1.035, z), (.14, w * .52, .86), rot=(0, tilt, a0), bevel=.04)
+            if k % 2 == 0: b.box(yel, (x * 1.06, y * 1.06, z + .06), (.08, w * .22, .5), rot=(0, tilt, a0), bevel=.03)
+    # molten pool and crust slabs at the front foot
+    b.ico(lava, (0, -5.5, .16), 2.25, sc=(1.55, 1.05, .16), sub=1)
+    b.ico(hot, (.15, -5.6, .22), 1.35, sc=(1.4, 1, .14), sub=1); b.ico(yel, (.25, -5.75, .26), .66, sc=(1.2, 1, .14), sub=1)
+    for x, y, w, d, rz in [(-1.2, -5.4, 1.1, .6, .3), (1.15, -5.8, .9, .5, -.4), (-.1, -6.1, .8, .44, .1), (1.8, -5.0, .65, .42, .5)]:
+        b.box(obsid, (x, y, .29), (w, d, .08), rot=(0, 0, rz), bevel=.03)
+    # cooling ash chunks rising from the crater
+    for x, y, z, rad, sc, m in [(-.35, .1, 13.2, .95, (1.1, 1, .75), ash), (.55, -.1, 14.25, .8, (1.1, 1, .72), ash2), (-.1, .3, 15.35, .62, (1.1, 1, .7), ash), (.25, .05, 16.2, .42, (1.1, 1, .7), ash2)]:
+        b.ico(m, (x, y, z), rad, sc=sc, sub=1, rot=(0, 0, z))
+    b.ico(glow, (0, .05, 12.45), .9, sc=(1.15, 1, .6), sub=1)
+    for k in range(6):
+        a = k * 1.1; b.ico(hot if k % 2 else lava, (1.0 * math.cos(a), 1.0 * math.sin(a), 11.9 + (k % 3) * .45), .13 + .03 * (k % 2), sub=1)
+    return b.build(coll)
+
+# ---------------------------------------------------------------- OBSIDIAN MAGMA TOWER (origin on the ground)
+def build_magmatower(coll):
+    b = Mesh('magmatower')
+    rock, rock2, rock3, obsid = mat('#352a44', .9), mat('#281f36', .92), mat('#463657', .88), mat('#181327', .5, .3)
+    frame, iron, cloth = mat('#6d5a88', .5, .35), mat('#2b2438', .6, .4), mat('#ff5a1f', .78)
+    lava, hot, yel = mat(LAVA, .45, 0, 1.45, 'lava'), mat('#ffb02e', .4, 0, 1.65, 'lavahot'), mat('#ffe36e', .4, 0, 1.55, 'lavayel')
+    glow = mat('#ff9a58', .4, 0, .9, 'under')
+    # stepped plinth
+    b.cyl(rock2, (0, 0, 0), (0, 0, .35), 1.6, 1.45, sides=8, twist=.2)
+    b.cyl(rock, (0, 0, .35), (0, 0, .7), 1.45, 1.3, sides=8, twist=.2)
+    b.cyl(frame, (0, 0, .66), (0, 0, .78), 1.34, 1.3, sides=8, twist=.2, cap=False)
+    # tapering obsidian spire built from stacked faceted blocks
+    for i, (z, w, h, m) in enumerate([(.75, 2.35, 1.55, rock), (2.15, 1.95, 1.6, rock3), (3.6, 1.55, 1.55, rock), (5.0, 1.15, 1.35, rock2), (6.2, .8, .85, rock3)]):
+        b.box(m, (0, 0, z + h * .5), (w, w, h), rot=(0, 0, i * .06), bevel=.15)
+        b.box(obsid, (0, 0, z + .12), (w * 1.07, w * 1.07, .2), bevel=.06)
+    # four corner buttresses with glowing channels
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            b.bar(obsid, (sx * 1.18, sy * 1.18, .7), (sx * .5, sy * .5, 5.7), .22, .2)
+            b.box(rock3, (sx * 1.18, sy * 1.18, .62), (.42, .42, .4), bevel=.07)
+    for s in (-1, 1):
+        b.bar(lava, (0, s * .99, 1.0), (0, s * .56, 5.45), .075, .11)
+        b.bar(hot, (0, s * 1.0, 1.7), (0, s * .7, 4.65), .035, .06)
+    # glowing front rune mask (front = Blender -Y = game +Z)
+    b.box(obsid, (0, -.99, 3.45), (1.25, .16, .95), bevel=.1)
+    for s in (-1, 1):
+        b.box(hot, (s * .3, -1.09, 3.58), (.42, .06, .12), rot=(0, -s * .3, 0), bevel=.02)
+        b.box(yel, (s * .3, -1.125, 3.58), (.2, .04, .06), rot=(0, -s * .3, 0))
+    b.box(lava, (0, -1.09, 3.2), (.52, .07, .15), bevel=.02); b.box(obsid, (0, -1.14, 3.2), (.2, .05, .16))
+    b.box(lava, (0, -.96, 2.05), (.32, .1, .72), rot=(0, math.pi / 4, 0), bevel=.03); b.box(hot, (0, -1.02, 2.05), (.15, .08, .34), rot=(0, math.pi / 4, 0), bevel=.02)
+    # floating obsidian shards around the crown
+    for k in range(5):
+        a = 2 * math.pi * k / 5 + .3; x, y = 1.55 * math.cos(a), 1.55 * math.sin(a)
+        b.box(obsid, (x, y, 6.9 + .28 * math.sin(k * 1.7)), (.34, .3, 1.15 + .25 * (k % 2)), rot=(.25 * math.sin(a), .25 * math.cos(a), a), bevel=.1)
+        b.box(lava, (x * .96, y * .96, 6.9 + .28 * math.sin(k * 1.7)), (.13, .12, .7), rot=(.25 * math.sin(a), .25 * math.cos(a), a), bevel=.04)
+    # crown brazier with layered low-poly flame
+    b.cyl(obsid, (0, 0, 6.8), (0, 0, 7.2), .55, .95, sides=8)
+    b.cyl(frame, (0, 0, 7.1), (0, 0, 7.3), 1.03, .95, sides=8)
+    b.ico(hot, (0, 0, 7.3), .72, sc=(1, 1, .28), sub=1)
+    for a in (.3, 2.3, 4.1): b.ico(obsid, (.56 * math.cos(a), .56 * math.sin(a), 7.3), .2, sub=1)
+    b.pyramid(lava, (0, 0, 7.25), .82, 1.55, sides=5, twist=.2)
+    b.pyramid(hot, (0, 0, 7.25), .62, 1.38, sides=5, twist=.85)
+    b.pyramid(yel, (.04, .02, 7.32), .38, 1.0, sides=5, twist=.3)
+    for a, r in [(.6, 1.0), (2.8, .8), (4.6, .9)]: b.ico(hot, (r * math.cos(a), r * math.sin(a), 8.9 + .2 * math.sin(a * 3)), .12, sub=1)
+    # hanging fire banners and side torches
+    for s in (-1, 1):
+        b.box(cloth, (s * 1.25, 0, 4.6), (.08, .58, 1.55), rot=(0, .06 * s, 0), bevel=.03)
+        b.box(yel, (s * 1.3, 0, 4.82), (.05, .26, .26), rot=(0, 0, math.pi / 4))
+        b.bar(iron, (s * 1.05, -.75, 3.6), (s * 1.5, -.9, 4.25), .07, .07)
+        b.cyl(iron, (s * 1.5, -.9, 4.1), (s * 1.5, -.9, 4.42), .2, .26, sides=7)
+        b.pyramid(hot, (s * 1.5, -.9, 4.4), .22, .46, sides=5, twist=.3)
+    # cracked rubble and glowing pool at the base
+    b.ico(lava, (0, -1.75, .08), .9, sc=(1.15, .6, .09), sub=1); b.ico(hot, (0, -1.85, .13), .45, sc=(1.2, .6, .08), sub=1)
+    for x, y, rad in [(1.35, -1.0, .45), (-1.3, -1.1, .4), (1.1, 1.2, .46), (-1.15, 1.15, .38)]:
+        b.ico(rock2 if rad > .42 else obsid, (x, y, .24), rad, sc=(1.2, 1, .75), sub=1, rot=(0, 0, x * 2))
+    return b.build(coll)
+
 # ---------------------------------------------------------------- orchestration
 ASSETS = [('cart', build_cart), ('wheel', build_wheel), ('character', build_character), ('ramp', build_ramp), ('crate', build_crate),
           ('cart_gold', build_cart_gold), ('cart_racing', build_cart_racing), ('cart_wood', build_cart_wood), ('cart_neon', build_cart_neon),
@@ -2095,7 +2330,8 @@ ASSETS = [('cart', build_cart), ('wheel', build_wheel), ('character', build_char
           ('pinegreen', build_pinegreen), ('castle', build_castle), ('waterfall', build_waterfall),
           ('cactus', build_cactus), ('desertrock', build_desertrock), ('desertisland', build_desertisland), ('mesaruins', build_mesaruins),
           ('sandcloud', build_sandcloud), ('tumbleweed', build_tumbleweed), ('sandcrate', build_sandcrate), ('deserttower', build_deserttower), ('desertarch', build_desertarch),
-          ('snowpine', build_snowpine), ('frostrock', build_frostrock), ('frozenwaterfall', build_frozenwaterfall), ('icepeak', build_icepeak), ('frosttower', build_frosttower)]
+          ('snowpine', build_snowpine), ('frostrock', build_frostrock), ('frozenwaterfall', build_frozenwaterfall), ('icepeak', build_icepeak), ('frosttower', build_frosttower),
+          ('volcanorock', build_volcanorock), ('lavafall', build_lavafall), ('lavariver', build_lavariver), ('volcano', build_volcano), ('magmatower', build_magmatower)]
 
 def export_glb(ob, path):
     for o in bpy.context.view_layer.objects: o.select_set(False)

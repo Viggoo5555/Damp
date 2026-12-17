@@ -95,6 +95,8 @@ console.log('Stage 2 checks passed');
   const models=fs.readFileSync('models.js','utf8');
   for(const kind of ['bigtree','rock','grass','bridgepost','tunnel','boostpad','cone','sign','tower','rampwood','wheel','cart','pinegreen','castle','waterfall']) assert(models.includes('"'+kind+'":"'),'GLB for '+kind+' is in models.js');
   for(const kind of ['cactus','desertrock','desertisland','mesaruins','sandcloud','tumbleweed','sandcrate','deserttower','desertarch']) assert(models.includes('"'+kind+'":"'),'desert GLB for '+kind+' is in models.js');
+  for(const kind of ['snowpine','frostrock','frozenwaterfall','icepeak','frosttower']) assert(models.includes('"'+kind+'":"'),'snowy GLB for '+kind+' is in models.js');
+  assert(lv[2].theme.frost&&lv[2].theme.cold&&lv[2].theme.island==='snowisland'&&lv[2].theme.tree==='pine'&&lv[2].name==='Snowy Summit','Snowy Summit world theme');
   assert(lv[0].theme.highlands&&lv[0].theme.pine==='pinegreen'&&lv[0].name==='Green Highlands','Green Highlands world theme');
   assert(lv[1].theme.desert&&lv[1].theme.island==='desertisland'&&lv[1].theme.tree==='cactus'&&lv[1].roll.some(r=>r.kind==='tumbleweed')&&lv[1].preview==='img/desert.jpg'&&lv[1].name==='Desert Rush','Desert Rush world theme');
   for(const l of lv){

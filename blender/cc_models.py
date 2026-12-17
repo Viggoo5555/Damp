@@ -1889,6 +1889,192 @@ def build_desertarch(coll):
         b.ico(dry, (x, y, .3), rad, sc=(1.2, 1, .5), sub=1)
     return b.build(coll)
 
+# ================================================================ SNOWY SUMMIT ASSETS
+FS, FS2, FICE, FICE2, FDEEP = '#f4f8fc', '#dceaf6', '#9fd6f2', '#c9edff', '#6fb8e6'
+
+# ---------------------------------------------------------------- TALL SNOW-COVERED PINE (origin on the ground)
+def build_snowpine(coll):
+    b = Mesh('snowpine'); rnd = random.Random(67)
+    trunk, bark = mat('#5d4a3f', .95), mat('#735c4d', .92)
+    g = [mat('#285f48', .86), mat('#2f7254', .86), mat('#388462', .86), mat('#439673', .84), mat('#4fa57e', .84)]
+    snow, snow2 = mat(FS, .9), mat(FS2, .9)
+    b.cyl(trunk, (0, 0, 0), (.04, .03, 1.5), .21, .13, sides=7)
+    for a in (.5, 2.6, 4.7): b.bar(trunk, (.02, .02, .25), (.42 * math.cos(a), .42 * math.sin(a), .02), .1, .08)
+    for i, (z, r, h) in enumerate([(.95, 1.26, 1.42), (1.72, 1.04, 1.34), (2.47, .82, 1.26), (3.17, .6, 1.16), (3.82, .37, .98)]):
+        b.pyramid(g[i], (0, 0, z), r, h, sides=7, twist=i * .55 + (i % 2) * .2, jit=.06, rnd=rnd)
+        k = .4
+        b.pyramid(snow if i % 2 else snow2, (0, 0, z + h * k - .03), r * (1 - k) * 1.06 + .035, h * (1 - k) + .08, sides=7, twist=i * .55 + (i % 2) * .2)
+        for j in range(3):
+            a = i * 1.3 + j * 2.1
+            b.ico(snow, (.68 * r * math.cos(a), .68 * r * math.sin(a), z + h * .42 + .5), .17 * r + .05, sc=(1.2, 1.1, .6), sub=1)
+    b.ico(snow, (0, 0, .09), .5, sc=(1, 1, .32), sub=1)
+    for i in range(3):
+        b.ico(bark, (.42 * math.cos(i * 2.1), .42 * math.sin(i * 2.1), .95 + i * .5), .09, sc=(1.2, .8, 1.3), sub=1)
+    return b.build(coll)
+
+# ---------------------------------------------------------------- SNOW-CAPPED FROST ROCK (origin on the ground)
+def build_frostrock(coll):
+    b = Mesh('frostrock')
+    r1, r2, r3 = mat('#6b7b94', .95), mat('#52617c', .95), mat('#93a4bd', .92)
+    snow, snow2 = mat(FS, .92), mat(FS2, .92); ice, ice2 = mat(FICE, .22), mat(FICE2, .18)
+    for m, pos, rad, sc, rot in [(r1, (-.5, .1, .5), .68, (1.2, 1.0, .85), (.15, .25, .1)),
+                                 (r2, (.55, -.15, .4), .56, (1.15, 1.1, .8), (.1, -.2, .4)),
+                                 (r3, (.15, .5, .34), .44, (1.15, 1, .8), (.25, .1, .2)),
+                                 (r2, (-.15, -.52, .24), .34, (1.1, 1, .72), (0, .3, .3))]:
+        b.ico(m, pos, rad, sc=sc, sub=1, rot=rot)
+    for pos, rad, sc, m in [((-.5, .1, .92), .38, (1.35, 1.08, .34), snow), ((.5, -.05, .72), .32, (1.25, 1.12, .3), snow2), ((.15, .5, .52), .24, (1.1, 1, .32), snow)]:
+        b.ico(m, pos, rad, sc=sc, sub=1)
+    for x, y, z, h in [(-.95, .45, .1, .85), (-.72, .63, .1, .5), (1.0, .42, .1, .7), (.82, -.55, .05, .52)]:
+        b.cyl(ice, (x, y, z), (x + .05, y, z + h), .11, .085, sides=6); b.pyramid(ice2, (x + .05, y, z + h), .085, .26, sides=6, twist=.2)
+    b.ico(snow2, (0, 0, .02), .95, sc=(1.25, 1.1, .2), sub=1)
+    return b.build(coll)
+
+# ---------------------------------------------------------------- FROZEN WATERFALL (origin at the top lip, ice falls down -Z)
+def build_frozenwaterfall(coll):
+    b = Mesh('frozenwaterfall'); rnd = random.Random(71)
+    rock, rock2, rock3 = mat('#6b7b94', .95), mat('#53627d', .95), mat('#8b9cb5', .93)
+    snow, snow2 = mat(FS, .92), mat(FS2, .92)
+    ice, ice2, deep, white = mat(FICE, .2, 0, .08, 'icefall'), mat(FICE2, .16, 0, .15, 'icefall'), mat(FDEEP, .24, 0, .06, 'icefall'), mat('#eefaff', .3, 0, .2, 'icefall')
+    # frozen cliff and surrounding rocks
+    b.box(rock, (0, 1.15, -2.55), (4.7, 1.75, 5.1), bevel=.3)
+    b.box(rock2, (-1.95, .5, -2.1), (1.35, 1.25, 4.2), rot=(.1, .08, .14), bevel=.2)
+    b.box(rock3, (2.0, .55, -2.3), (1.25, 1.2, 4.6), rot=(-.08, .08, -.12), bevel=.2)
+    b.ico(rock2, (0, .55, -5.2), 2.25, sc=(1.22, 1, .55), sub=1)
+    b.ico(rock, (-1.75, .35, -4.35), 1.05, sc=(1, 1.1, 1.1), sub=1)
+    b.ico(rock3, (1.82, .3, -4.15), .95, sc=(1, 1.05, 1.2), sub=1)
+    # snowy lip and top basin
+    b.box(rock3, (0, .65, .12), (5.0, 2.55, .44), bevel=.16)
+    b.box(snow, (0, .7, .38), (4.85, 2.3, .2), bevel=.1)
+    b.box(snow2, (0, 1.45, .4), (4.2, .9, .58), bevel=.2)
+    b.ico(snow, (-1.7, 1.1, .68), .58, sc=(1.2, 1, .55), sub=1); b.ico(snow2, (1.65, .7, .64), .44, sc=(1.3, .9, .5), sub=1)
+    b.box(ice2, (0, .2, .52), (3.05, 1.1, .12), bevel=.05)
+    # faceted frozen cascade with icicle columns and glassy ridges
+    for k in range(9):
+        t = k / 8; z = -.15 - t * 4.75; y = -.05 - .3 * t - .45 * t * t; w = 2.95 + t * .4
+        b.box(ice if k % 2 == 0 else deep, (0, y, z), (w, .2, .6), rot=(-.12 - .2 * t, 0, 0), bevel=.08)
+        b.box(ice2, (-w * .26, y - .12, z + .02), (.55, .07, .5), rot=(-.12 - .2 * t, 0, 0), bevel=.04)
+        b.box(white, (w * .22, y - .13, z - .01), (.38, .06, .46), rot=(-.12 - .2 * t, 0, 0), bevel=.04)
+        for s, x in [(-1, -w * .42), (1, w * .42)]:
+            a = (x, y + .04, z - .28); c = (x + rnd.uniform(-.12, .12), y - .02, z - .95 - rnd.uniform(0, .45))
+            b.cyl(ice2 if k % 2 else white, c, (a[0], a[1], a[2] + .35), .025, .13 + rnd.uniform(0, .04), sides=6)
+    b.box(ice2, (0, -.5, -.25), (3.2, .3, .3), bevel=.12)
+    for s in (-1, 1):
+        for j in range(3):
+            x = s * (1.5 + j * .25); zt = -.45 - j * .25
+            b.cyl(ice2, (x, -.35, zt - 1.1 - rnd.uniform(0, .5)), (x, -.35, zt + .25), .02, .12 + rnd.uniform(0, .05), sides=6)
+    # frozen splash pool, snow drifts and ice shards
+    b.ico(ice, (0, -1.25, -5.2), 2.0, sc=(1.35, 1.15, .34), sub=1)
+    b.ico(ice2, (0, -1.35, -5.05), 1.25, sc=(1.15, 1, .4), sub=1)
+    b.ico(snow, (-1.35, -1.75, -4.95), .78, sc=(1.2, .95, .55), sub=1); b.ico(snow2, (1.3, -1.72, -4.9), .7, sc=(1.15, .9, .55), sub=1)
+    b.ico(snow, (.4, -1.9, -4.72), .55, sc=(1.15, 1, .55), sub=1)
+    for x, y, z, h in [(-2.25, -1.1, -5.0, 1.3), (2.3, -1.25, -5.0, 1.0), (1.7, -2.0, -4.8, .7)]:
+        b.cyl(ice, (x, y, z), (x + .1, y, z + h), .19, .14, sides=6); b.pyramid(ice2, (x + .1, y, z + h), .14, .4, sides=6, twist=.2)
+    return b.build(coll)
+
+# ---------------------------------------------------------------- FLOATING ICE PEAK MOUNTAIN (origin at snow base centre)
+def build_icepeak(coll):
+    b = Mesh('icepeak'); rnd = random.Random(73)
+    rock, rock2, rock3 = mat('#4f5f7c', .95), mat('#667893', .95), mat('#3c4c69', .95)
+    snow, snow2, snow3 = mat(FS, .9), mat(FS2, .9), mat('#c7dbee', .9)
+    ice, ice2, deep = mat(FICE, .2, 0, .05, 'glacier'), mat(FICE2, .16, 0, .12, 'glacier'), mat(FDEEP, .24, 0, .04, 'glacier')
+    pine, pine2, trunk = mat('#285f48', .86), mat('#388462', .86), mat('#5d4a3f', .95)
+    # floating rock base with layered snow shoulder
+    b.cyl(rock3, (0, 0, -5.9), (0, 0, -4.2), 1.9, 4.6, sides=12, twist=.15)
+    b.cyl(rock, (0, 0, -4.2), (0, 0, -2.2), 4.7, 5.8, sides=12, twist=.25)
+    b.cyl(rock2, (0, 0, -2.2), (0, 0, -.8), 5.9, 6.25, sides=12, twist=.1)
+    b.cyl(snow2, (0, 0, -.8), (0, 0, -.35), 6.3, 6.35, sides=12, twist=.15)
+    b.cyl(snow, (0, 0, -.35), (0, 0, 0), 6.25, 6.0, sides=12, twist=.15)
+    for a, r, z0, z1, rad in [(.5, 3.6, -5.4, -3.6, .8), (2.6, 4.0, -4.8, -3.0, .9), (4.4, 3.5, -5.6, -3.8, .75), (5.7, 3.9, -4.6, -2.9, .85), (1.6, 2.7, -6.0, -4.6, .55)]:
+        b.cyl(rock3 if rad > .8 else rock2, (r * math.cos(a), r * math.sin(a), z0), (r * math.cos(a), r * math.sin(a), z1), .08, rad, sides=7, twist=a)
+    # helpers for snow-capped peaks
+    def peak(m1, x, y, z0, R, H, sides=7, twist=.2, cap=.46):
+        b.pyramid(m1, (x, y, z0), R, H * cap, sides=sides, twist=twist, jit=.08, rnd=rnd)
+        b.pyramid(snow2 if int(R * 10) % 2 else snow3, (x, y, z0 + H * cap * .68), R * .62, H * (1 - cap * .68), sides=sides, twist=twist, jit=.06, rnd=rnd)
+        b.pyramid(snow, (x + .1, y, z0 + H * (cap * .68 + (1 - cap * .68) * .72)), R * .3, H * (1 - cap * .68) * .32 + .4, sides=sides, twist=twist + .2)
+    # main massif with several jagged ridges
+    peak(rock2, -1.2, .3, -.1, 4.5, 11.4, 7, .15, .36)
+    peak(rock, 2.7, .7, -.1, 3.2, 8.4, 6, .65, .42)
+    peak(rock2, -3.8, -.1, -.1, 2.6, 6.5, 6, 1.1, .44)
+    peak(rock, .9, -2.7, -.1, 2.3, 5.0, 6, .4, .4)
+    peak(rock2, 2.2, 3.2, -.1, 2.4, 5.6, 6, .9, .44)
+    peak(rock, -1.8, -3.2, -.1, 2.2, 4.4, 6, 1.4, .42)
+    peak(rock3, -4.3, 2.6, -.1, 1.9, 4.0, 6, .3, .46)
+    # glacier tongue carved down the front face
+    for k in range(7):
+        t = k / 6; z = 3.15 - t * 3.0; y = -.3 - t * 2.3 - .4 * t * t; w = .55 + t * 1.55
+        b.box(ice if k % 2 == 0 else deep, (-.45 - t * .55, y, z), (w, .32, .62), rot=(.25 + t * .32, 0, .06), bevel=.1)
+        b.box(ice2, (-.55 - t * .55, y - .16, z + .05), (w * .42, .08, .5), rot=(.25 + t * .32, 0, .06), bevel=.04)
+        b.box(snow, (-.45 - t * .55 - w * .42, y, z), (.16, .28, .55), rot=(.25 + t * .32, 0, .06), bevel=.04)
+    b.ico(ice, (-1.25, -3.15, .15), 1.5, sc=(1.25, 1, .42), sub=1); b.ico(ice2, (-1.2, -3.2, .3), .85, sc=(1.2, 1, .35), sub=1)
+    for x, y, z, h in [(-2.8, -2.2, .2, 1.1), (-2.5, -2.5, .2, .65), (3.3, -1.9, .15, .8)]:
+        b.cyl(ice, (x, y, z), (x + .08, y, z + h), .17, .12, sides=6); b.pyramid(ice2, (x + .08, y, z + h), .12, .36, sides=6, twist=.2)
+    # snow ridges and little snow pines on the lower ledges
+    for x, y, sc in [(-4.3, -1.7, 1.05), (-3.5, -2.7, .8), (4.1, 1.9, 1.1), (4.7, .6, .85), (1.8, 3.9, .95), (-.4, 4.5, .8)]:
+        b.cyl(trunk, (x, y, .05), (x + .03, y, .85 * sc), .13 * sc, .09 * sc, sides=6)
+        for i, (zz, r, h) in enumerate([(.5, .78, .9), (1.0, .6, .82), (1.45, .4, .72)]):
+            b.pyramid(pine if i % 2 == 0 else pine2, (x, y, zz * sc), r * sc, h * sc, sides=6, twist=i * .5)
+            b.pyramid(snow, (x, y, (zz + h * .42) * sc), r * .58 * sc, h * .62 * sc, sides=6, twist=i * .5)
+        b.ico(snow2, (x, y, .08), .52 * sc, sc=(1, 1, .32), sub=1)
+    for x, y, rad in [(-2.4, 3.1, .6), (2.4, -3.2, .65), (.1, -4.1, .55), (-4.8, .4, .5), (1.2, 4.3, .5)]:
+        b.ico(snow2, (x, y, .22), rad, sc=(1.25, 1.05, .55), sub=1)
+    return b.build(coll)
+
+# ---------------------------------------------------------------- ALPINE SKI-LOOKOUT TOWER (origin on the ground)
+def build_frosttower(coll):
+    b = Mesh('frosttower')
+    stone, stone2, stone3 = mat('#7a88a1', .95), mat('#95a3ba', .92), mat('#5e6c86', .95)
+    wood, wood2, dwood = mat('#b98a63', .9), mat('#a37352', .9), mat('#6b4c3a', .92)
+    snow, snow2, ice, ice2 = mat(FS, .9), mat(FS2, .9), mat(FICE, .22), mat(FICE2, .18)
+    roof, roof2 = mat('#3d7fd6', .72), mat('#2c5fae', .75)
+    glass, gold, lamp = mat('#ffe08a', .3, 0, .85, 'warmwindow'), mat('#ffc928', .45, .35), mat('#ffd66b', .35, 0, 1.2, 'lamp')
+    # snowy stone footing
+    b.cyl(stone3, (0, 0, 0), (0, 0, .55), 2.25, 2.1, sides=8, twist=.18)
+    b.cyl(stone, (0, 0, .55), (0, 0, 1.05), 2.1, 1.98, sides=8, twist=.18)
+    for k in range(8):
+        a = .18 + k * math.pi / 4
+        b.ico(snow, (2.02 * math.cos(a), 2.02 * math.sin(a), 1.02), .44, sc=(1.1, 1.1, .42), sub=1)
+        b.ico(snow2, (2.1 * math.cos(a + .3), 2.1 * math.sin(a + .3), .22), .5, sc=(1.25, 1.05, .4), sub=1)
+        b.bar(dwood, (1.72 * math.cos(a), 1.72 * math.sin(a), 1.05), (1.35 * math.cos(a), 1.35 * math.sin(a), 4.55), .18, .17)
+    # timber tower body
+    b.cyl(wood, (0, 0, 1.05), (0, 0, 4.45), 1.68, 1.3, sides=8, twist=.18)
+    b.cyl(wood2, (0, 0, 1.7), (0, 0, 2.35), 1.6, 1.54, sides=8, twist=.18, cap=False)
+    for z, r in [(2.5, 1.52), (3.55, 1.4), (4.45, 1.33)]: b.cyl(dwood, (0, 0, z), (0, 0, z + .2), r + .06, r + .04, sides=8, twist=.18)
+    for k in range(4):
+        a = 2 * math.pi * k / 4 + .5; x, y = 1.38 * math.cos(a), 1.38 * math.sin(a); rot = (0, 0, a + math.pi / 2)
+        b.box(dwood, (x, y, 3.42), (.82, .18, 1.0), rot=rot, bevel=.04); b.box(glass, (x * 1.04, y * 1.04, 3.42), (.58, .08, .74), rot=rot, bevel=.03)
+        b.box(dwood, (x * 1.06, y * 1.06, 3.42), (.09, .14, .78), rot=rot); b.box(dwood, (x * 1.06, y * 1.06, 3.42), (.62, .14, .09), rot=rot)
+        b.box(snow, (x * 1.02, y * 1.02, 2.92), (.72, .26, .14), rot=rot, bevel=.05)
+    # wraparound balcony with snow drifts and icicles
+    b.cyl(dwood, (0, 0, 4.42), (0, 0, 4.65), 2.1, 2.04, sides=8, twist=.18)
+    b.cyl(wood, (0, 0, 4.65), (0, 0, 4.88), 2.05, 1.92, sides=8, twist=.18)
+    for k in range(8):
+        a = .18 + k * math.pi / 4
+        x, y = 1.98 * math.cos(a), 1.98 * math.sin(a)
+        b.cyl(dwood, (x, y, 4.72), (x, y, 5.58), .065, sides=5)
+        if k % 2 == 0: b.ico(snow2, (x * .92, y * .92, 4.83), .36, sc=(1.15, 1.05, .34), sub=1, rot=(0, 0, a))
+        if k % 2 == 1: b.cyl(ice2, (x * .98, y * .98, 4.0), (x * .98, y * .98, 4.52), .025, .09, sides=6)
+    b.cyl(dwood, (0, 0, 5.52), (0, 0, 5.68), 1.98, 1.95, sides=8, twist=.18, cap=False)
+    # steep alpine roof buried in snow
+    b.pyramid(roof, (0, 0, 4.86), 2.35, 2.8, sides=8, twist=.18)
+    b.pyramid(snow2, (0, 0, 5.95), 1.62, 2.35, sides=8, twist=.18)
+    b.pyramid(roof2, (0, 0, 7.62), .86, 1.45, sides=8, twist=.18)
+    b.pyramid(snow, (0, 0, 7.95), .62, 1.28, sides=8, twist=.18)
+    for k in range(6):
+        a = k * math.pi / 3 + .3; r = 1.9
+        b.ico(snow, (r * math.cos(a), r * math.sin(a), 5.22 + .1 * (k % 2)), .58, sc=(1.15, 1.05, .42), sub=1, rot=(0, 0, a))
+    b.cyl(gold, (0, 0, 9.1), (0, 0, 9.85), .065, .025, sides=5); b.ico(gold, (0, 0, 9.9), .14, sub=1)
+    b.box(roof, (.42, 0, 9.55), (.86, .05, .42), bevel=.02)
+    # door, lanterns and skis leaning by the entrance
+    b.box(dwood, (0, -1.58, 2.2), (.9, .18, 1.42), bevel=.05); b.box(wood2, (0, -1.68, 1.78), (.68, .1, 1.05), bevel=.03)
+    b.cyl(gold, (.2, -1.76, 1.78), (.2, -1.82, 1.78), .06, sides=7)
+    b.box(lamp, (.95, -1.5, 2.92), (.24, .24, .3), bevel=.02); b.box(dwood, (.95, -1.5, 3.12), (.32, .32, .1), bevel=.02)
+    for s, c in [(-1, '#e5322d'), (1, '#3ee0ff')]:
+        b.bar(mat(c, .5), (s * 1.42, -1.78, .58), (s * 1.28, -1.52, 3.35), .14, .045)
+        b.box(snow, (s * 1.34, -1.62, 1.7), (.18, .09, .1))
+    for x, y, rad in [(1.35, -1.05, .62), (-1.3, -1.15, .5), (1.1, 1.35, .56)]:
+        b.ico(snow2, (x, y, .24), rad, sc=(1.25, 1.05, .48), sub=1)
+    return b.build(coll)
+
 # ---------------------------------------------------------------- orchestration
 ASSETS = [('cart', build_cart), ('wheel', build_wheel), ('character', build_character), ('ramp', build_ramp), ('crate', build_crate),
           ('cart_gold', build_cart_gold), ('cart_racing', build_cart_racing), ('cart_wood', build_cart_wood), ('cart_neon', build_cart_neon),
@@ -1908,7 +2094,8 @@ ASSETS = [('cart', build_cart), ('wheel', build_wheel), ('character', build_char
           ('tower', build_tower), ('rampwood', build_rampwood),
           ('pinegreen', build_pinegreen), ('castle', build_castle), ('waterfall', build_waterfall),
           ('cactus', build_cactus), ('desertrock', build_desertrock), ('desertisland', build_desertisland), ('mesaruins', build_mesaruins),
-          ('sandcloud', build_sandcloud), ('tumbleweed', build_tumbleweed), ('sandcrate', build_sandcrate), ('deserttower', build_deserttower), ('desertarch', build_desertarch)]
+          ('sandcloud', build_sandcloud), ('tumbleweed', build_tumbleweed), ('sandcrate', build_sandcrate), ('deserttower', build_deserttower), ('desertarch', build_desertarch),
+          ('snowpine', build_snowpine), ('frostrock', build_frostrock), ('frozenwaterfall', build_frozenwaterfall), ('icepeak', build_icepeak), ('frosttower', build_frosttower)]
 
 def export_glb(ob, path):
     for o in bpy.context.view_layer.objects: o.select_set(False)

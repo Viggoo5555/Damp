@@ -208,13 +208,23 @@ body[data-mode="play"] #help{animation:helpFade 9s ease forwards}
 .garage-head-l{display:flex;align-items:center;gap:14px;min-width:0}
 .garage-title h2{font-size:clamp(30px,3.4vw,42px)}
 .garage-title p{margin:4px 0 0;font:800 10.5px/1.2 var(--body);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
-.garage-panel{position:relative;z-index:2;width:min(404px,36vw);flex:0 1 auto;max-height:calc(100dvh - 118px);display:flex;flex-direction:column;gap:12px;padding:14px;border-radius:24px;overflow:hidden;animation:riseIn .35s .05s ease both}
-.tabs{display:flex;gap:6px;padding:5px;border-radius:16px;background:rgba(4,10,24,.6);border:1px solid var(--line);flex:0 0 auto}
-.tab{flex:1;padding:10px 12px;border:0;border-radius:12px;background:transparent;color:#a9bce0;font:800 13px/1 var(--body);letter-spacing:.1em;text-transform:uppercase;cursor:pointer;transition:background .18s,color .18s,transform .15s,box-shadow .18s}
+.garage-panel{position:relative;z-index:2;width:min(436px,38vw);flex:0 1 auto;max-height:calc(100dvh - 106px);display:flex;flex-direction:column;gap:10px;padding:13px;border-radius:24px;overflow:hidden;animation:riseIn .35s .05s ease both}
+.tabs{display:flex;gap:5px;flex-wrap:wrap;padding:5px;border-radius:16px;background:rgba(4,10,24,.6);border:1px solid var(--line);flex:0 0 auto}
+.tab{flex:1 1 26%;padding:9px 6px;border:0;border-radius:11px;background:transparent;color:#a9bce0;font:800 11.5px/1 var(--body);letter-spacing:.07em;text-transform:uppercase;cursor:pointer;transition:background .18s,color .18s,transform .15s,box-shadow .18s}
+.item-grid-4{grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.item-grid-4 .item-card{padding:7px 3px 6px;gap:4px;border-radius:13px;font-size:10px}
+.item-grid-4 .item-card .swatch{width:30px;height:30px;border-width:2px}
+.item-grid-4 .item-card .tag{font-size:8px;letter-spacing:.04em}
+.item-grid-4 .item-card .badge{width:14px;height:14px;font-size:9px}
+.item-card.preview{border-color:var(--cyan);box-shadow:0 0 0 1px rgba(62,224,255,.55),0 0 22px rgba(62,224,255,.2),0 8px 18px rgba(0,0,0,.35)}
+.item-detail{padding:9px 12px 10px;border-radius:14px;background:rgba(5,12,28,.55);border:1px solid var(--line);font:700 11.5px/1.4 var(--body);color:#cfe0ff;flex:0 0 auto}
+.item-detail b{display:block;font:400 18px/1.05 var(--disp);letter-spacing:.02em;color:#fff;margin-bottom:3px}
+.item-detail small{display:block;margin-top:4px;font:800 9.5px/1.3 var(--body);letter-spacing:.07em;text-transform:uppercase;color:#ffd76a}
+.item-card .swatch.emoji{display:grid;place-items:center;font-size:20px;background:linear-gradient(180deg,#243f76,#12224a);color:#fff;border-color:rgba(255,255,255,.2)}
 .tab:hover{color:#fff}
 .tab.active{background:linear-gradient(180deg,#ffe15a,#ff9a1f);color:#2a1500;box-shadow:0 3px 0 #a64600,0 6px 14px rgba(0,0,0,.3)}
 .tab:active{transform:scale(.97)}
-.tab-body{display:flex;flex-direction:column;gap:10px;overflow:auto;padding:2px 2px 4px;min-height:0}
+.tab-body{display:flex;flex-direction:column;gap:10px;overflow:auto;padding:2px 3px 5px;min-height:0;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.25) transparent}
 .garage-sub{font:800 10px/1 var(--body);letter-spacing:.2em;text-transform:uppercase;color:#9fb3d9;margin-top:2px}
 .item-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .item-card{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 6px 9px;border-radius:16px;border:1px solid var(--line);background:linear-gradient(180deg,rgba(30,54,102,.72),rgba(10,22,48,.86));color:#fff;cursor:pointer;font:800 11px/1.15 var(--body);text-align:center;transition:transform .16s cubic-bezier(.2,.9,.3,1.3),border-color .16s,box-shadow .16s,background .16s;overflow:hidden}
@@ -604,14 +614,35 @@ body[data-mode="play"] #help{animation:helpFade 9s ease forwards}
   </header>
   <div class="garage-panel glass">
     <div class="tabs" role="tablist">
-      <button class="tab active" data-tab="style" role="tab" aria-selected="true">Style</button>
+      <button class="tab active" data-tab="carts" role="tab" aria-selected="true">Carts</button>
+      <button class="tab" data-tab="rider" role="tab" aria-selected="false">Rider</button>
+      <button class="tab" data-tab="wheels" role="tab" aria-selected="false">Wheels</button>
+      <button class="tab" data-tab="trails" role="tab" aria-selected="false">Trails</button>
       <button class="tab" data-tab="upgrades" role="tab" aria-selected="false">Upgrades</button>
     </div>
-    <div id="tabStyle" class="tab-body">
-      <div class="garage-sub">Cart paint</div>
-      <div id="paintList" class="item-grid"></div>
-      <div class="garage-sub">Rider</div>
-      <div id="charList" class="item-grid"></div>
+    <div id="tabCarts" class="tab-body">
+      <div class="garage-sub">Shopping carts · all cosmetic</div>
+      <div id="cartList" class="item-grid"></div>
+      <div id="cartInfo" class="item-detail"></div>
+    </div>
+    <div id="tabRider" class="tab-body" hidden>
+      <div class="garage-sub">Hoodie</div><div id="outfitList" class="item-grid item-grid-4"></div>
+      <div class="garage-sub">Trousers</div><div id="pantsList" class="item-grid item-grid-4"></div>
+      <div class="garage-sub">Shoes</div><div id="shoeList" class="item-grid item-grid-4"></div>
+      <div class="garage-sub">Hair style</div><div id="hairList" class="item-grid item-grid-4"></div>
+      <div class="garage-sub">Hair colour</div><div id="hairColorList" class="item-grid item-grid-4"></div>
+      <div class="garage-sub">Hat</div><div id="hatList" class="item-grid item-grid-4"></div>
+      <div class="garage-sub">Accessory</div><div id="accList" class="item-grid item-grid-4"></div>
+    </div>
+    <div id="tabWheels" class="tab-body" hidden>
+      <div class="garage-sub">Wheel design</div><div id="wheelDesignList" class="item-grid"></div>
+      <div class="garage-sub">Wheel colour</div><div id="wheelColorList" class="item-grid item-grid-4"></div>
+      <div class="garage-sub">Wheel material</div><div id="wheelMatList" class="item-grid item-grid-4"></div>
+    </div>
+    <div id="tabTrails" class="tab-body" hidden>
+      <div class="garage-sub">Cosmetic trails · no gameplay effect</div>
+      <div id="trailList" class="item-grid"></div>
+      <div id="trailInfo" class="item-detail"></div>
     </div>
     <div id="tabUpgrades" class="tab-body" hidden>
       <div id="upgradeList" class="up-list"></div>
@@ -987,8 +1018,9 @@ const gltf=new GLTFLoader(),loader={load(file,done,_,fail){
   if(d) gltf.parse(Uint8Array.from(atob(d),c=>c.charCodeAt(0)).buffer,'',done,fail);
   else gltf.load(file,done,undefined,fail);
 }};
-const SOFT=['tree','island','cloud','pine','snowisland','embertree','magmaisland','smokecloud','grass','coin'],modelCache={};
-const modelFor=kind=>modelCache[kind]??=new Promise(ok=>loader.load(kind+'.glb',g=>{g.scene.traverse(o=>o.castShadow=o.receiveShadow=!SOFT.includes(kind));ok(g.scene)},undefined,()=>ok(null)));
+const SOFT=['tree','island','cloud','pine','snowisland','embertree','magmaisland','smokecloud','grass','coin'],modelCache={},rawCache={};
+const modelFor=kind=>modelCache[kind]??=new Promise(ok=>loader.load(kind+'.glb',g=>{rawCache[kind]=g;g.scene.traverse(o=>o.castShadow=o.receiveShadow=!SOFT.includes(kind));ok(g.scene)},undefined,()=>ok(null)));
+const animFor=async kind=>{const m=await modelFor(kind);return m?rawCache[kind]:null};
 function prop(kind,x,y,z,w,h,d,c){
   const g=new THREE.Group();g.position.set(x,y,z);levelRoot.add(g);(props[kind]??=[]).push(g);
   if(w) box(w,h,d,c,0,0,0,g);
@@ -1303,13 +1335,12 @@ const BODY=[
 //END BODY
 const fallbackRider=new THREE.Group();fallbackRider.position.y=VIS_SHIFT;rider.add(fallbackRider);
 for(const [w,h,d,c,x,y,z,rx] of BODY) box(w,h,d,c,x,y,z,fallbackRider).rotation.x=rx;
-const wheelVisuals=WHEEL_DEFS.map(d=>{
+let wheelVisuals=WHEEL_DEFS.map(d=>{
   const pivot=new THREE.Group(),spin=new THREE.Group();pivot.add(spin);wheelRoot.add(pivot);
   const fbw=new THREE.Mesh(new THREE.CylinderGeometry(SUSP.radius,SUSP.radius,0.13,12),mat('#1b1d26'));fbw.rotation.z=Math.PI/2;fbw.castShadow=true;spin.add(fbw);
   return {pivot,spin};
 });
-for(const [file,group] of [['cart.glb',model],['character.glb',rider]]) loader.load(file,g=>{g.scene.traverse(o=>o.castShadow=true);g.scene.position.y=-RIDE;group.clear();group.add(g.scene);applyLook()},undefined,()=>{});
-modelFor('wheel').then(m=>{if(m)for(const w of wheelVisuals){w.spin.clear();const c=m.clone();c.traverse(o=>{if(o.isMesh)o.castShadow=true});w.spin.add(c)}applyLook()});
+let gameCartKey='',gameWheelKey='';
 const keys={};
 addEventListener('keydown',e=>{
   if(captureKey){e.preventDefault();e.stopPropagation();if(e.code==='Escape'){captureKey=null;renderKeys();return}setKey(captureKey,e.code);captureKey=null;renderKeys();uiSound('click');return}
@@ -1530,26 +1561,26 @@ addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b||b.disabled)return;
   if(captureKey&&!b.dataset.key){captureKey=null;renderKeys()}
   const tab=b.dataset.tab;
-  if(tab){uiSound('click');for(const t of document.querySelectorAll('#garage .tab')){const on=t.dataset.tab===tab;t.classList.toggle('active',on);t.setAttribute('aria-selected',on?'true':'false')}$('tabStyle').hidden=tab!=='style';$('tabUpgrades').hidden=tab!=='upgrades';return}
+  if(tab){uiSound('click');for(const t of document.querySelectorAll('#garage .tab')){const on=t.dataset.tab===tab;t.classList.toggle('active',on);t.setAttribute('aria-selected',on?'true':'false')}for(const n of ['Carts','Rider','Wheels','Trails','Upgrades']){const el=$('tab'+n);if(el)el.hidden=n.toLowerCase()!==tab}setLookPreview(null);return}
   const id=b.dataset.buy;
   if(id){
-    const isUp=id in UPGRADES,already=!isUp&&(save.color===id||save.char===id);
+    const isUp=id in UPGRADES,item=CATALOG[id],already=!isUp&&item&&equippedId(save,item.cat)===id;
     if(already){uiSound('click');return}
-    const wasOwned=save.owned.includes(id),prevLv=save[id]||0;
-    buy(save,id);
-    const bought=isUp?(save[id]||0)>prevLv:(!wasOwned&&save.owned.includes(id));
-    const equipped=isUp?bought:(save.color===id||save.char===id);
+    const wasOwned=item?save.owned.includes(id):false,prevLv=save[id]||0;
+    const ok=buy(save,id);
+    const bought=isUp?(save[id]||0)>prevLv:(ok&&!wasOwned);
+    const equipped=isUp?bought:(ok&&item&&equippedId(save,item.cat)===id);
     if(bought||equipped){
-      persist();render();applyLook();paintShow();grantAchievements({type:'buy'});
+      lookPreview=null;persist();render();applyLook();paintShow();grantAchievements({type:'buy'});
       if(isUp){uiSound('buy');bumpCoins();garageNote(UPGRADES[id]+' upgraded to level '+save[id]+'!')}
-      else if(bought){uiSound('buy');bumpCoins();garageNote(ITEMS[id].name+' unlocked and equipped!')}
-      else{uiSound('click');garageNote(ITEMS[id].name+' equipped')}
+      else if(bought){uiSound('buy');bumpCoins();garageNote(item.name+' unlocked and equipped!')}
+      else{uiSound('click');garageNote(item.name+' equipped')}
       const nb=document.querySelector('#garage [data-buy="'+id+'"]');
       if(nb){nb.classList.add('bought');try{nb.focus({preventScroll:true})}catch{}setTimeout(()=>nb.classList.remove('bought'),600)}
     }else{
       uiSound('error');
-      const need=isUp?20*((save[id]||0)+1)-save.coins:ITEMS[id].cost-save.coins;
-      garageNote('Need '+need+' more coin'+(need===1?'':'s')+' for '+(UPGRADES[id]||ITEMS[id].name)+'.',true);
+      const item=CATALOG[id],need=isUp?20*((save[id]||0)+1)-save.coins:(item?item.cost-save.coins:0);
+      garageNote('Need '+need+' more coin'+(need===1?'':'s')+' for '+(UPGRADES[id]||(item&&item.name)||'that item')+'.',true);
       const nb=document.querySelector('#garage [data-buy="'+id+'"]');if(nb){nb.classList.remove('cant');void nb.offsetWidth;nb.classList.add('cant')}
     }
     return;
@@ -1576,22 +1607,207 @@ addEventListener('pointerdown',e=>{
 });
 let lastHover=null;
 addEventListener('pointerover',e=>{const b=e.target.closest('button:not(:disabled)');if(b&&b!==lastHover){lastHover=b;uiSound('hover')}});
-addEventListener('pointerout',e=>{const b=e.target.closest('button');if(b&&b===lastHover&&!b.contains(e.relatedTarget))lastHover=null});
+addEventListener('pointerout',e=>{const b=e.target.closest('button');if(b&&b===lastHover&&!b.contains(e.relatedTarget))lastHover=null;
+  if(mode==='garage'){const c=e.target.closest&&e.target.closest('.item-card');if(c&&!c.contains(e.relatedTarget))setLookPreview(null)}
+});
+addEventListener('pointerover',e=>{if(mode!=='garage'||!e.target.closest)return;const c=e.target.closest('.item-card');if(c)setLookPreview(c.dataset.buy)});
+addEventListener('focusin',e=>{if(mode!=='garage'||!e.target.closest)return;const c=e.target.closest('.item-card');if(c)setLookPreview(c.dataset.buy)});
+addEventListener('focusout',e=>{if(mode==='garage'&&e.target.closest&&e.target.closest('.item-card'))setLookPreview(null)});
 //SHOP
-const ITEMS={steel:{name:'Steel cart',cost:0,cart:'#aeb4c2'},blue:{name:'Blue cart',cost:30,cart:'#3d9bf0'},gold:{name:'Gold cart',cost:60,cart:'#ffc928'},
-  red:{name:'Red hoodie',cost:0,kid:['#e5322d','#c4231f','#5a3320']},racer:{name:'Blue racer',cost:50,kid:['#2f6fe0','#2458b8','#23232b']},forest:{name:'Forest kid',cost:50,kid:['#3fae5a','#2f8a46','#e0b04a']}};
+const CATALOG={
+  steel:{cat:'cart',name:'Classic Metal',cost:0,kind:'cart',swatch:'#aeb4c2',horn:'classic',desc:'The original tin rocket. Light, loud and full of groceries.'},
+  blue:{cat:'cart',name:'Blue Classic',cost:30,kind:'cart',tint:'#3d9bf0',swatch:'#3d9bf0',horn:'classic',desc:'A fresh blue paint job on the classic metal cart.'},
+  gold:{cat:'cart',name:'Golden Cart',cost:60,kind:'cart_gold',swatch:'linear-gradient(135deg,#fff3a8,#ffc928 48%,#c97a00)',horn:'fanfare',desc:'Solid gold shine with star medallions. Pure style.'},
+  racing:{cat:'cart',name:'Racing Cart',cost:120,kind:'cart_racing',swatch:'#e5322d',horn:'zoom',desc:'Low splitter, big wing and race number 7. Built for the podium.'},
+  wood:{cat:'cart',name:'Wooden Cart',cost:150,kind:'cart_wood',swatch:'#b37640',horn:'creak',desc:'Hand-cut planks, iron bands and a rope-wrapped handle.'},
+  neon:{cat:'cart',name:'Neon Cart',cost:220,kind:'cart_neon',swatch:'linear-gradient(135deg,#3ee0ff,#ff3df2)',horn:'synth',desc:'Glowing trim and underglow straight from a synthwave night.'},
+  heavy:{cat:'cart',name:'Industrial Cart',cost:180,kind:'cart_heavy',swatch:'#f2b400',horn:'airhorn',desc:'Thick steel plates, hazard stripes and a warning beacon.'},
+  future:{cat:'cart',name:'Futuristic Cart',cost:300,kind:'cart_future',swatch:'linear-gradient(135deg,#f4f7ff,#4ce8ff)',horn:'warp',desc:'Thruster pods, hover fins and a clean white shell.'},
+  red:{cat:'outfit',name:'Red Hoodie',cost:0,hood:'#e5322d',hoodDark:'#c4231f',swatch:'#e5322d',desc:'The classic red hoodie.'},
+  racer:{cat:'outfit',name:'Blue Racer',cost:50,hood:'#2f6fe0',hoodDark:'#2458b8',swatch:'#2f6fe0',desc:'Cool blue team hoodie.'},
+  forest:{cat:'outfit',name:'Forest Kid',cost:50,hood:'#3fae5a',hoodDark:'#2f8a46',swatch:'#3fae5a',desc:'Fresh green hoodie for trail days.'},
+  sunset:{cat:'outfit',name:'Sunset Hoodie',cost:70,hood:'#ff7b2e',hoodDark:'#d9561b',swatch:'linear-gradient(135deg,#ff7b2e,#d9561b)',desc:'Warm sunset orange.'},
+  grape:{cat:'outfit',name:'Grape Hoodie',cost:70,hood:'#7c4dff',hoodDark:'#5a33c9',swatch:'#7c4dff',desc:'Bold purple street style.'},
+  mint:{cat:'outfit',name:'Mint Hoodie',cost:70,hood:'#36d6b0',hoodDark:'#22a58a',swatch:'#36d6b0',desc:'Cool mint fresh from the freezer.'},
+  midnight:{cat:'outfit',name:'Midnight Hoodie',cost:90,hood:'#1e2a4a',hoodDark:'#121a30',swatch:'#1e2a4a',desc:'Dark navy stealth mode.'},
+  pants_jeans:{cat:'pants',name:'Blue Jeans',cost:0,color:'#34507a',swatch:'#34507a',desc:'Trusty denim jeans.'},
+  pants_cargo:{cat:'pants',name:'Cargo Pants',cost:35,color:'#526b3a',swatch:'#526b3a',desc:'Green cargo trousers with room for snacks.'},
+  pants_crimson:{cat:'pants',name:'Crimson Pants',cost:45,color:'#8f2d3e',swatch:'#8f2d3e',desc:'Deep red trousers.'},
+  pants_charcoal:{cat:'pants',name:'Charcoal Pants',cost:45,color:'#2c303d',swatch:'#2c303d',desc:'Dark charcoal trousers.'},
+  pants_sky:{cat:'pants',name:'Sky Pants',cost:45,color:'#3d8bd6',swatch:'#3d8bd6',desc:'Bright sky blue trousers.'},
+  pants_violet:{cat:'pants',name:'Violet Pants',cost:55,color:'#6d4bb8',swatch:'#6d4bb8',desc:'Violet trousers with attitude.'},
+  pants_sand:{cat:'pants',name:'Sand Pants',cost:35,color:'#c9a56b',swatch:'#c9a56b',desc:'Light sand trousers.'},
+  shoe_sneakers:{cat:'shoes',name:'Sneakers',cost:0,color:'#f7efe0',swatch:'#f7efe0',desc:'Clean cream sneakers.'},
+  shoe_runners:{cat:'shoes',name:'Orange Runners',cost:30,color:'#ff8a1f',swatch:'#ff8a1f',desc:'Bright orange running shoes.'},
+  shoe_boots:{cat:'shoes',name:'Work Boots',cost:40,color:'#6b4226',swatch:'#6b4226',desc:'Sturdy brown boots.'},
+  shoe_neon:{cat:'shoes',name:'Neon Kicks',cost:50,color:'#3ee0ff',swatch:'#3ee0ff',desc:'Electric cyan sneakers.'},
+  shoe_gold:{cat:'shoes',name:'Gold Kicks',cost:60,color:'#ffc928',swatch:'#ffc928',desc:'Shiny gold sneakers.'},
+  shoe_shadow:{cat:'shoes',name:'Shadow Kicks',cost:40,color:'#2b2f3a',swatch:'#2b2f3a',desc:'All-black stealth sneakers.'},
+  hair_short:{cat:'hair',name:'Short Cut',cost:0,kind:null,swatch:'#5a3320',desc:'The original messy short hair.'},
+  hair_spiky:{cat:'hair',name:'Spiky',cost:30,kind:'hair_spiky',swatch:'linear-gradient(135deg,#5a3320,#8a5a35)',desc:'Big spikes with maximum volume.'},
+  hair_long:{cat:'hair',name:'Long Locks',cost:40,kind:'hair_long',swatch:'linear-gradient(135deg,#5a3320,#3d2417)',desc:'Long flowing hair down to the shoulders.'},
+  hair_mohawk:{cat:'hair',name:'Mohawk',cost:50,kind:'hair_mohawk',swatch:'linear-gradient(135deg,#3d2417,#8a5a35)',desc:'A tall crest for maximum speed style.'},
+  hair_bun:{cat:'hair',name:'Top Bun',cost:40,kind:'hair_bun',swatch:'linear-gradient(135deg,#5a3320,#ffd23e)',desc:'Neat top bun with a yellow tie.'},
+  hc_chestnut:{cat:'hairColor',name:'Chestnut',cost:0,color:'#5a3320',swatch:'#5a3320',desc:'Classic chestnut brown.'},
+  hc_black:{cat:'hairColor',name:'Jet Black',cost:20,color:'#221b18',swatch:'#221b18',desc:'Jet black hair.'},
+  hc_blonde:{cat:'hairColor',name:'Blonde',cost:30,color:'#f0c36a',swatch:'#f0c36a',desc:'Sunny blonde hair.'},
+  hc_red:{cat:'hairColor',name:'Copper Red',cost:30,color:'#b84a2b',swatch:'#b84a2b',desc:'Copper red hair.'},
+  hc_blue:{cat:'hairColor',name:'Electric Blue',cost:40,color:'#3f7fff',swatch:'#3f7fff',desc:'Electric blue hair.'},
+  hc_pink:{cat:'hairColor',name:'Bubblegum',cost:40,color:'#ff6fb5',swatch:'#ff6fb5',desc:'Bubblegum pink hair.'},
+  hc_mint:{cat:'hairColor',name:'Mint Green',cost:45,color:'#54e0c0',swatch:'#54e0c0',desc:'Fresh mint green hair.'},
+  hat_none:{cat:'hat',name:'No Hat',cost:0,kind:null,swatch:'linear-gradient(135deg,#33456e,#1c2744)',desc:'Show off your hairstyle.'},
+  hat_cap:{cat:'hat',name:'Orange Cap',cost:35,kind:'hat_cap',swatch:'#ff8a1f',desc:'A comfy orange cap with a dark brim.'},
+  hat_crown:{cat:'hat',name:'Royal Crown',cost:80,kind:'hat_crown',swatch:'linear-gradient(135deg,#fff3a8,#ffc928)',desc:'A sparkling gold crown with jewels.'},
+  hat_party:{cat:'hat',name:'Party Hat',cost:45,kind:'hat_party',swatch:'linear-gradient(135deg,#3ee0ff,#ff5d73)',desc:'Striped party cone with a fluffy pom-pom.'},
+  hat_propeller:{cat:'hat',name:'Propeller Cap',cost:70,kind:'hat_propeller',swatch:'linear-gradient(135deg,#3d9bf0,#ffd23e)',desc:'Blue cap with a spinning-looking propeller.'},
+  hat_beanie:{cat:'hat',name:'Pink Beanie',cost:40,kind:'hat_beanie',swatch:'#ff5d73',desc:'Cozy pink beanie with a cream cuff.'},
+  acc_none:{cat:'accessory',name:'No Extra',cost:0,kind:null,swatch:'linear-gradient(135deg,#33456e,#1c2744)',desc:'Keep it simple.'},
+  acc_shades:{cat:'accessory',name:'Cool Shades',cost:50,kind:'acc_shades',swatch:'linear-gradient(135deg,#38d6ff,#15171f)',desc:'Cyan mirrored sunglasses.'},
+  acc_scarf:{cat:'accessory',name:'Hero Scarf',cost:35,kind:'acc_scarf',swatch:'linear-gradient(135deg,#ff8a1f,#fff1d6)',desc:'An orange scarf that trails behind you.'},
+  acc_pack:{cat:'accessory',name:'Jet Pack',cost:45,kind:'acc_pack',swatch:'linear-gradient(135deg,#2a9df4,#ffd23e)',desc:'A tiny blue jet pack with glowing vents.'},
+  wd_standard:{cat:'wheelDesign',name:'Standard',cost:0,kind:'wheel',swatch:'#8a91a3',desc:'Chunky standard caster wheels.'},
+  wd_sport:{cat:'wheelDesign',name:'Sport',cost:45,kind:'wheel_sport',swatch:'linear-gradient(135deg,#8a91a3,#3b4254)',desc:'Slim tires with five split spokes.'},
+  wd_chunky:{cat:'wheelDesign',name:'Off-road',cost:55,kind:'wheel_chunky',swatch:'linear-gradient(135deg,#2d3140,#8a91a3)',desc:'Wide treads with deep-dish hubs.'},
+  wd_star:{cat:'wheelDesign',name:'Star',cost:75,kind:'wheel_star',swatch:'linear-gradient(135deg,#fff3a8,#8a91a3)',desc:'Bold star-shaped rims.'},
+  wc_steel:{cat:'wheelColor',name:'Steel',cost:0,color:'#aeb4c2',swatch:'#aeb4c2',desc:'Classic steel finish.'},
+  wc_gold:{cat:'wheelColor',name:'Gold',cost:25,color:'#ffc928',swatch:'#ffc928',desc:'Bright gold rims.'},
+  wc_red:{cat:'wheelColor',name:'Red',cost:25,color:'#e5322d',swatch:'#e5322d',desc:'Bright red rims.'},
+  wc_cyan:{cat:'wheelColor',name:'Cyan',cost:35,color:'#3ee0ff',swatch:'#3ee0ff',desc:'Electric cyan rims.'},
+  wc_lime:{cat:'wheelColor',name:'Lime',cost:30,color:'#58e06b',swatch:'#58e06b',desc:'Fresh lime green rims.'},
+  wc_violet:{cat:'wheelColor',name:'Violet',cost:40,color:'#9a6bff',swatch:'#9a6bff',desc:'Bold violet rims.'},
+  wc_white:{cat:'wheelColor',name:'White',cost:30,color:'#f4f7ff',swatch:'#f4f7ff',desc:'Clean white rims.'},
+  wm_rubber:{cat:'wheelMaterial',name:'Matte Alloy',cost:0,rough:.55,metal:.3,swatch:'linear-gradient(135deg,#8f96a6,#5b6170)',desc:'Soft matte alloy finish.'},
+  wm_chrome:{cat:'wheelMaterial',name:'Chrome',cost:45,rough:.16,metal:.92,swatch:'linear-gradient(135deg,#ffffff,#8fa4c4,#e8f4ff)',desc:'Mirror-bright chrome.'},
+  wm_gold:{cat:'wheelMaterial',name:'Gold Plate',cost:60,rough:.24,metal:.85,swatch:'linear-gradient(135deg,#fff3a8,#e59a0c)',desc:'Rich gold plating.'},
+  wm_neon:{cat:'wheelMaterial',name:'Glow Alloy',cost:70,rough:.3,metal:.25,emissive:1.1,swatch:'linear-gradient(135deg,#3ee0ff,#ff3df2)',desc:'Rims glow in the chosen colour.'},
+  wm_matte:{cat:'wheelMaterial',name:'Matte Paint',cost:30,rough:.85,metal:.05,swatch:'linear-gradient(135deg,#66708a,#2a3040)',desc:'Flat matte paint finish.'},
+  trail_none:{cat:'trail',name:'No Trail',cost:0,mode:null,swatch:'linear-gradient(135deg,#33456e,#1c2744)',desc:'No trail behind the cart.'},
+  trail_blue:{cat:'trail',name:'Blue Sparks',cost:40,mode:'blue',palette:['#3ea8ff','#6fe4ff','#d6f6ff'],swatch:'linear-gradient(135deg,#3ea8ff,#d6f6ff)',desc:'Streaming blue sparks.'},
+  trail_gold:{cat:'trail',name:'Gold Sparkles',cost:60,mode:'gold',palette:['#ffd23e','#fff3a8','#ff9a1f'],swatch:'linear-gradient(135deg,#ffd23e,#ff9a1f)',desc:'Twinkling golden sparkles.'},
+  trail_rainbow:{cat:'trail',name:'Rainbow Trail',cost:90,mode:'rainbow',palette:['#ff4d4d','#ffb02e','#ffe94a','#49e06b','#3ea8ff','#b06bff'],swatch:'linear-gradient(135deg,#ff4d4d,#ffe94a 35%,#49e06b 55%,#3ea8ff 75%,#b06bff)',desc:'A cycling rainbow ribbon of light.'},
+  trail_smoke:{cat:'trail',name:'Smoke Puff',cost:45,mode:'smoke',palette:['#d7e0f2','#a8b6d2','#f1f5ff'],swatch:'linear-gradient(135deg,#8d99b3,#f1f5ff)',desc:'Puffs of grey smoke.'},
+  trail_neon:{cat:'trail',name:'Neon Comet',cost:80,mode:'neon',palette:['#ff3df2','#3ee0ff','#ffffff'],swatch:'linear-gradient(135deg,#ff3df2,#3ee0ff)',desc:'Fast neon streaks of pink and cyan.'}
+};
+const CAT_FIELDS={cart:'cart',outfit:'outfit',pants:'pants',shoes:'shoes',hair:'hair',hairColor:'hairColor',hat:'hat',accessory:'accessory',trail:'trail'};
+const CAT_WHEEL_FIELDS={wheelColor:'color',wheelDesign:'design',wheelMaterial:'material'};
+const CAT_DEFAULTS={cart:'steel',outfit:'red',pants:'pants_jeans',shoes:'shoe_sneakers',hair:'hair_short',hairColor:'hc_chestnut',hat:'hat_none',accessory:'acc_none',trail:'trail_none',wheelDesign:'wd_standard',wheelColor:'wc_steel',wheelMaterial:'wm_rubber'};
 const UPGRADES={speed:'Speed',grip:'Handling',stab:'Stability'};
+function equippedId(save,cat){if(CAT_WHEEL_FIELDS[cat])return ((save&&save.wheels)||{})[CAT_WHEEL_FIELDS[cat]];return save&&save[CAT_FIELDS[cat]]}
+function equip(save,id){const it=CATALOG[id];if(!it)return;if(CAT_WHEEL_FIELDS[it.cat]){if(!save.wheels)save.wheels={};save.wheels[CAT_WHEEL_FIELDS[it.cat]]=id}else{save[CAT_FIELDS[it.cat]]=id;if(it.cat==='cart')save.color=id;if(it.cat==='outfit')save.char=id}}
 function buy(save,id){
   if(id in UPGRADES){const l=save[id]||0,cost=20*(l+1);if(l<3&&save.coins>=cost){save.coins-=cost;save[id]=l+1}return}
-  const item=ITEMS[id];if(!item)return;
-  if(!save.owned.includes(id)){if(save.coins<item.cost)return;save.coins-=item.cost;save.owned.push(id)}
-  save[item.cart?'color':'char']=id;
+  const item=CATALOG[id];if(!item)return false;
+  if(!Array.isArray(save.owned))save.owned=[];
+  if(!save.owned.includes(id)){if((save.coins||0)<item.cost)return false;save.coins-=item.cost;save.owned.push(id)}
+  equip(save,id);return true;
+}
+function sanitizeLook(save){
+  if(!save.wheels||typeof save.wheels!=='object')save.wheels={};
+  for(const [cat,def] of Object.entries(CAT_DEFAULTS)){
+    const id=equippedId(save,cat);
+    if(!CATALOG[id]||CATALOG[id].cat!==cat||!save.owned.includes(id)){
+      if(CATALOG[id]&&CATALOG[id].cat===cat&&!save.owned.includes(id)){equip(save,CATALOG[id].cost===0?def:id)}else equip(save,def);
+    }
+    const now=equippedId(save,cat);if(!save.owned.includes(now))save.owned.push(now);
+  }
+  save.color=save.cart;save.char=save.outfit;
+}
+function resolveLook(previewId,base=save){
+  const pv=previewId&&CATALOG[previewId]?CATALOG[previewId]:null;
+  const pick=cat=>pv&&pv.cat===cat?previewId:equippedId(base,cat);
+  const cart=CATALOG[pick('cart')]||CATALOG.steel,outfit=CATALOG[pick('outfit')]||CATALOG.red,pants=CATALOG[pick('pants')]||CATALOG.pants_jeans,shoes=CATALOG[pick('shoes')]||CATALOG.shoe_sneakers;
+  const hair=CATALOG[pick('hair')]||CATALOG.hair_short,hc=CATALOG[pick('hairColor')]||CATALOG.hc_chestnut,hat=CATALOG[pick('hat')]||CATALOG.hat_none,acc=CATALOG[pick('accessory')]||CATALOG.acc_none,tr=CATALOG[pick('trail')]||CATALOG.trail_none;
+  const wd=CATALOG[pick('wheelDesign')]||CATALOG.wd_standard,wc=CATALOG[pick('wheelColor')]||CATALOG.wc_steel,wm=CATALOG[pick('wheelMaterial')]||CATALOG.wm_rubber;
+  return {cartId:pick('cart')||'steel',cartKind:cart.kind||'cart',cartTint:cart.tint||null,horn:cart.horn||'classic',hood:outfit.hood,hoodDark:outfit.hoodDark,pants:pants.color,shoes:shoes.color,hairColor:hc.color,hairKind:hair.kind||null,hatKind:hat.kind||null,accKind:acc.kind||null,wheelDesign:wd.kind||'wheel',wheelColor:wc.color||'#aeb4c2',wheelRough:wm.rough??.55,wheelMetal:wm.metal??.3,wheelGlow:wm.emissive||0,trail:tr.mode||null,trailPalette:tr.palette||[]};
 }
 //END SHOP
-function applyLook(){
-  const k=(ITEMS[save.char]||ITEMS.red).kid,cc=(ITEMS[save.color]||ITEMS.steel).cart;
-  for(const [group,map] of [[model,{'#aeb4c2':cc}],[wheelRoot,{'#aeb4c2':cc}],[rider,{'#e5322d':k[0],'#c4231f':k[1],'#5a3320':k[2]}]])
-    group.traverse(o=>{const c=o.isMesh&&map[o.material.name.slice(2,9)];if(c)o.material.color.set(c)});
+sanitizeLook(save);
+// ---------- cosmetic look pipeline: cart, rider, wheels, display slots ----------
+let lookPreview=null,lastLook=null,gameCartToken=0,gameWheelToken=0;
+const riderSlots={game:{name:'game',group:rider,yOff:-RIDE,built:false,loading:false,cos:[],cosKey:'',cosToken:0,look:null}};
+function paintCartGroup(group,look){
+  const map={};if(look&&look.cartTint)map['#aeb4c2']=look.cartTint;
+  group.traverse(o=>{if(!o.isMesh||!o.material||!o.material.name)return;const hex=o.material.name.slice(2,9).toLowerCase(),c=map[hex];if(!c)return;if(!o.userData.ownMat){o.material=o.material.clone();o.userData.ownMat=true}o.material.color.set(c)});
+}
+function paintWheelGroup(group,look){
+  group.traverse(o=>{
+    if(!o.isMesh||!o.material||!o.material.name||o.material.name.slice(2,9).toLowerCase()!=='#aeb4c2')return;
+    if(!o.userData.ownMat){o.material=o.material.clone();o.userData.ownMat=true}
+    const m=o.material;m.color.set(look.wheelColor);m.roughness=look.wheelRough;m.metalness=look.wheelMetal;
+    if(look.wheelGlow){m.emissive.set(look.wheelColor);m.emissiveIntensity=look.wheelGlow}else{m.emissive.set('#000000');m.emissiveIntensity=0}
+  });
+}
+function paintRiderGroup(group,look){
+  const map={'#e5322d':look.hood,'#c4231f':look.hoodDark,'#5a3320':look.hairColor,'#34507a':look.pants,'#f7efe0':look.shoes};
+  group.traverse(o=>{if(!o.isMesh||!o.material||!o.material.name)return;const hex=o.material.name.slice(2,9).toLowerCase(),c=map[hex];if(!c)return;if(!o.userData.ownMat){o.material=o.material.clone();o.userData.ownMat=true}o.material.color.set(c)});
+}
+function ensureRiderSlot(slot,look){
+  slot.look=look;
+  if(!slot.built){
+    if(slot.loading)return;slot.loading=true;
+    modelFor('character').then(m=>{
+      slot.loading=false;if(!m)return;slot.built=true;slot.group.clear();
+      const c=m.clone(true);c.traverse(o=>{if(o.isMesh)o.castShadow=true});c.position.y=slot.yOff;slot.group.add(c);
+      slot.cos=[];slot.cosKey='__fresh';ensureRiderSlot(slot,slot.look||look);
+    });
+    return;
+  }
+  paintRiderGroup(slot.group,look);
+  const ck=[look.hairKind||'',look.hatKind||'',look.accKind||''].join('|');
+  if(slot.cosKey===ck)return;slot.cosKey=ck;const token=++slot.cosToken;
+  for(const c of slot.cos){if(c.parent)c.parent.remove(c)}slot.cos=[];
+  const kinds=[look.hairKind,look.hatKind,look.accKind].filter(Boolean);
+  if(!kinds.length)return;
+  Promise.all(kinds.map(k=>modelFor(k))).then(ms=>{
+    if(token!==slot.cosToken||!slot.built)return;
+    let added=false;
+    for(const m of ms){if(!m)continue;const c=m.clone(true);c.traverse(o=>{if(o.isMesh)o.castShadow=true});c.position.y=slot.yOff;slot.group.add(c);slot.cos.push(c);added=true}
+    if(added&&slot.look)paintRiderGroup(slot.group,slot.look);
+  });
+}
+function ensureGameplayCart(look){
+  const key=look.cartKind+'|'+(look.cartTint||'');
+  if(gameCartKey===key){paintCartGroup(model,look);return}
+  gameCartKey=key;const token=++gameCartToken;
+  modelFor(look.cartKind).then(m=>{
+    if(token!==gameCartToken||!m)return;
+    model.clear();const c=m.clone(true);c.traverse(o=>{if(o.isMesh)o.castShadow=true});c.position.y=-RIDE;model.add(c);paintCartGroup(c,look);
+  });
+}
+function buildGameplayWheels(m,look){
+  wheelRoot.clear();wheelVisuals=WHEEL_DEFS.map(d=>{
+    const pivot=new THREE.Group(),spin=new THREE.Group();pivot.add(spin);wheelRoot.add(pivot);
+    if(m){const c=m.clone(true);c.traverse(o=>{if(o.isMesh)o.castShadow=true});spin.add(c)}
+    else{const fbw=new THREE.Mesh(new THREE.CylinderGeometry(SUSP.radius,SUSP.radius,0.13,12),mat('#1b1d26'));fbw.rotation.z=Math.PI/2;fbw.castShadow=true;spin.add(fbw)}
+    paintWheelGroup(spin,look);return {pivot,spin};
+  });
+}
+function ensureGameplayWheels(look){
+  if(gameWheelKey===look.wheelDesign){for(const v of wheelVisuals)paintWheelGroup(v.spin,look);return}
+  gameWheelKey=look.wheelDesign;const token=++gameWheelToken;
+  modelFor(look.wheelDesign).then(m=>{if(token!==gameWheelToken||!m)return;buildGameplayWheels(m,look)});
+}
+function applyLook(previewId){
+  if(previewId===undefined){lookPreview=null;previewId=null}
+  const look=resolveLook(previewId);lastLook=look;
+  ensureGameplayCart(look);ensureGameplayWheels(look);ensureRiderSlot(riderSlots.game,look);
+  return look;
+}
+function updateGarageInfo(previewId){
+  const pv=previewId&&CATALOG[previewId]?CATALOG[previewId]:null;
+  const info=(elId,cat)=>{
+    const el=$(elId);if(!el)return;const id=pv&&pv.cat===cat?previewId:equippedId(save,cat),it=CATALOG[id]||CATALOG[CAT_DEFAULTS[cat]],owned=(save.owned||[]).includes(id);
+    el.innerHTML='<b>'+it.name+(pv&&pv.cat===cat?' · preview':'')+'</b>'+it.desc+'<small>'+(owned?'Owned · cosmetic only':'Costs '+it.cost+' coins · cosmetic only')+'</small>';
+  };
+  info('cartInfo','cart');info('trailInfo','trail');
+}
+function setLookPreview(id){
+  if(mode!=='garage')return;
+  if(id&&(!CATALOG[id]||!CATALOG[id].cat))id=null;
+  if(lookPreview===id)return;lookPreview=id;
+  applyLook(lookPreview);paintShow(lookPreview);updateGarageInfo(lookPreview);
+  for(const el of document.querySelectorAll('#garage .item-card.preview'))el.classList.remove('preview');
+  if(id){const el=document.querySelector('#garage .item-card[data-buy="'+id+'"]');if(el)el.classList.add('preview')}
 }
 let noteTimer;
 function garageNote(t,bad){
@@ -1604,15 +1820,17 @@ const UP_META={
   grip:{ico:'<path d="M12 3a9 9 0 1 0 9 9M12 7v5l3 2" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',desc:'+10% steering response per level',eff:l=>'+'+Math.round(l*10)+'% handling'},
   stab:{ico:'<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><path d="M8.5 12l2.5 2.5 4.5-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',desc:'+14% roll stability per level',eff:l=>'+'+Math.round(l*14)+'% stability'}
 };
+const GARAGE_GROUPS=[['cartList','cart'],['outfitList','outfit'],['pantsList','pants'],['shoeList','shoes'],['hairList','hair'],['hairColorList','hairColor'],['hatList','hat'],['accList','accessory'],['wheelDesignList','wheelDesign'],['wheelColorList','wheelColor'],['wheelMatList','wheelMaterial'],['trailList','trail']];
 function renderGarage(){
+  lookPreview=null;
   const card=id=>{
-    const it=ITEMS[id],isCart=!!it.cart,cur=isCart?save.color:save.char,has=save.owned.includes(id),active=cur===id,cost=it.cost;
-    const sw=isCart?it.cart:it.kid[0],tag=active?'Equipped':has?'Equip':cost+' coins';
-    const cls='item-card'+(active?' active':'')+(!has?' locked':'')+(!has&&save.coins<cost?' cant':'');
-    return '<button class="'+cls+'" data-buy="'+id+'" title="'+it.name+'">'+(active?'<span class="badge">✓</span>':'')+'<span class="swatch" style="--sw:'+sw+'"></span><span class="nm">'+it.name+'</span><span class="tag'+(has&&!active?' use':'')+'">'+tag+'</span></button>';
+    const it=CATALOG[id],has=(save.owned||[]).includes(id),active=equippedId(save,it.cat)===id,cost=it.cost;
+    const tag=active?'Equipped':has?'Equip':cost?cost+' coins':'Free';
+    const cls='item-card item-'+it.cat+(active?' active':'')+(!has?' locked':'')+(!has&&save.coins<cost?' cant':'');
+    return '<button class="'+cls+'" data-buy="'+id+'" data-cat="'+it.cat+'" title="'+it.name+' · '+it.desc+'">'+(active?'<span class="badge">✓</span>':'')+'<span class="swatch" style="--sw:'+it.swatch+'"></span><span class="nm">'+it.name+'</span><span class="tag'+(has&&!active?' use':'')+'">'+tag+'</span></button>';
   };
-  $('paintList').innerHTML=Object.keys(ITEMS).filter(id=>ITEMS[id].cart).map(card).join('');
-  $('charList').innerHTML=Object.keys(ITEMS).filter(id=>ITEMS[id].kid).map(card).join('');
+  for(const [elId,cat] of GARAGE_GROUPS){const el=$(elId);if(el)el.innerHTML=Object.keys(CATALOG).filter(id=>CATALOG[id].cat===cat).map(card).join('')}
+  updateGarageInfo();
   $('upgradeList').innerHTML=Object.keys(UPGRADES).map(id=>{
     const l=save[id]||0,max=l>=3,cost=20*(l+1),cant=!max&&save.coins<cost,u=UP_META[id];
     const cur=Math.round(l/3*100),nxt=max?cur:Math.round((l+1)/3*100);
@@ -1930,7 +2148,7 @@ const showStage=new THREE.Group();showRoot.add(showStage);
 const showCart=new THREE.Group();showCart.position.y=.06;showStage.add(showCart);
 const showWheels=[],showCoins=new THREE.Group();showStage.add(showCoins);
 const showClouds=[];
-let showYaw=.55,showPaintId='',showDragging=false,showDragVel=0,showIdle=0;
+let showYaw=.55,showLookKey='',showLookToken=0,showLook=null,showRiderSlot=null,showDragging=false,showDragVel=0,showIdle=0;
 {
   const g=$('garage');let dragId=null,lastX=0;
   g.addEventListener('pointerdown',e=>{
@@ -1948,26 +2166,78 @@ let showYaw=.55,showPaintId='',showDragging=false,showDragVel=0,showIdle=0;
 }
 const showPointer={x:0,y:0};
 addEventListener('pointermove',e=>{showPointer.x=(e.clientX/innerWidth-.5)*2;showPointer.y=-(e.clientY/innerHeight-.5)*2});
-function paintShow(){
-  const key=save.color+'|'+save.char;if(key===showPaintId)return;showPaintId=key;
-  const cartHex=(ITEMS[save.color]||ITEMS.steel).cart,kid=(ITEMS[save.char]||ITEMS.red).kid;
-  const map={'#aeb4c2':cartHex,'#e5322d':kid[0],'#c4231f':kid[1],'#5a3320':kid[2]};
-  showCart.traverse(o=>{
-    if(!o.isMesh||!o.material||!o.material.name)return;
-    const c=map[o.material.name.slice(2,9)];if(!c)return;
-    if(!o.userData.ownMat){o.material=o.material.clone();o.userData.ownMat=true}
-    o.material.color.set(c);
+function paintShow(previewId){
+  if(previewId===undefined)previewId=null;
+  const look=resolveLook(previewId),key=JSON.stringify(look);
+  if(key===showLookKey&&showCart.children.length)return;showLookKey=key;showLook=look;
+  const token=++showLookToken;showRiderSlot=null;
+  Promise.all([modelFor(look.cartKind),modelFor(look.wheelDesign)]).then(([cartM,wheelM])=>{
+    if(token!==showLookToken||!cartM)return;
+    showCart.clear();showWheels.length=0;
+    const body=cartM.clone(true);body.traverse(o=>{if(o.isMesh)o.castShadow=true});showCart.add(body);paintCartGroup(body,look);
+    if(wheelM)for(const d of WHEEL_DEFS){const w=wheelM.clone(true);w.traverse(o=>{if(o.isMesh)o.castShadow=true});w.position.set(d.x,SUSP.radius,d.z);showCart.add(w);showWheels.push(w);paintWheelGroup(w,look)}
+    const grp=new THREE.Group();showCart.add(grp);
+    const slot={name:'show',group:grp,yOff:0,built:false,loading:false,cos:[],cosKey:'',cosToken:0,look:null};
+    showRiderSlot=slot;ensureRiderSlot(slot,look);
   });
 }
-Promise.all([modelFor('cart'),modelFor('character'),modelFor('wheel')]).then(([cartM,charM,wheelM])=>{
-  if(!cartM)return;
-  const body=cartM.clone(true);body.traverse(o=>{if(o.isMesh)o.castShadow=true});showCart.add(body);
-  if(charM){const rider=charM.clone(true);rider.traverse(o=>{if(o.isMesh)o.castShadow=true});showCart.add(rider)}
-  if(wheelM)for(const d of WHEEL_DEFS){const w=wheelM.clone(true);w.traverse(o=>{if(o.isMesh)o.castShadow=true});w.position.set(d.x,SUSP.radius,d.z);showCart.add(w);showWheels.push(w)}
-  showPaintId='';paintShow();
-});
 modelFor('coin').then(m=>{if(!m)return;for(let i=0;i<7;i++){const c=m.clone(true);c.traverse(o=>{if(o.isMesh)o.castShadow=true});showCoins.add(c)}});
 modelFor('cloud').then(m=>{if(!m)return;[[5.4,1.4,-15,1.05],[-5.8,.4,-17,1.25],[1.4,3.4,-21,.95]].forEach(([x,y,z,s],i)=>{const c=m.clone(true);c.position.set(x,y,z);c.scale.setScalar(s);c.traverse(o=>{if(o.isMesh){o.material=o.material.clone();o.material.color.set('#ffd3bd')}});c.userData={x,y,z,ph:i*1.7};showStage.add(c);showClouds.push(c)})});
+// ---------- cosmetic particle trails (purely visual) ----------
+function makeTrailSystem(max,parent){
+  const pos=new Float32Array(max*3).fill(-9999),col=new Float32Array(max*3),geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.BufferAttribute(pos,3));geo.setAttribute('color',new THREE.BufferAttribute(col,3));
+  const pm=new THREE.PointsMaterial({size:.22,map:flake,vertexColors:true,transparent:true,opacity:.95,depthWrite:false,blending:THREE.AdditiveBlending,sizeAttenuation:true});
+  const pts=new THREE.Points(geo,pm);pts.frustumCulled=false;pts.visible=false;parent.add(pts);
+  return {pts,pos,col,geo,mat:pm,max,data:Array.from({length:max},()=>({life:0,max:1,x:0,y:0,z:0,vx:0,vy:0,vz:0,r:1,g:1,b:1,mode:''})),idx:0,acc:0,mode:'',palette:[],rgb:[],blend:'',rIdx:0};
+}
+const playTrail=makeTrailSystem(190,scene),showTrail=makeTrailSystem(100,showScene);
+const _trA=new THREE.Vector3(),_trB=new THREE.Vector3();
+function setTrailSystemMode(sys,mode,palette){
+  mode=mode||'';palette=palette||[];const sig=mode+'|'+palette.join(',');
+  if(sys.sig===sig)return;sys.sig=sig;sys.mode=mode;sys.palette=palette;sys.rgb=palette.map(h=>{const c=new THREE.Color(h);return [c.r,c.g,c.b]});
+  for(const d of sys.data){d.life=0;d.mode=''}
+  for(let i=0;i<sys.max;i++){sys.pos[i*3+1]=-9999;sys.col[i*3]=sys.col[i*3+1]=sys.col[i*3+2]=0}
+  sys.geo.attributes.position.needsUpdate=true;sys.geo.attributes.color.needsUpdate=true;
+  sys.pts.visible=!!mode;sys.acc=0;
+  if(!mode)return;
+  const smoke=mode==='smoke';
+  sys.mat.blending=smoke?THREE.NormalBlending:THREE.AdditiveBlending;sys.mat.size=smoke?.42:mode==='neon'?.16:mode==='rainbow'?.2:.22;sys.mat.opacity=smoke?.62:.95;sys.mat.needsUpdate=true;
+}
+function spawnTrailParticle(sys,ox,oy,oz,bx,bz,speed){
+  const mode=sys.mode;if(!mode||!sys.rgb.length)return;
+  const src=sys.rgb[mode==='rainbow'?(sys.rIdx++%sys.rgb.length):Math.floor(Math.random()*sys.rgb.length)],d=sys.data[sys.idx];sys.idx=(sys.idx+1)%sys.max;
+  let side,sx,svy,life,back;
+  if(mode==='blue'){back=3.6;side=.95;sx=.35;svy=.25+Math.random()*.9;life=.55}
+  else if(mode==='gold'){back=2.3;side=.8;sx=.35;svy=.5+Math.random()*1.2;life=.82}
+  else if(mode==='rainbow'){back=3.1;side=.85;sx=.5;svy=.3+Math.random()*.6;life=.66}
+  else if(mode==='smoke'){back=1.25+speed*.06;side=.55;sx=.3;svy=.45+Math.random()*.6;life=.98}
+  else{back=5.2;side=.35;sx=.2;svy=.1+Math.random()*.35;life=.36}
+  d.x=ox+(Math.random()-.5)*.28;d.y=oy+(Math.random()-.5)*.16;d.z=oz+(Math.random()-.5)*.28;
+  d.vx=bx*back+sx*(Math.random()-.5)*side;d.vz=bz*back+sx*(Math.random()-.5)*side;d.vy=svy;
+  d.life=d.max=life;d.r=src[0];d.g=src[1];d.b=src[2];d.mode=mode;
+}
+function emitTrail(sys,ox,oy,oz,bx,bz,speed,dt,rate){
+  if(!sys.mode)return;sys.acc=Math.min(7,sys.acc+dt*Math.max(0,rate));
+  while(sys.acc>=1){sys.acc-=1;spawnTrailParticle(sys,ox,oy,oz,bx,bz,speed)}
+}
+function updateTrailSystem(sys,dt){
+  if(!sys.mode)return;
+  const {pos,col,data}=sys;let any=false;
+  for(let i=0;i<sys.max;i++){
+    const d=data[i];if(d.life<=0){pos[i*3+1]=-9999;continue}
+    d.life-=dt;if(d.life<=0){pos[i*3+1]=-9999;col[i*3]=col[i*3+1]=col[i*3+2]=0;continue}
+    any=true;
+    if(d.mode==='smoke'){const k=Math.exp(-1.3*dt);d.vx*=k;d.vz*=k;d.vy+=.45*dt}
+    else if(d.mode==='gold')d.vy-=1.5*dt;else if(d.mode==='rainbow')d.vy-=.35*dt+Math.sin(d.life*22+i)*.5*dt;else d.vy-=.5*dt;
+    d.x+=d.vx*dt;d.y+=d.vy*dt;d.z+=d.vz*dt;
+    pos[i*3]=d.x;pos[i*3+1]=d.y;pos[i*3+2]=d.z;
+    const f=d.mode==='smoke'?1:Math.max(0,Math.min(1,d.life/d.max));
+    const tw=d.mode==='gold'?.72+.28*Math.sin(d.life*36+i*2.1):1;
+    col[i*3]=d.r*f*tw;col[i*3+1]=d.g*f*tw;col[i*3+2]=d.b*f*tw;
+  }
+  sys.geo.attributes.position.needsUpdate=true;sys.geo.attributes.color.needsUpdate=true;sys.pts.visible=any||sys.acc>0;
+}
 const _showCamTarget=new THREE.Vector3(),_showLook=new THREE.Vector3();
 let showOff=2.4,showOffY=0,showCamZ=9,showCamY=2.1;
 function updateShowcase(dt,now){
@@ -1989,6 +2259,9 @@ function updateShowcase(dt,now){
   const k=1-Math.exp(-4.5*dt);
   showOff+=(cfg.off-showOff)*k;showOffY+=(cfg.y-showOffY)*k;showCamZ+=(cfg.z-showCamZ)*k;showCamY+=(cfg.cy-showCamY)*k;
   showRoot.position.x=showOff;showRoot.position.y=showOffY;
+  setTrailSystemMode(showTrail,showLook&&showLook.trail,showLook&&showLook.trailPalette);
+  {const bx=Math.sin(showYaw),bz=Math.cos(showYaw);emitTrail(showTrail,showOff+bx*.9,.24+showOffY,bz*.9,bx,bz,4,dt,showLook&&showLook.trail?15:0)}
+  updateTrailSystem(showTrail,dt);
   const cs=opts.camSens||1;
   _showCamTarget.set(showPointer.x*.3*cs,showCamY+showPointer.y*.1*cs,showCamZ);
   showCam.position.lerp(_showCamTarget,1-Math.exp(-5*dt));
@@ -2213,6 +2486,8 @@ renderer.setAnimationLoop(now=>{
   if(mode!=='play'&&mode!=='paused'){acc=0;updateShowcase(dt,now);renderer.render(showScene,showCam);return}
   const p=body.translation(),br=body.rotation();
   cart.position.set(p.x,p.y,p.z);cart.quaternion.set(br.x,br.y,br.z,br.w);
+  setTrailSystemMode(playTrail,lastLook&&lastLook.trail,lastLook&&lastLook.trailPalette);
+  {_trA.set(0,.22,.86).applyQuaternion(cart.quaternion).add(cart.position);_trB.set(0,0,1).applyQuaternion(cart.quaternion);_trB.y=0;if(_trB.lengthSq()<1e-4)_trB.set(0,0,1);_trB.normalize();const tspd=Math.abs(s.v||s.speed||0);emitTrail(playTrail,_trA.x,_trA.y,_trA.z,_trB.x,_trB.z,tspd,dt,mode==='play'&&tspd>1.2?Math.min(72,10+tspd*2.6):0);updateTrailSystem(playTrail,dt)}
   for(let k=0;k<4;k++){const w=wheelState[k],v=wheelVisuals[k];v.pivot.position.set(WHEEL_DEFS[k].x,HARD_Y-w.len,WHEEL_DEFS[k].z);v.pivot.rotation.y=w.steer;v.spin.rotation.x=w.spin}
   squash*=Math.exp(-7*dt);
   tilt.rotation.z=-s.lean*0.18+Math.sin(now/55)*s.wobble*0.22; // controlled body lean in turns plus crash wobble

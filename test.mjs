@@ -191,3 +191,13 @@ console.log('Stage 2 checks passed');
   dailyEvent(t,{type:'speed',kmh:70});assert(t.daily.list[1].done&&t.coins===80,'speed challenge pays coins');
   dailyEvent(t,{type:'finish'});let r=dailyEvent(t,{type:'finish'});assert(r.allDone&&t.coins===80+45+60,'all three dailies pay rewards and the bonus chest: '+t.coins);
   console.log('Stage 2 achievement and daily checks passed'); }
+
+// --- Stage 3: customisation assets and catalogue link up with Blender models
+{ const {CATALOG}=new Function(h.split('//SHOP')[1].split('//END SHOP')[0]+';return{CATALOG}')();
+  const models=fs.readFileSync('models.js','utf8');
+  const knew=['cart_gold','cart_racing','cart_wood','cart_neon','cart_heavy','cart_future','hair_spiky','hair_long','hair_mohawk','hair_bun','hat_cap','hat_crown','hat_party','hat_propeller','hat_beanie','acc_shades','acc_pack','acc_scarf','wheel_sport','wheel_chunky','wheel_star'];
+  for(const k of knew) assert(models.includes('"'+k+'":"'),'GLB for '+k+' is in models.js');
+  for(const [id,it] of Object.entries(CATALOG)) if(it.kind) assert(knew.includes(it.kind)||['cart','wheel'].includes(it.kind),'catalogue item '+id+' points to a real model: '+it.kind);
+  assert(Object.keys(CATALOG).filter(id=>CATALOG[id].cat==='cart').length===8,'eight carts including Blue Classic');
+  assert(Object.keys(CATALOG).filter(id=>CATALOG[id].cat==='trail').length===6,'six trail choices');
+  console.log('Stage 3 customisation asset checks passed'); }

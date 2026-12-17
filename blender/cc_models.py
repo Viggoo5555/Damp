@@ -1094,8 +1094,403 @@ def build_rampwood(coll):
         b.box(dw, (0, yy, hh - .55), (2 * W - .5, .16, .22), bevel=.03)
     return b.build(coll)
 
+# ================================================================ CUSTOMISATION ASSETS (Progression update)
+# ---------------------------------------------------------------- shared cart basket core for the custom carts
+def _cart_core(b, main, accent, dark, wire=None, grip=None, thick=1.0, light=None, add_wires=True):
+    wire = wire or main
+    grip = grip or dark
+    light = light or mat('#fff1a8', .3, 0, .9, 'lamp')
+    top_z, bot_z = 1.1, .46
+    T = [(-.58, -.78), (.58, -.78), (.5, .78), (-.5, .78)]
+    B = [(-.42, -.62), (.42, -.62), (.36, .6), (-.36, .6)]
+    P = lambda pt, z: (pt[0], pt[1], z)
+    for k in range(4):
+        j = (k + 1) % 4
+        b.bar(main, P(T[k], top_z), P(T[j], top_z), .06 * thick, .05 * thick)
+        b.bar(main, P(B[k], bot_z), P(B[j], bot_z), .04 * thick)
+        b.bar(main, P(B[k], bot_z), P(T[k], top_z), .05 * thick)
+        for t in (1 / 3, 2 / 3):
+            za = bot_z + (top_z - bot_z) * t
+            b.bar(wire, P(lerp(B[k], T[k], t), za), P(lerp(B[j], T[j], t), za), .03 * thick)
+        if add_wires:
+            n = 5 if k % 2 == 0 else 7
+            for s in range(1, n):
+                u = s / n
+                b.bar(wire, P(lerp(B[k], B[j], u), bot_z), P(lerp(T[k], T[j], u), top_z), .026 * thick)
+    if add_wires:
+        for s in range(1, 5):
+            u = s / 5
+            b.bar(wire, P(lerp(B[0], B[1], u), bot_z), P(lerp(B[3], B[2], u), bot_z), .026 * thick)
+        for s in range(1, 7):
+            u = s / 7
+            b.bar(wire, P(lerp(B[0], B[3], u), bot_z), P(lerp(B[1], B[2], u), bot_z), .026 * thick)
+    tz = .27
+    for x in (-.42, .42):
+        b.bar(main, (x, -.6, tz), (x, .6, tz), .05 * thick)
+        b.bar(main, (x, -.6, tz), (x, -.62, bot_z), .045 * thick)
+        b.bar(main, (x, .6, tz), (x * .86, .6, bot_z), .045 * thick)
+    for y in (-.6, .6): b.bar(main, (-.42, y, tz), (.42, y, tz), .045 * thick)
+    for x in (-.28, -.14, 0, .14, .28): b.bar(wire, (x, -.6, tz), (x, .6, tz), .028)
+    for x in (-.42, .42):
+        for y in (-.56, .56):
+            b.box(dark, (x, y, .43), (.13, .13, .035))
+            for s in (-1, 1): b.box(dark, (x + s * .06, y, .32), (.026, .11, .22))
+    for x in (-.52, .52): b.bar(main, (x, -.76, 1.08), (x * 1.04, -.9, 1.3), .05 * thick)
+    b.cyl(accent, (-.6, -.9, 1.3), (.6, -.9, 1.3), .052 * thick, sides=8)
+    for x in (-.6, .6): b.cyl(grip, (x, -.9, 1.3), (x * 1.04, -.9, 1.3), .06 * thick, sides=8)
+    b.box(accent, (0, -.5, .7), (.8, .44, .045), bevel=.01)
+    for x in (-.36, .36): b.bar(main, (x, -.3, .68), (x, -.32, .46), .03)
+    b.cyl(accent, (-.4, .72, .34), (.4, .72, .34), .042 * thick, sides=8)
+    for x in (-.36, .36): b.bar(main, (x, .6, tz), (x, .72, .34), .03)
+    for x in (-.3, .3):
+        b.cyl(dark, (x, .74, .98), (x, .81, .98), .085, sides=8)
+        b.cyl(light, (x, .8, .98), (x, .835, .98), .062, sides=8)
+
+def build_cart_gold(coll):
+    b = Mesh('cart_gold')
+    gold, dgold, deep = mat('#ffc928', .28, .72), mat('#e59a0c', .32, .65), mat('#6b3b10', .5, .5)
+    bright = mat('#ffe88a', .24, .68, .12, 'goldglow')
+    _cart_core(b, gold, bright, deep, wire=bright, grip=mat('#5a3210', .6), thick=1.12)
+    star = []
+    for i in range(10):
+        r = .13 if i % 2 == 0 else .055; a = math.pi / 2 + i * math.pi / 5
+        star.append((-.05 + r * math.cos(a), .82 + r * math.sin(a)))
+    for s in (-1, 1):
+        b.cyl(dgold, (s * .59, -.05, .82), (s * .63, -.05, .82), .19, sides=10, twist=.2)
+        b.prism(bright, star, s * .63, s * .65, axis='x')
+        b.prism(bright, star[::-1], s * .654, s * .64, axis='x')
+    for x in (-.56, .56):
+        for y in (-.76, .76): b.ico(bright, (x, y, 1.17), .055, sub=1)
+    b.bar(dgold, (.5, -.82, 1.1), (.5, -.82, 1.98), .024)
+    b.prism(bright, [(-.82, 1.98), (-.82, 1.74), (-1.14, 1.86)], .49, .51, axis='x')
+    b.cyl(bright, (-.2, .82, .82), (.2, .82, .82), .1, sides=8)
+    return b.build(coll)
+
+def build_cart_racing(coll):
+    b = Mesh('cart_racing')
+    red, white, dark = mat('#e5322d', .45), mat('#f7efe0', .55), mat('#232a3d', .5, .25)
+    tire = mat('#1b1d26', .9); steel = mat('#8a91a3', .35, .5)
+    _cart_core(b, red, white, dark, wire=mat('#2a2e38', .6, .25), grip=tire, thick=1.02)
+    for s in (-1, 1):
+        b.box(dark, (s * .585, .0, .79), (.035, .98, .42), bevel=.02)
+        b.box(white, (s * .606, .05, .89), (.012, .86, .075), bevel=.01)
+        b.box(white, (s * .606, .05, .68), (.012, .86, .055), bevel=.01)
+        b.cyl(white, (s * .605, .08, .79), (s * .62, .08, .79), .145, sides=10, twist=.2)
+        b.cyl(dark, (s * .62, .08, .79), (s * .63, .08, .79), .095, sides=8, twist=.2)
+        b.box(dark, (s * .632, .08, .79), (.012, .05, .13), rot=(math.pi / 8, 0, 0))
+        b.bar(red, (s * .4, .62, .5), (s * .62, .84, .38), .1, .06)
+        b.bar(steel, (s * .45, -.86, 1.34), (s * .45, -.92, 1.57), .045)
+    b.box(dark, (0, .86, .295), (1.32, .22, .055), bevel=.02)                 # front splitter
+    b.box(red, (0, .925, .35), (1.16, .035, .09), bevel=.02)
+    b.box(red, (0, -.93, 1.56), (1.46, .2, .055), bevel=.02)                    # rear wing
+    b.box(white, (0, -.935, 1.595), (.95, .17, .015))
+    for s in (-1, 1): b.box(dark, (s * .72, -.93, 1.6), (.045, .26, .25), bevel=.02)
+    b.bar(steel, (0, -.72, 1.1), (0, -.9, 1.55), .04)
+    b.bar(steel, (-.32, -.42, 1.3), (-.32, -.42, 1.62), .04); b.bar(steel, (.32, -.42, 1.3), (.32, -.42, 1.62), .04)
+    b.cyl(steel, (-.32, -.42, 1.62), (.32, -.42, 1.62), .038, sides=7)
+    b.bar(dark, (.52, -.78, 1.12), (.72, -.8, 2.05), .026)
+    b.prism(white, [(-.8, 2.05), (-.8, 1.8), (-1.15, 1.93)], .71, .73, axis='x')
+    return b.build(coll)
+
+def build_cart_wood(coll):
+    b = Mesh('cart_wood')
+    w1, w2, w3 = mat('#b37640', .9), mat('#96603a', .9), mat('#6b4226', .92)
+    pale, rope = mat('#d2a36b', .88), mat('#d7b57e', .95)
+    iron = mat('#6f7482', .5, .4)
+    _cart_core(b, w1, w2, w3, wire=pale, grip=rope, thick=1.12, add_wires=False)
+    T = [(-.58, -.78), (.58, -.78), (.5, .78), (-.5, .78)]; B = [(-.42, -.62), (.42, -.62), (.36, .6), (-.36, .6)]
+    for k in range(4):
+        j = (k + 1) % 4
+        for t, c in ((.12, w2), (.48, pale), (.84, w1)):
+            p1 = lerp(B[k], T[k], t); p2 = lerp(B[j], T[j], t); za = .46 + (.64 * t)
+            a = (p1[0], p1[1], za); d = (p2[0], p2[1], za)
+            ang = math.atan2(d[0] - a[0], d[1] - a[1]); ln = math.hypot(d[0] - a[0], d[1] - a[1])
+            b.box(c, ((a[0] + d[0]) / 2, (a[1] + d[1]) / 2, za), (.06, ln, .15), rot=(0, 0, ang), bevel=.015)
+    for k in range(5):                                                                     # floor boards
+        x = -.34 + k * .17
+        b.box(pale if k % 2 else w1, (x, -.01, .47), (.155, 1.12, .055), bevel=.015)
+    for x in (-.56, -.28, 0, .28, .56):
+        b.box(w3, (x, .0, .445), (.06, 1.22, .045), bevel=.01)
+    for s in (-1, 1):
+        b.bar(iron, (s * .59, -.7, .85), (s * .59, .68, .85), .035, .08)
+        b.bar(iron, (s * .59, -.7, 1.02), (s * .59, .68, 1.02), .035, .08)
+        for y in (-.76, .74): b.ico(iron, (s * .6, y, .94), .035, sub=1)
+    for y in (-.78, .74): b.box(w3, (0, y, 1.1), (1.08, .07, .07), bevel=.015)
+    for x in (-.56, .56):
+        for y in (-.76, .76): b.box(iron, (x, y, 1.115), (.1, .1, .09), bevel=.02)
+    for y in (-.93, -.87): b.cyl(rope, (-.6, -1.0 - .0, 1.3 + (y + .9) * .2), (.6, -1.0, 1.3 + (y + .9) * .2), .063, sides=8)
+    b.box(w2, (0, .86, .86), (.66, .06, .22), bevel=.015)                                 # front sign board
+    b.ico(pale, (0, .9, .86), .07, sub=1)
+    for y in (-.2, .0, .2): b.cyl(w3, (0, .5, .64 + y * .1), (0, .64, .5), .03, sides=5)
+    b.bar(w3, (.5, -.82, 1.1), (.5, -.82, 1.86), .03)
+    b.prism(rope, [(-.82, 1.86), (-.82, 1.63), (-1.14, 1.75)], .49, .51, axis='x')
+    return b.build(coll)
+
+def build_cart_neon(coll):
+    b = Mesh('cart_neon')
+    dark, deep = mat('#1d193c', .32, .35), mat('#0d0b22', .45, .2)
+    cyan = mat('#3ee0ff', .3, 0, 1.7, 'nglow'); pink = mat('#ff3df2', .3, 0, 1.7, 'nglow')
+    _cart_core(b, dark, pink, deep, wire=cyan, grip=pink, thick=.92, light=cyan)
+    for k in range(4):
+        j = (k + 1) % 4
+        b.bar(pink if k % 2 == 0 else cyan, (T0 := [(-.59, -.79), (.59, -.79), (.51, .79), (-.51, .79)])[k] + (1.13,), T0[j] + (1.13,), .035)
+    for s in (-1, 1):
+        x = s * .60
+        pts = [(-.5, .64), (-.14, .86), (-.3, .9), (.12, 1.06), (.42, .98)]
+        for i in range(len(pts) - 1):
+            b.bar(pink if i % 2 == 0 else cyan, (x, pts[i][0], pts[i][1]), (x, pts[i + 1][0], pts[i + 1][1]), .034, .034)
+        b.box(cyan, (x, .02, .24), (.055, 1.22, .035))
+        b.box(pink, (x, -.05, .32), (.045, .86, .03))
+    b.box(cyan, (0, .5, .52), (.7, .045, .03)); b.box(cyan, (0, .2, .52), (.7, .045, .03)); b.box(cyan, (0, -.1, .52), (.7, .045, .03))
+    for s in (-1, 1): b.box(pink, (s * .42, .12, .52), (.035, .8, .03))
+    b.bar(cyan, (.5, -.82, 1.1), (.5, -.82, 2.08), .024)
+    b.ico(pink, (.5, -.82, 2.12), .085, sub=1)
+    b.cyl(pink, (-.2, .83, .82), (.2, .83, .82), .09, sides=8)
+    return b.build(coll)
+
+def build_cart_heavy(coll):
+    b = Mesh('cart_heavy')
+    yel, steel, dark = mat('#f2b400', .55, .22), mat('#3a3f4a', .55, .45), mat('#15181e', .72, .25)
+    black = mat('#1b1d26', .85); amber = mat('#ffb000', .3, 0, 1.3, 'amber')
+    _cart_core(b, yel, steel, dark, wire=steel, grip=black, thick=1.42, light=amber)
+    for s in (-1, 1):
+        b.box(steel, (s * .585, .02, .79), (.075, 1.06, .46), bevel=.03)
+        for y in (-.42, .44):
+            for z in (.64, .94): b.ico(steel, (s * .63, y, z), .035, sub=1)
+        for k in range(4):
+            b.box(black, (s * .63, -.32 + k * .25, .79), (.012, .08, .44), rot=(.5, 0, 0))
+        b.box(steel, (s * .52, .78, .6), (.12, .12, .42), bevel=.02)
+    b.box(steel, (0, .93, .34), (1.25, .14, .14), bevel=.03)
+    b.box(steel, (0, .94, .64), (1.05, .1, .1), bevel=.025)
+    for x in (-.52, .52): b.box(steel, (x, .94, .64), (.11, .12, .65), bevel=.025)
+    for k in range(5):
+        b.box(black, (-.42 + k * .21, .995, .34), (.09, .02, .13), rot=(0, .6, 0))
+    b.box(dark, (-.42, -.74, 1.17), (.32, .24, .1), bevel=.025)
+    b.cyl(amber, (-.42, -.74, 1.22), (-.42, -.74, 1.36), .095, .075, sides=8)
+    b.cyl(steel, (.46, -.84, .58), (.46, -1.08, .58), .06, sides=7)
+    b.cyl(dark, (.46, -1.1, .58), (.46, -1.14, .58), .07, sides=7)
+    b.bar(yel, (.5, -.84, 1.1), (.5, -.84, 1.96), .04, .04)
+    b.prism(amber, [(-.84, 1.96), (-.84, 1.68), (-1.18, 1.82)], .49, .52, axis='x')
+    for x in (-.42, .42): b.bar(steel, (x, -.78, 1.09), (x, -.94, 1.45), .055)
+    b.cyl(steel, (-.42, -.95, 1.47), (.42, -.95, 1.47), .055, sides=7)
+    return b.build(coll)
+
+def build_cart_future(coll):
+    b = Mesh('cart_future')
+    white, dark, blue = mat('#f4f7ff', .24, .48), mat('#141a2d', .34, .42), mat('#4ce8ff', .28, 0, 1.6, 'fglow')
+    _cart_core(b, white, dark, dark, wire=blue, grip=blue, thick=.9, light=blue)
+    for s in (-1, 1):
+        b.box(white, (s * .56, .02, .8), (.06, 1.2, .42), bevel=.025)
+        b.box(dark, (s * .596, .03, .8), (.016, .92, .28), bevel=.012)
+        b.box(blue, (s * .61, .0, .86), (.014, .8, .045))
+        b.box(blue, (s * .61, .0, .73), (.014, .56, .028))
+        b.bar(white, (s * .58, -.28, 1.04), (s * .74, -.62, 1.0), .17, .05)
+        b.bar(blue, (s * .585, -.3, 1.075), (s * .72, -.6, 1.03), .035, .03)
+        b.cyl(dark, (s * .24, -.7, .49), (s * .24, -1.06, .49), .095, sides=9)
+        b.cyl(white, (s * .24, -1.07, .49), (s * .24, -1.1, .49), .082, sides=9)
+        b.cyl(blue, (s * .24, -1.1, .49), (s * .24, -1.115, .49), .064, sides=8)
+        b.box(white, (s * .24, -.95, .6), (.035, .34, .15), rot=(0, s * .12, 0), bevel=.01)
+    b.box(dark, (0, .84, .3), (1.34, .2, .055), bevel=.025)
+    b.box(blue, (0, .945, .325), (1.1, .03, .05))
+    b.box(white, (0, .7, .69), (.78, .2, .24), bevel=.06)
+    b.box(blue, (0, .805, .7), (.5, .02, .045))
+    for s in (-1, 1): b.box(white, (s * .48, .68, .67), (.12, .34, .18), rot=(.25, 0, s * .12), bevel=.03)
+    b.bar(blue, (.5, -.82, 1.1), (.53, -.86, 2.18), .022)
+    b.bar(white, (.5, -.82, 1.85), (.72, -.9, 2.26), .035, .07)
+    b.ico(blue, (.53, -.86, 2.2), .06, sub=1)
+    return b.build(coll)
+
+# ---------------------------------------------------------------- hair styles and funny hats (absolute character coordinates)
+def build_hair_spiky(coll):
+    b = Mesh('hair_spiky'); hair = mat('#5a3320', .9); rnd = random.Random(8)
+    b.ico(hair, (0, -.5, 1.66), .255, sc=(1.05, 1.0, .62), sub=2)
+    spikes = [(-.17, -.66, 1.74), (.16, -.64, 1.75), (0, -.74, 1.7), (-.1, -.46, 1.82), (.09, -.43, 1.83), (-.2, -.38, 1.72), (.21, -.36, 1.73), (0, -.28, 1.77), (0, -.55, 1.86), (-.1, -.58, 1.81), (.11, -.55, 1.82)]
+    for i, (x, y, z) in enumerate(spikes):
+        b.pyramid(hair, (x, y, z), .085 + .02 * (i % 3 == 0), .21 + rnd.uniform(0, .08), sides=5, twist=i * .7)
+    for s in (-1, 1):
+        b.pyramid(hair, (s * .23, -.48, 1.58), .07, .17, sides=4, twist=.5)
+        b.box(hair, (s * .22, -.42, 1.52), (.08, .16, .15), rot=(0, 0, 0), bevel=.02)
+    return b.build(coll)
+
+def build_hair_long(coll):
+    b = Mesh('hair_long'); hair = mat('#5a3320', .9)
+    b.ico(hair, (0, -.5, 1.67), .255, sc=(1.06, 1.02, .64), sub=2)
+    b.box(hair, (0, -.67, 1.44), (.5, .2, .5), bevel=.08)
+    b.ico(hair, (0, -.67, 1.25), .27, sc=(.95, .48, .8), sub=1)
+    b.box(hair, (0, -.66, 1.12), (.38, .16, .24), bevel=.06)
+    for s in (-1, 1):
+        b.cyl(hair, (s * .25, -.5, 1.22), (s * .25, -.5, 1.68), .085, .105, sides=7)
+        b.pyramid(hair, (s * .25, -.5, 1.12), .085, .1, sides=5, twist=.2)
+        b.bar(hair, (s * .1, -.72, 1.66), (s * .3, -.52, 1.36), .1, .07)
+    return b.build(coll)
+
+def build_hair_mohawk(coll):
+    b = Mesh('hair_mohawk'); hair = mat('#5a3320', .9); root = mat('#3d2417', .9)
+    b.ico(hair, (0, -.5, 1.66), .24, sc=(.55, .96, .58), sub=1)
+    b.box(root, (0, -.46, 1.77), (.11, .52, .05), bevel=.015)
+    for i, (y, h) in enumerate([(-.72, .17), (-.62, .26), (-.5, .33), (-.38, .38), (-.27, .33), (-.18, .24)]):
+        b.pyramid(hair, (0, y, 1.78), .08, h, sides=4, twist=.78)
+    for s in (-1, 1): b.bar(hair, (0, -.66, 1.76), (s * .14, -.74, 1.68), .075, .06)
+    return b.build(coll)
+
+def build_hair_bun(coll):
+    b = Mesh('hair_bun'); hair = mat('#5a3320', .9); tie = mat('#ffd23e', .6)
+    b.ico(hair, (0, -.5, 1.66), .255, sc=(1.04, 1.0, .62), sub=2)
+    b.ico(hair, (0, -.53, 1.93), .165, sc=(1.0, 1.0, .96), sub=2)
+    b.cyl(tie, (0, -.53, 1.82), (0, -.53, 1.87), .105, .115, sides=8)
+    b.bar(hair, (-.12, -.68, 1.68), (-.26, -.56, 1.46), .09, .06)
+    b.bar(hair, (.12, -.68, 1.68), (.26, -.56, 1.46), .09, .06)
+    return b.build(coll)
+
+def build_hat_cap(coll):
+    b = Mesh('hat_cap'); cap = mat('#ff8a1f', .82); dark = mat('#232a3d', .72); cream = mat('#f7efe0', .75)
+    b.ico(cap, (0, -.45, 1.85), .27, sc=(1.06, 1.04, .6), sub=2)
+    b.cyl(cap, (0, -.45, 2.0), (0, -.45, 2.07), .28, .27, sides=12, cap=False)
+    b.box(dark, (0, -.78, 1.83), (.4, .3, .045), rot=(.1, 0, 0), bevel=.035)
+    b.cyl(cream, (0, -.45, 2.055), (0, -.45, 2.09), .045, sides=7)
+    b.ico(cream, (0, -.67, 1.98), .055, sub=1); b.ico(dark, (.08, -.67, 1.975), .03, sub=1); b.ico(dark, (-.08, -.67, 1.975), .03, sub=1)
+    return b.build(coll)
+
+def build_hat_crown(coll):
+    b = Mesh('hat_crown'); gold = mat('#ffc928', .26, .76, .1, 'crown'); cyan = mat('#3ee0ff', .2, 0, .45, 'jewel'); pink = mat('#ff5d73', .3, .15, .3, 'jewel')
+    b.cyl(gold, (0, -.45, 1.86), (0, -.45, 2.02), .24, .25, sides=10)
+    b.cyl(gold, (0, -.45, 1.99), (0, -.45, 2.06), .275, .275, sides=10)
+    for i in range(6):
+        a = 2 * math.pi * i / 6 + .3; r = .225
+        x, y = r * math.cos(a), -.45 + r * math.sin(a)
+        b.pyramid(gold, (x, y, 2.03), .085, .24, sides=5, twist=a)
+        b.ico(cyan if i % 2 == 0 else pink, (x * .98, -.45 + (y + .45) * .98, 2.07), .04, sub=1)
+    b.ico(pink, (0, -.695, 1.94), .055, sc=(1, .5, 1.2), sub=1); b.ico(cyan, (0, -.715, 1.94), .034, sc=(1, .4, 1.2), sub=1)
+    for s in (-1, 1): b.ico(cyan, (s * .13, -.66, 1.94), .04, sub=1)
+    return b.build(coll)
+
+def build_hat_party(coll):
+    b = Mesh('hat_party'); cyan = mat('#3ee0ff', .65); yel = mat('#ffd23e', .65); pink = mat('#ff5d73', .65); white = mat('#f4f7ff', .7)
+    b.cyl(cyan, (0, -.45, 1.84), (.06, -.42, 2.42), .215, .025, sides=10)
+    for t, c in ((.22, yel), (.44, pink), (.66, yel), (.86, pink)):
+        x = .06 * t; z = 1.84 + .58 * t; r = .215 * (1 - t) + .028
+        b.cyl(c, (x - .015, -.45 + .03 * t, z - .018), (x + .015, -.45 + .03 * t, z + .018), r + .012, r + .004, sides=10, cap=False)
+    b.ico(white, (.065, -.42, 2.45), .085, sub=2)
+    b.cyl(yel, (0, -.45, 1.83), (0, -.45, 1.87), .222, .225, sides=10, cap=False)
+    return b.build(coll)
+
+def build_hat_propeller(coll):
+    b = Mesh('hat_propeller'); cap = mat('#3d9bf0', .65); yel = mat('#ffd23e', .55); org = mat('#ff8a1f', .55); dark = mat('#232a3d', .6); white = mat('#f4f7ff', .6)
+    b.ico(cap, (0, -.46, 1.85), .275, sc=(1.07, 1.04, .6), sub=2)
+    b.cyl(white, (0, -.46, 1.82), (0, -.46, 1.88), .278, .278, sides=12, cap=False)
+    b.cyl(dark, (0, -.45, 2.05), (0, -.45, 2.18), .028, sides=6)
+    b.cyl(white, (0, -.45, 2.17), (0, -.45, 2.22), .055, sides=8)
+    for s, c in ((-1, yel), (1, org)):
+        b.box(c, (s * .25, -.45, 2.22), (.46, .095, .026), rot=(0, 0, s * .22), bevel=.015)
+    b.cyl(dark, (0, -.45, 2.22), (0, -.45, 2.26), .035, sides=6)
+    return b.build(coll)
+
+def build_hat_beanie(coll):
+    b = Mesh('hat_beanie'); pink = mat('#ff5d73', .9); cream = mat('#fff1d6', .9); dark = mat('#c7364d', .9)
+    b.ico(pink, (0, -.46, 1.86), .275, sc=(1.06, 1.04, .64), sub=2)
+    b.cyl(cream, (0, -.46, 1.79), (0, -.46, 1.88), .276, .28, sides=12)
+    for i in range(6):
+        a = 2 * math.pi * i / 6
+        b.box(dark, (.125 * math.cos(a), -.46 + .12 * math.sin(a), 1.72), (.065, .065, .13), rot=(0, 0, a))
+    b.ico(cream, (0, -.46, 2.09), .09, sub=2)
+    return b.build(coll)
+
+def build_acc_shades(coll):
+    b = Mesh('acc_shades'); frame = mat('#15171f', .35, .3); lens = mat('#38d6ff', .15, .1, .45, 'shades'); shine = mat('#d8f7ff', .2, .1, .25, 'shades')
+    for s in (-1, 1):
+        cx = s * .105
+        b.cyl(frame, (cx, -.235, 1.5), (cx, -.285, 1.5), .082, sides=10, twist=.15)
+        b.cyl(lens, (cx, -.285, 1.5), (cx, -.3, 1.5), .064, sides=10, twist=.15)
+        b.box(shine, (cx - .02, -.303, 1.53), (.045, .012, .018), rot=(0, 0, -.5))
+        b.bar(frame, (s * .17, -.27, 1.545), (s * .26, -.44, 1.56), .07, .03)
+    b.box(frame, (0, -.28, 1.565), (.34, .035, .032), bevel=.01)
+    b.box(frame, (0, -.29, 1.51), (.06, .03, .03), bevel=.01)
+    return b.build(coll)
+
+def build_acc_pack(coll):
+    b = Mesh('acc_pack'); body = mat('#2a9df4', .5, .15); dark = mat('#1c2744', .6, .25); yel = mat('#ffd23e', .55); glow = mat('#7fe8ff', .3, 0, .8, 'packglow'); flame = mat('#ff8a1f', .4, 0, 1.0, 'packglow')
+    b.box(body, (0, -.72, 1.07), (.42, .25, .5), bevel=.06)
+    b.box(dark, (0, -.73, .85), (.44, .27, .08), bevel=.02)
+    b.box(yel, (0, -.855, 1.03), (.28, .06, .22), bevel=.04)
+    b.box(dark, (0, -.888, 1.06), (.2, .02, .05), bevel=.01); b.box(yel, (0, -.89, 1.06), (.1, .018, .03))
+    for s in (-1, 1):
+        b.cyl(dark, (s * .13, -.82, .97), (s * .13, -.96, .97), .062, sides=8)
+        b.cyl(glow, (s * .13, -.965, .97), (s * .13, -.975, .97), .045, sides=8)
+        b.pyramid(flame, (s * .13, -.965, .97), .04, .15, sides=5, twist=.3) if False else None
+        b.bar(dark, (s * .15, -.58, 1.27), (s * .2, -.68, 1.12), .06, .035)
+    b.cyl(dark, (.17, -.7, 1.3), (.17, -.7, 1.62), .018, sides=5)
+    b.box(flame, (.25, -.7, 1.56), (.15, .02, .1), bevel=.01)
+    return b.build(coll)
+
+def build_acc_scarf(coll):
+    b = Mesh('acc_scarf'); org = mat('#ff8a1f', .88); cream = mat('#fff1d6', .88); deep = mat('#d9561b', .88)
+    b.cyl(org, (0, -.45, 1.27), (0, -.45, 1.38), .295, .27, sides=10)
+    b.cyl(cream, (0, -.45, 1.305), (0, -.45, 1.34), .292, .288, sides=10, cap=False)
+    b.ico(org, (.16, -.63, 1.3), .09, sc=(1, .85, .85), sub=1)
+    b.box(org, (.21, -.73, 1.17), (.16, .28, .075), rot=(.38, 0, .12), bevel=.025)
+    b.box(deep, (.245, -.86, 1.05), (.16, .12, .075), rot=(.55, 0, .12), bevel=.02)
+    b.box(cream, (.225, -.8, 1.11), (.165, .045, .078), rot=(.46, 0, .12))
+    b.box(org, (-.02, -.66, 1.12), (.14, .32, .07), rot=(.32, 0, -.1), bevel=.02)
+    b.box(cream, (-.04, -.76, 1.02), (.145, .04, .072), rot=(.45, 0, -.1))
+    return b.build(coll)
+
+# ---------------------------------------------------------------- wheel designs (rim metal uses cc#aeb4c2 so wheel colour applies)
+def build_wheel_sport(coll):
+    b = Mesh('wheel_sport'); tire, tread = mat(BLACK, .95), mat('#2d3140', .9); rim, hub = mat(STEEL, .32, .35), mat('#6c7386', .35, .45)
+    R, W = .17, .13
+    b.cyl(tire, (-W / 2, 0, 0), (W / 2, 0, 0), R, sides=16, twist=.1)
+    for i in range(10):
+        a = 2 * math.pi * i / 10
+        b.box(tread, (0, R * .985 * math.cos(a), R * .985 * math.sin(a)), (W * .84, .05, .032), rot=(a, 0, 0))
+    b.cyl(rim, (-W / 2 - .006, 0, 0), (W / 2 + .006, 0, 0), R * .82, sides=14, twist=.1)
+    for i in range(5):
+        a = 2 * math.pi * i / 5 + .2
+        p = (0, R * .64 * math.cos(a), R * .64 * math.sin(a))
+        b.bar(hub, (-W / 2 - .015, p[1], p[2]), (W / 2 + .015, p[1], p[2]), .034, .05)
+        b.bar(rim, (-W / 2 - .012, 0, 0), (-W / 2 - .012, R * .78 * math.cos(a + .3), R * .78 * math.sin(a + .3)), .022, .028)
+        b.bar(rim, (W / 2 + .012, 0, 0), (W / 2 + .012, R * .78 * math.cos(a + .3), R * .78 * math.sin(a + .3)), .022, .028)
+    b.cyl(hub, (-W / 2 - .038, 0, 0), (W / 2 + .038, 0, 0), R * .3, sides=8)
+    return b.build(coll)
+
+def build_wheel_chunky(coll):
+    b = Mesh('wheel_chunky'); tire, tread = mat(BLACK, .95), mat('#2d3140', .92); rim, hub = mat(STEEL, .42, .3), mat('#545a6b', .45, .35)
+    R, W = .17, .19
+    b.cyl(tire, (-W / 2, 0, 0), (W / 2, 0, 0), R, sides=14, twist=.06)
+    for i in range(14):
+        a = 2 * math.pi * i / 14
+        b.box(tread, (0, R * .96 * math.cos(a), R * .96 * math.sin(a)), (W * .98, .075, .05), rot=(a, 0, 0))
+    b.cyl(hub, (-W / 2 - .01, 0, 0), (W / 2 + .01, 0, 0), R * .64, sides=8, twist=.2)
+    b.cyl(rim, (-W / 2 - .024, 0, 0), (W / 2 + .024, 0, 0), R * .48, sides=8, twist=.2)
+    for i in range(6):
+        a = 2 * math.pi * i / 6
+        b.ico(hub, (-W / 2 - .04, R * .4 * math.cos(a), R * .4 * math.sin(a)), .028, sub=1, rot=(a, 0, 0))
+        b.ico(hub, (W / 2 + .04, R * .4 * math.cos(a), R * .4 * math.sin(a)), .028, sub=1, rot=(a, 0, 0))
+    return b.build(coll)
+
+def build_wheel_star(coll):
+    b = Mesh('wheel_star'); tire, tread = mat(BLACK, .95), mat('#2d3140', .9); rim, hub = mat(STEEL, .3, .4), mat('#6c7386', .35, .45)
+    R, W = .17, .13
+    b.cyl(tire, (-W / 2, 0, 0), (W / 2, 0, 0), R, sides=14, twist=.06)
+    for i in range(12):
+        a = 2 * math.pi * i / 12
+        b.box(tread, (0, R * .98 * math.cos(a), R * .98 * math.sin(a)), (W * .86, .06, .036), rot=(a, 0, 0))
+    pts = []
+    for i in range(10):
+        r = R * (.82 if i % 2 == 0 else .36); a = math.pi / 2 + i * math.pi / 5
+        pts.append((r * math.cos(a), r * math.sin(a)))
+    b.prism(rim, pts, -W / 2 - .018, W / 2 + .018, axis='x')
+    b.cyl(hub, (-W / 2 - .045, 0, 0), (W / 2 + .045, 0, 0), R * .25, sides=8)
+    b.ico(hub, (-W / 2 - .055, 0, 0), .032, sub=1); b.ico(hub, (W / 2 + .055, 0, 0), .032, sub=1)
+    return b.build(coll)
+
 # ---------------------------------------------------------------- orchestration
 ASSETS = [('cart', build_cart), ('wheel', build_wheel), ('character', build_character), ('ramp', build_ramp), ('crate', build_crate),
+          ('cart_gold', build_cart_gold), ('cart_racing', build_cart_racing), ('cart_wood', build_cart_wood), ('cart_neon', build_cart_neon),
+          ('cart_heavy', build_cart_heavy), ('cart_future', build_cart_future), ('hair_spiky', build_hair_spiky), ('hair_long', build_hair_long),
+          ('hair_mohawk', build_hair_mohawk), ('hair_bun', build_hair_bun), ('hat_cap', build_hat_cap), ('hat_crown', build_hat_crown),
+          ('hat_party', build_hat_party), ('hat_propeller', build_hat_propeller), ('hat_beanie', build_hat_beanie), ('acc_shades', build_acc_shades),
+          ('acc_pack', build_acc_pack), ('acc_scarf', build_acc_scarf), ('wheel_sport', build_wheel_sport), ('wheel_chunky', build_wheel_chunky),
+          ('wheel_star', build_wheel_star),
           ('barrier', build_barrier), ('barrel', build_barrel), ('coin', build_coin), ('flag', build_flag),
           ('finish', build_finish), ('tree', build_tree), ('island', build_island), ('cloud', build_cloud),
           ('snowman', build_snowman), ('snowball', build_snowball), ('icecube', build_icecube),
@@ -1153,7 +1548,7 @@ def build_all(out_dir=None, showcase=False, coll_name='CartChaos_Models', only=N
             export_glb(ob, os.path.join(out_dir, name + '.glb'))
     if out_dir: write_models_js(out_dir, list(made))
     if showcase:
-        for name, ob in made.items(): ob.location = LAYOUT[name]
+        for name, ob in made.items(): ob.location = LAYOUT.get(name, (0, 0, 0))
     return made
 
 if __name__ == '__main__':

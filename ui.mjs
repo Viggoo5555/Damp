@@ -10,6 +10,11 @@ assert(!/three levels \(Sky Run/.test(h),'meta description is up to date');
 assert(!/Next\/Retry\/Levels/.test(h),'finish buttons are updated');
 assert(h.includes('STAR_TIMES={sky:[50,62],desert:[56,70],frost:[58,72],magma:[62,78]}'),'star targets are defined for all four worlds');
 for(const f of ['img/sky.jpg','img/desert.jpg','img/frost.jpg','img/magma.jpg']) assert(fs.existsSync(f),'missing level preview '+f);
+// Graphics presets and the developer performance overlay.
+assert(h.includes('data-q="0"')&&h.includes('data-q="1"')&&h.includes('data-q="2"')&&h.includes('data-q="3"'),'four graphics quality buttons exist');
+assert(/data-q="0"[^>]*>Low<.*data-q="1"[^>]*>Medium<.*data-q="2"[^>]*>High<.*data-q="3"[^>]*>Ultra</.test(h),'quality buttons read Low, Medium, High, Ultra in order');
+assert(h.includes('id="perfHud" hidden'),'developer performance overlay exists and starts hidden');
+for(const t of ['Low: short view distance','Medium: balanced view','High: full view','Ultra: farthest view']) assert(h.includes(t),'quality hint describes '+t);
 console.log('Menu checks passed');
 const {buy,equippedId,resolveLook,CATALOG,UPGRADES}=new Function(h.split('//SHOP')[1].split('//END SHOP')[0]+';return{buy,equippedId,resolveLook,CATALOG,UPGRADES}')();
 const v={coins:70,speed:0,grip:0,stab:0,cart:'steel',outfit:'red',color:'steel',char:'red',owned:['steel','red']};

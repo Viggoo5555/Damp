@@ -1859,7 +1859,7 @@ const keys={};
 addEventListener('keydown',e=>{
   if(captureKey){e.preventDefault();e.stopPropagation();if(e.code==='Escape'){captureKey=null;renderKeys();return}setKey(captureKey,e.code);captureKey=null;renderKeys();uiSound('click');return}
   const K=opts.keys,finOpen=mode==='play'&&$('finish')&&!$('finish').hidden;
-  if(e.code==='F3'){e.preventDefault();perfToggle();return}
+  if(e.code==='F3'){e.preventDefault();if(!e.repeat)perfToggle();return}
   if(finOpen&&(e.code==='Escape'||e.code===K.pause)){e.preventDefault();return}
   if(e.code==='Escape'||(e.code===K.pause&&(mode==='play'||mode==='paused'))){if(mode==='play')show('paused');else if(mode==='paused')show('play');return}
   if(mode!=='play'){
@@ -2957,8 +2957,8 @@ applyQuality();render();show('menu');
 const _q=new THREE.Quaternion(),_up=new THREE.Vector3(),_down=new THREE.Vector3(),_fwd=new THREE.Vector3(),_hp=new THREE.Vector3(),_r=new THREE.Vector3(),_vp=new THREE.Vector3(),_n=new THREE.Vector3(),_fw=new THREE.Vector3(),_rt=new THREE.Vector3(),_rb=new THREE.Vector3(),_fa=new THREE.Vector3();
 function step(dt){
   const i=input();simT+=dt;
-  for(const mv of movers){const off=mv.off+mv.amp*Math.sin(simT*mv.speed*1.6+mv.phase);mv.b.setNextKinematicTranslation({x:mv.x0+mv.rx*off,y:mv.y,z:mv.z0+mv.rz*off})}
-  for(const bl of barrels){bl.z+=bl.speed*dt;if(bl.z>bl.endZ)bl.z=bl.homeZ;const p=trackRef(TRK,bl.z);bl.b.setNextKinematicTranslation({x:p.x+p.rx*bl.lane,y:p.y+bl.r,z:p.z+p.rz*bl.lane})}
+  for(const mv of movers){if(mv._en===false)continue;const off=mv.off+mv.amp*Math.sin(simT*mv.speed*1.6+mv.phase);mv.b.setNextKinematicTranslation({x:mv.x0+mv.rx*off,y:mv.y,z:mv.z0+mv.rz*off})}
+  for(const bl of barrels){bl.z+=bl.speed*dt;if(bl.z>bl.endZ)bl.z=bl.homeZ;if(bl._en===false)continue;const p=trackRef(TRK,bl.z);bl.b.setNextKinematicTranslation({x:p.x+p.rx*bl.lane,y:p.y+bl.r,z:p.z+p.rz*bl.lane})}
   const rawP=body.translation(),rawR=body.rotation(),lin=body.linvel(),ang=body.angvel();
   _q.set(rawR.x,rawR.y,rawR.z,rawR.w);
   _up.set(0,1,0).applyQuaternion(_q);_down.copy(_up).negate();

@@ -29,14 +29,29 @@ Worlds and details:
 - Harmless random events: a flock of birds, funny billboards, a hidden coin trail, a rubber duck near the finish and a hidden secret speed line on one bend in every world (awards Explorer).
 - Crashes show a short camera kick, a crash animation and a smooth restart wipe.
 
-Controls: WASD or arrows drive, Space jumps, Shift boosts, H honks the horn, R restarts, Esc or P pauses. Gamepad: RT go, LT brake, left stick steer, A jump, X boost, Y horn, Start pause, Back restart. Menus work with mouse, keyboard or gamepad. Keys can be rebound in Settings.
+Controls: WASD or arrows drive, Space jumps, Shift boosts, H honks the horn, R restarts, Esc or P pauses. F3 toggles the developer performance overlay. Gamepad: RT go, LT brake, left stick steer, A jump, X boost, Y horn, Start pause, Back restart. Menus work with mouse, keyboard or gamepad. Keys can be rebound in Settings.
 
 Interface:
 - Main menu with animated 3D cart showcase, logo, Play, Garage, Levels, Settings, Challenges, Awards, Stats and coin balance.
 - Gameplay HUD: speedometer, coin counter, progress bar with checkpoints, timer, best time, boost meter, speed effect, toasts and pause.
 - Finish screen: stars, time, best time, coins, world progress, rewards (including any daily bonus), confetti and Play Again / Next Level / Main Menu buttons.
 - Level select cards show preview images (img/sky.jpg, img/desert.jpg, img/frost.jpg, img/magma.jpg), difficulty, best time, earned stars, star times, coin count, cleared badge and lock state.
-- Settings: music and SFX volume, graphics quality, camera sensitivity, steering sensitivity, camera shake, camera distance and key bindings.
+- Settings: music and SFX volume, graphics presets Low, Medium, High and Ultra, camera sensitivity, steering sensitivity, camera shake, camera distance and key bindings.
+
+Performance and graphics:
+- F3 toggles a developer-only performance overlay: FPS, frame time in ms, draw calls, triangles rendered, visible and culled objects, LOD counts, active/total physics bodies, loaded level sections and the current graphics preset.
+- Graphics presets control render resolution, shadow quality (off, 1024, 2048 or 4096 shadow map), view distance and fog, LOD distances, particle density, decoration and grass density, and the section look-ahead buffer:
+  Low: short view, no shadows, sparse grass, small props and particles.
+  Medium: balanced view, 1024 shadows, reduced grass, decorations and particles.
+  High: full view, 2048 shadows, full grass, decorations and particles.
+  Ultra: farthest view, 4096 shadows, extra grass, decorations, particles and a longer LOD and streaming buffer.
+- Frustum culling uses cached group bounding spheres for scenery props plus Three.js mesh culling, and recalculates bounds when models finish loading. Moving obstacles stay full detail and are drawn whenever they are in view; gameplay props use per-group frustum culling with a generous margin.
+- Distance culling uses separate limits for grass, small decorations, rocks, trees, background props and large structures, with hysteresis to stop flicker. Gameplay objects such as coins, boost pads, barriers, crates, cones, moving barriers, rolling hazards and signs are never distance culled or LOD swapped.
+- Level streaming splits each level into 9 sections and keeps the current section, upcoming sections and one recent section loaded. Scenery in far sections is hidden. Dynamic and kinematic rigid bodies in distant sections are disabled and re-enabled when the player approaches; road colliders, coins, checkpoints and progress are always kept.
+- Scenery uses three LOD tiers: the full Blender model close up, a single merged mid-distance mesh, and a very low-poly far silhouette or billboard-style proxy. The cart, rider and all gameplay obstacles always use full detail.
+- Repeated prop kinds (trees, rocks, clouds, islands, coins, bridge posts, flags, signs, barriers and more) render with InstancedMesh, one batch per model primitive per kind, keeping original materials so glowing lamps, boost pads and coins stay bright. Scenery batches compact by section, LOD and frustum; coins and hazards stay rendered in view.
+- Geometry and materials are shared through caches (materials by colour, box geometry by size, one rope cylinder, shared LOD materials). Level-only geometry, materials and the sky texture are disposed when a level is rebuilt; shared model assets stay cached. Trails, weather and ash reuse fixed particle buffers, so no objects are created per frame.
+- Physics: decorative scenery has no physics bodies. Obstacles use simple box, cylinder and convex colliders, the road uses trimesh colliders, and static colliders never move or update. Distant dynamic and kinematic bodies and their colliders are disabled while inactive, and kinematic motion updates are skipped for disabled movers and rolling hazards. A full Green Highlands autopilot run finished with all nine sections streamed and no enabled body with a disabled collider.
 
 Test: node test.mjs && node ui.mjs
 

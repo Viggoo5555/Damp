@@ -241,3 +241,32 @@ console.log('Stage 2 checks passed');
   assert(readme.includes('H honks the horn'),'README documents the horn key');
   for(const f of ['img/sky.jpg','img/desert.jpg','img/frost.jpg','img/magma.jpg']) assert(fs.existsSync(f)&&fs.statSync(f).size>8000,'preview image exists: '+f);
   console.log('Stage 9 victory screen, star targets and polish checks passed'); }
+
+// --- Performance optimization: profiles, culling, LOD, streaming, instancing, physics and overlay
+{ const html=fs.readFileSync('index.html','utf8');
+  const qa=html.indexOf('const QUALITY_NAMES='),qb=html.indexOf('let qualityIdx=');
+  assert(qa>0&&qb>qa,'quality profiles are defined');
+  const {QUALITY_NAMES,QUALITY_PROFILES}=new Function(html.slice(qa,qb)+';return {QUALITY_NAMES,QUALITY_PROFILES}')();
+  assert(QUALITY_NAMES.join(',')==='Low,Medium,High,Ultra','four graphics presets: '+QUALITY_NAMES);
+  assert(QUALITY_PROFILES.length===4,'four quality profiles');
+  assert(QUALITY_PROFILES.map(p=>p.shadowSize).join(',')==='0,1024,2048,4096','shadow quality scales across presets');
+  for(const k of ['pixel','distMul','lodMul','particles','decor','grass','secAhead','secBehind'])for(const p of QUALITY_PROFILES)assert(Number.isFinite(p[k]),'profile field '+k);
+  for(const k of ['distMul','lodMul','particles','decor','grass'])for(let i=1;i<4;i++)assert(QUALITY_PROFILES[i][k]>QUALITY_PROFILES[i-1][k],'preset '+k+' rises from '+QUALITY_NAMES[i-1]+' to '+QUALITY_NAMES[i]);
+  for(let i=1;i<4;i++)assert(QUALITY_PROFILES[i].pixel>=QUALITY_PROFILES[i-1].pixel,'pixel ratio never drops in a higher preset');
+  assert(QUALITY_PROFILES[0].pixel<QUALITY_PROFILES[2].pixel,'higher presets raise render resolution');
+  for(const p of QUALITY_PROFILES)assert(p.secAhead>=2&&p.secBehind>=1,'section buffers keep upcoming and previous sections loaded');
+  assert(QUALITY_PROFILES[3].secAhead>QUALITY_PROFILES[1].secAhead,'Ultra has a longer streaming buffer');
+  const dm=html.match(/const DIST_BASE=(\{grass:[^}]+\});/);assert(dm,'distance table exists');
+  const DIST=new Function('return ('+dm[1]+')')();
+  for(const k of ['grass','small','rock','tree','background','large'])assert(DIST[k]>0,'distance limit for '+k);
+  assert(DIST.grass<DIST.tree&&DIST.tree<DIST.background&&DIST.small<DIST.rock&&DIST.rock<DIST.background&&DIST.background<DIST.large,'distance limits follow object size and importance');
+  for(const t of ['function updateSceneryVisibility(cam)','_visFrustum.setFromProjectionMatrix','_visFrustum.intersectsSphere(_visSphere)','const edge=(DIST_BASE[info.cat]||DIST_BASE.small)*prof.distMul+b.r','show=info.on?dist<=edge:dist<=edge*0.9','const GAMEPLAY_PROP_KINDS=new Set('])assert(html.includes(t),'frustum/distance culling: '+t);
+  for(const t of ['function buildLod(kind)','function makeFarGeo(kind,cat,bb,avg)','const LOD_BASE={grass:','info.inst.push(lod,g)','const shared=(props[kind]||[]).length>=2&&!UNBATCHED.has(kind)','new THREE.InstancedMesh','im.computeBoundingSphere()','_visFrustum.intersectsSphere(_gs)'])assert(html.includes(t),'LOD/instancing: '+t);
+  for(const t of ['const SECTION_COUNT=9','function initSections()','function updateSections(p)','function streamPhysics(idx,lo,hi)','function setStreamBody(o,on)','o.b.setEnabled(false)','o.col.setEnabled(false)','setStreamBody(o,true)','if(mv._en===false)continue','if(bl._en===false)continue'])assert(html.includes(t),'section streaming and physics deactivation: '+t);
+  for(const t of ['const sharedRes=new Set(),matCache=new Map(),boxGeoCache=new Map()','function disposePropBatches()','function disposeLevelResources(root)','const rodGeo=new THREE.CylinderGeometry(1,1,1,5)','skyTex.dispose()','updatePropBatches();'])assert(html.includes(t),'sharing and safe disposal: '+t);
+  for(const t of ['function perfTick(now)','function perfUpdateHud(now,force)','function perfToggle()','e.code===\'F3\'','if(!e.repeat)perfToggle()','const perf={fps:0,ms:0,draws:0,tris:0,visible:0,culled:0','lodFull:0,lodMid:0,lodFar:0','perf.bodies+\'/\'+perf.bodyTotal','sections <b>','quality <b>'])assert(html.includes(t),'developer performance overlay: '+t);
+  assert(html.includes('id="perfHud" hidden'),'overlay starts hidden');
+  assert(/for\(const \[off,dy,z\] of L\.crates[^\n]+?world\.createRigidBody/.test(html)&&!/new THREE\.Mesh\(new THREE\.BoxGeometry\(w,h,d\)/.test(html),'decorative props do not create physics bodies or uncached box materials');
+  const readme=fs.readFileSync('README.txt','utf8');
+  for(const t of ['F3','InstancedMesh','9 sections','Low, Medium, High and Ultra','disposed','no physics bodies'])assert(readme.includes(t),'README documents performance feature: '+t);
+  console.log('Performance optimization checks passed'); }

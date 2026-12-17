@@ -224,3 +224,20 @@ console.log('Stage 2 checks passed');
   for(const id of ['sky','desert','frost','magma']) assert(new RegExp(id+':\\[-\\d+,\\s*-?1\\]').test(html),'secret shortcut line is set for '+id);
   assert(/stats\.shortcuts=\(save\.stats\.shortcuts\|\|0\)\+1/.test(html),'finding a shortcut counts toward Explorer');
   console.log('Stage 8 character rig, funny events and audio checks passed'); }
+
+// --- Stage 9: victory screen, star targets and final polish
+{ const html=fs.readFileSync('index.html','utf8');
+  for(const label of ['Play Again','Next Level','Main Menu']) assert(html.includes('>'+label+'<'),'finish overlay offers '+label);
+  for(const id of ['finProgress','finConfetti','finMenu']) assert(html.includes('id="'+id+'"'),'finish overlay has '+id);
+  assert(/const cleared=LEVELS\.filter\(l=>\(save\.times\[l\.id\]\|\|\[\]\)\.length\)\.length/.test(html),'finish screen computes world progress');
+  assert(html.includes('class="lc-goal">3★ <b>')&&html.includes('class="lc-goal">2★ <b>'),'level cards show three-star and two-star target times');
+  assert(html.includes('function startBanner()'),'pre-run banner shows star target times');
+  assert(html.includes('const tt=STAR_TIMES[l.id]||[60,80]'),'level cards read the star times');
+  assert(html.includes('burstConfetti()'),'finish screen fires confetti');
+  assert(html.includes('4 Levels · 36 Sections'),'menu footer shows four levels');
+  assert(!/Sky Run[^']*Frosty Peaks[^']*Magma Rush/.test(html.split('</head>')[0]),'page meta uses the new world names');
+  const readme=fs.readFileSync('README.txt','utf8');
+  for(const name of ['Green Highlands','Desert Rush','Snowy Summit','Volcano Valley']) assert(readme.includes(name),'README lists '+name);
+  assert(readme.includes('H honks the horn'),'README documents the horn key');
+  for(const f of ['img/sky.jpg','img/desert.jpg','img/frost.jpg','img/magma.jpg']) assert(fs.existsSync(f)&&fs.statSync(f).size>8000,'preview image exists: '+f);
+  console.log('Stage 9 victory screen, star targets and polish checks passed'); }

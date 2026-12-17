@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><title>Cart Chaos</title>
-<meta name="claude:search" content="Cart Chaos is a 3D arcade driving game where you steer, boost and jump a shopping cart on floating obstacle courses. It has speed-dependent progressive steering, a stable four-wheel suspension cart, and three levels (Sky Run, Frosty Peaks and Magma Rush) with nine sections each: start, downhill, slalom, big jump, narrow bridge, moving obstacles, speed run, final challenge and finish. It also has an animated 3D main menu, a gameplay HUD with speedometer, progress bar, boost meter and finish screen, an interactive 3D garage with cart styles and Speed/Handling/Stability upgrades, visual level cards, and settings for audio, graphics quality, sensitivity and key bindings.">
+<meta name="claude:search" content="Cart Chaos is a 3D arcade driving game where you steer, boost and jump a shopping cart downhill through obstacle courses, collect coins and reach the finish. It has four themed worlds (Green Highlands, Desert Rush, Snowy Summit and Volcano Valley), each with its own Blender-built scenery, obstacles, music and 36 sections. Players earn coins, stars and best times, unlock achievements and daily challenges, collect eight cart styles and rider, wheel and trail cosmetics in a 3D garage, and can play with keyboard or gamepad. Funny touches include cart horns, a rigged rider with reactions, wheel squeaks, surface sounds, birds, billboards, a secret duck, hidden coin trails and secret shortcuts.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
 :root{color-scheme:dark;--navy:#0b1734;--ink:#f5f9ff;--muted:#a7b9dd;--orange:#ff8a1f;--yellow:#ffc928;--cyan:#3ee0ff;--green:#45e08a;--red:#ff5252;--line:rgba(255,255,255,.12);--disp:'Lilita One',system-ui,sans-serif;--body:'Nunito',system-ui,sans-serif}
@@ -181,6 +181,13 @@ body[data-mode="play"] #help{animation:helpFade 9s ease forwards}
 .finish-reward{position:relative;display:flex;flex-direction:column;gap:3px;width:100%;padding:9px 12px;border-radius:14px;background:rgba(255,201,40,.09);border:1px solid rgba(255,201,40,.3);animation:riseIn .4s .2s ease both}
 .finish-reward b{font:400 22px/1 var(--disp);color:var(--yellow);letter-spacing:.03em}
 .finish-reward span{font:800 11px/1.35 var(--body);color:#dbe7ff;letter-spacing:.03em}
+.finish-progress{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;font:800 10.5px/1.25 var(--body);letter-spacing:.06em;color:#cfe0ff;text-transform:uppercase}
+.fin-progbar{display:block;width:190px;height:7px;border-radius:99px;background:rgba(5,12,28,.6);border:1px solid var(--line);overflow:hidden}
+.fin-progbar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#3ea8ff,#45e08a,#ffc928)}
+#finConfetti{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:4}
+#finConfetti i{position:absolute;top:-24px;border-radius:2px;opacity:0;animation:confettiFall var(--d,2s) cubic-bezier(.2,.5,.5,1) var(--dl,0s) forwards}
+@keyframes confettiFall{0%{opacity:1;transform:translate3d(0,0,0) rotate(0)}100%{opacity:.9;transform:translate3d(var(--dx,0px),110vh,0) rotate(var(--r,540deg))}}
+@media (prefers-reduced-motion:reduce){#finConfetti{display:none}}
 .finish-btns{position:relative;display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:6px;width:100%}
 .finish-btns .btn{padding:12px 18px;font-size:14px;border-radius:16px;flex:1 1 auto;min-width:110px}
 .finish-btns .btn-primary{font-size:16px}
@@ -314,6 +321,12 @@ body[data-mode="play"] #help{animation:helpFade 9s ease forwards}
 .lc-body{display:flex;flex-direction:column;gap:10px;padding:14px 14px 15px;flex:1}
 .lc-body h3{font-size:clamp(24px,2.2vw,30px);color:#fff;line-height:1}
 .lc-blurb{margin:0;font:700 12px/1.35 var(--body);color:#b9c9e8}
+.lc-goals{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font:800 10px/1 var(--body);color:#cddcf8;letter-spacing:.02em}
+.lc-goals .lc-earned{display:inline-flex;gap:1px;font-size:13px;color:#43567f;margin-right:1px}
+.lc-goals .lc-earned i{font-style:normal}
+.lc-goals .lc-earned i.on{color:var(--yellow);text-shadow:0 0 8px rgba(255,201,40,.45)}
+.lc-goals .lc-goal{padding:3px 6px;border-radius:99px;background:rgba(255,201,40,.09);border:1px solid rgba(255,201,40,.22);color:#ffe6a1;white-space:nowrap}
+.lc-goals b{color:#fff;font-weight:900}
 .lc-foot{display:flex;align-items:center;gap:8px;margin-top:auto}
 .lc-coins{display:inline-flex;align-items:center;gap:6px;font:800 11px/1 var(--body);letter-spacing:.06em;color:#ffe08a;white-space:nowrap}
 .lc-coins .coin-ico{width:18px;height:18px;border-width:2px;box-shadow:0 1px 0 #8a5300}
@@ -478,7 +491,7 @@ body[data-mode="play"] #help{animation:helpFade 9s ease forwards}
   <div id="hudTop">
     <div id="progressWrap">
       <div id="progressTrack"><div id="progressFill"></div><div id="progressMarks"></div><div id="progressDot"></div></div>
-      <div id="progressInfo"><span id="hudLevel">Sky Run</span><span id="progressPct">0%</span></div>
+      <div id="progressInfo"><span id="hudLevel">Green Highlands</span><span id="progressPct">0%</span></div>
     </div>
   </div>
   <div id="hudRight">
@@ -510,11 +523,13 @@ body[data-mode="play"] #help{animation:helpFade 9s ease forwards}
   <div id="msg" hidden></div>
 </div>
 <div id="finish" hidden>
-  <div class="finish-card glass">
+  <div id="finConfetti" aria-hidden="true"></div>
+  <div class="finish-card glass" role="dialog" aria-modal="true" aria-labelledby="finTitle">
     <div class="finish-glow" aria-hidden="true"></div>
     <div class="finish-kicker">Level Complete</div>
-    <h2 id="finTitle">Sky Run</h2>
+    <h2 id="finTitle">Green Highlands</h2>
     <div id="finStars" class="finish-stars" aria-hidden="true"><span>★</span><span>★</span><span>★</span></div>
+    <div id="finProgress" class="finish-progress"></div>
     <div class="finish-stats">
       <div class="fin-stat"><small>TIME</small><b id="finTime">00:00.0</b></div>
       <div class="fin-stat"><small>BEST</small><b id="finBest">00:00.0</b></div>
@@ -524,8 +539,8 @@ body[data-mode="play"] #help{animation:helpFade 9s ease forwards}
     <div id="finReward" class="finish-reward" hidden></div>
     <div class="finish-btns">
       <button id="finNext" class="btn btn-primary">Next Level</button>
-      <button id="finRetry" class="btn btn-ghost">Retry</button>
-      <button id="finLevels" class="btn btn-ghost">Levels</button>
+      <button id="finRetry" class="btn btn-ghost">Play Again</button>
+      <button id="finMenu" class="btn btn-ghost">Main Menu</button>
     </div>
   </div>
 </div>
@@ -545,7 +560,7 @@ body[data-mode="play"] #help{animation:helpFade 9s ease forwards}
         <span class="logo-stripe"><i></i>Shop · Steer · Boost · Fly</span>
       </div>
       <nav class="menu-btns" aria-label="Main menu">
-        <button class="btn btn-primary btn-play" data-go="new"><span class="play-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></span><span class="txt">Play<small id="menuPlaySub">Level 1 · Sky Run</small></span></button>
+        <button class="btn btn-primary btn-play" data-go="new"><span class="play-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></span><span class="txt">Play<small id="menuPlaySub">Level 1 · Green Highlands</small></span></button>
         <div class="menu-row">
           <button class="btn btn-ghost" data-go="garage"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Garage</button>
           <button class="btn btn-ghost" data-go="levels"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4m0 1h12l-2.4 4L17 13H5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Levels</button>
@@ -561,7 +576,7 @@ body[data-mode="play"] #help{animation:helpFade 9s ease forwards}
   </div>
   <footer class="menu-foot">
     <span class="foot-chip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8h10a5 5 0 0 1 4.6 7l-1 2.2a2.2 2.2 0 0 1-3.7.6L15 16H9l-1.9 1.8a2.2 2.2 0 0 1-3.7-.6l-1-2.2A5 5 0 0 1 7 8z" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M8 11v3M6.5 12.5h3M15.5 11.5h.01M17.5 13.5h.01" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>Keyboard + Gamepad</span>
-    <span class="foot-chip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4m0 1h12l-2.4 4L17 13H5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>3 Levels · 27 Sections</span>
+    <span class="foot-chip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4m0 1h12l-2.4 4L17 13H5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>4 Levels · 36 Sections</span>
   </footer>
 </section>
 <section id="levels" class="screen levels-screen" hidden>
@@ -693,7 +708,7 @@ body[data-mode="play"] #help{animation:helpFade 9s ease forwards}
   <div class="screen-card glass pause-card">
     <div class="pause-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="6" y="5" width="4.2" height="14" rx="1.4" fill="currentColor"/><rect x="13.8" y="5" width="4.2" height="14" rx="1.4" fill="currentColor"/></svg></div>
     <h2>Paused</h2>
-    <p id="pauseSub" class="pause-sub">Sky Run</p>
+    <p id="pauseSub" class="pause-sub">Green Highlands</p>
     <button class="btn btn-primary" data-go="play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>Resume</button>
     <button class="btn btn-ghost" data-go="new"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9M4 4v4h4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Restart</button>
     <button class="btn btn-ghost" data-go="menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg>Main Menu</button>
@@ -1649,6 +1664,7 @@ let run={crashes:0,major:false,recovering:false,maxSpeed:0,shortcut:false,distan
 let finishShown=false,hudGot=-1,hudTimeTxt='',hudBestTxt='',hudPct=0,hudSpd=0,hudBoost=0,boostHeld=0;
 const bestOf=id=>(save.times[id]||[])[0]||0;
 const clock=t=>String(Math.floor(t/60)).padStart(2,'0')+':'+(t%60).toFixed(1).padStart(4,'0');
+function startBanner(){const tt=STAR_TIMES[L.id];if(!tt)return;say(L.name+'  ·  3★ under '+clock(tt[0])+'  ·  2★ under '+clock(tt[1]),'info')}
 function say(t,kind){
   const el=$('msg');el.textContent=t;el.hidden=false;
   const k=kind||(/checkpoint/i.test(t)?'checkpoint':/new best|finished/i.test(t)?'finish':'info');
@@ -1811,12 +1827,12 @@ addEventListener('click',e=>{
     return;
   }
   const lv=b.dataset.level;
-  if(lv!==undefined){uiSound('click');startLevel(+lv);show('play');say(L.name);return}
-  if(b.id==='finRetry'){uiSound('click');restart();say(L.name);return}
-  if(b.id==='finNext'){uiSound('click');const n=Math.min(LEVELS.length-1,curLevel+1);startLevel(n);show('play');say(L.name);return}
-  if(b.id==='finLevels'){uiSound('click');restart();show('levels');return}
+  if(lv!==undefined){uiSound('click');startLevel(+lv);show('play');startBanner();return}
+  if(b.id==='finRetry'){uiSound('click');restart();startBanner();return}
+  if(b.id==='finNext'){uiSound('click');const n=Math.min(LEVELS.length-1,curLevel+1);startLevel(n);show('play');startBanner();return}
+  if(b.id==='finMenu'){uiSound('back');restart();show('menu');return}
   const go=b.dataset.go;
-  if(go==='new'){uiSound('click');restart();show('play');say(L.name);return}
+  if(go==='new'){uiSound('click');restart();show('play');startBanner();return}
   if(go){uiSound(go==='menu'?'back':'click');if(go==='menu')restart();show(go);return}
   const kb=b.dataset.key;
   if(kb){uiSound('click');captureKey=kb;renderKeys();return}
@@ -2101,6 +2117,8 @@ function render(){
   $('levelList').innerHTML=LEVELS.map((l,i)=>{
     const unlocked=open(i),t=(save.times[l.id]||[])[0]||0,prev=LEVELS[i-1],diff=l.diff||i+1,hot=diff>=3;
     const total=(l.coins||[]).length+(l.airCoins||[]).length+8;
+    const tt=STAR_TIMES[l.id]||[60,80],earned=save.stars[l.id]||0;
+    const goals='<div class="lc-goals"><span class="lc-earned" title="Stars earned">'+[1,2,3].map(k=>'<i'+(k<=earned?' class="on"':'')+'>★</i>').join('')+'</span><span class="lc-goal">3★ <b>'+clock(tt[0])+'</b></span><span class="lc-goal">2★ <b>'+clock(tt[1])+'</b></span></div>';
     const lock=unlocked?'':'<div class="lc-lock"><span><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></span><p>Finish '+prev.name+' to unlock</p></div>';
     return '<article class="level-card'+(unlocked?'':' locked')+'">'+
       '<div class="lc-art"><img src="'+(l.preview||'')+'" alt="'+l.name+' preview" loading="lazy">'+
@@ -2108,7 +2126,7 @@ function render(){
       '<span class="lc-diff" title="Difficulty">'+dots(diff,hot)+'</span>'+
       '<div class="lc-best"><small>BEST TIME</small><b'+(t?'':' class="none"')+'>'+(t?clock(t):'--:--.-')+'</b></div>'+
       (t?'<span class="lc-done">✓ Cleared</span>':'')+lock+'</div>'+
-      '<div class="lc-body"><h3>'+l.name+'</h3><p class="lc-blurb">'+(l.blurb||'')+'</p>'+
+      '<div class="lc-body"><h3>'+l.name+'</h3><p class="lc-blurb">'+(l.blurb||'')+'</p>'+goals+
       '<div class="lc-foot"><span class="lc-coins"><span class="coin-ico"></span>'+total+' coins</span>'+
       '<button class="btn btn-primary lc-play" data-level="'+i+'"'+(unlocked?'':' disabled')+'>'+(unlocked?'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>Play':'Locked')+'</button></div></div></article>';
   }).join('');
@@ -2571,19 +2589,31 @@ function updateHud(dt,now,spd){
   const fx=$('fx');if(fx){const pace=Math.min(1,spd/22);fx.style.opacity=String(Math.max(0,(pace-.55)/.45)*.85);fx.classList.toggle('boost',boosting)}
   if(done&&!finishShown)showFinish();
 }
+function burstConfetti(){
+  const box=$('finConfetti');if(!box)return;box.innerHTML='';
+  const cols=['#ffc928','#ff5e5b','#49e06b','#3ea8ff','#b06bff','#fff3a0','#ff8a1f'];
+  for(let i=0;i<38;i++){const c=document.createElement('i');
+    c.style.left=(Math.random()*100).toFixed(1)+'%';c.style.background=cols[i%cols.length];
+    c.style.width=(6+Math.random()*6).toFixed(0)+'px';c.style.height=(10+Math.random()*9).toFixed(0)+'px';
+    c.style.setProperty('--dx',(Math.random()*180-90).toFixed(0)+'px');c.style.setProperty('--r',(Math.random()*900-450).toFixed(0)+'deg');
+    c.style.setProperty('--d',(1.6+Math.random()*1.4).toFixed(2)+'s');c.style.setProperty('--dl',(Math.random()*.55).toFixed(2)+'s');box.appendChild(c);
+  }
+}
 function showFinish(){
   finishShown=true;const msg=$('msg');if(msg)msg.hidden=true;
   const nextI=curLevel+1,hasNext=nextI<LEVELS.length;
   const rw=lastReward||{...calcFinishReward(L,time,got,false,run.crashes===0),first:false,clean:run.crashes===0,prevBest:bestOf(L.id)};
   $('finTitle').textContent=L.name;$('finTime').textContent=clock(time);
   $('finBest').textContent=clock(best||time);$('finCoins').textContent=got+'/'+coins.length;
+  {const cleared=LEVELS.filter(l=>(save.times[l.id]||[]).length).length,totalStars=LEVELS.reduce((n,l)=>n+(save.stars[l.id]||0),0),fp=$('finProgress');
+   if(fp)fp.innerHTML='World '+(curLevel+1)+' of '+LEVELS.length+' · '+cleared+'/'+LEVELS.length+' cleared · '+totalStars+'/'+(LEVELS.length*3)+' ★<span class="fin-progbar"><i style="width:'+Math.round(cleared/LEVELS.length*100)+'%"></i></span>';}
   const st=$('finStars');if(st)[...st.children].forEach((el,i)=>{el.classList.remove('on');void el.offsetWidth;el.classList.toggle('on',i<rw.stars)});
   const record=rw.prevBest>0&&time<rw.prevBest;
   const badge=$('finBadge');if(badge){const txt=record?'NEW BEST!':rw.first?'FIRST CLEAR!':rw.clean?'CLEAN RUN!':'';badge.hidden=!txt;if(txt)badge.textContent=txt}
   const rEl=$('finReward');if(rEl){rEl.hidden=false;rEl.innerHTML='<b>+'+rw.total+' coins</b><span>'+rw.got+' collected · +'+rw.base+' finish · +'+rw.starBonus+' stars · +'+rw.fastBonus+' fast'+(rw.firstBonus?' · +'+rw.firstBonus+' first clear':'')+(rw.cleanBonus?' · +'+rw.cleanBonus+' clean run':'')+'</span>'}
-  const fn=$('finNext');if(fn){fn.hidden=!hasNext;fn.textContent=hasNext?'Next: '+LEVELS[nextI].name:''}
-  const fr=$('finRetry');if(fr){fr.classList.toggle('btn-primary',!hasNext);fr.classList.toggle('btn-ghost',hasNext)}
-  $('finish').hidden=false;uiSound('finish');
+  const fn=$('finNext');if(fn){fn.hidden=!hasNext;fn.textContent='Next Level';fn.title=hasNext?LEVELS[nextI].name:''}
+  const fr=$('finRetry');if(fr){fr.textContent='Play Again';fr.classList.toggle('btn-primary',!hasNext);fr.classList.toggle('btn-ghost',hasNext)}
+  $('finish').hidden=false;burstConfetti();uiSound('finish');
   const fb=hasNext?$('finNext'):$('finRetry');try{fb.focus({preventScroll:true})}catch{}
 }
 applyQuality();render();show('menu');

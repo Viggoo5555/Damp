@@ -1077,7 +1077,7 @@ function trackRef(tr,z){
 function lateralAt(tr,z,x){const a=trackAt(tr,z)||trackRef(tr,z);return (x-a.x)/Math.max(.55,Math.abs(a.rx))}
 //END TRACK
 const ROAD={grip:12,drag:0.7,max:1};
-let L,T,TRK,curLevel=0,world,body,levelRoot,props={},loose=[],barrels=[],movers=[],planks=[],boostPads=[],coins=[],checks=[],PATCHES=[],deathY=-12,surface=ROAD,chassisCollider=null,onCrash=null,simT=0,boostT=0,eggPos=null;
+let L,T,TRK,curLevel=0,world,body,levelRoot,props={},loose=[],barrels=[],movers=[],planks=[],boostPads=[],coins=[],checks=[],PATCHES=[],deathY=-12,surface=ROAD,chassisCollider=null,onCrash=null,simT=0,boostT=0,eggPos=null,skyTex=null;
 // harmless birds that cross the road now and then
 let birdProto=null,birdAsked=false,nextBirdT=14;const flocks=[];
 function ensureBirdProto(){if(birdAsked)return;birdAsked=true;modelFor('bird').then(m=>{birdProto=m})}
@@ -1095,21 +1095,25 @@ function spawnFlock(p){
 }
 const hazardCols=new Map();
 const _Y=new THREE.Vector3(0,1,0),_lv=new THREE.Vector3(),_qs=new THREE.Quaternion(),_eu=new THREE.Euler(),_tq=new THREE.Quaternion(),_tv=new THREE.Vector3();
+// shared resources are kept across level rebuilds; level-only geometry and materials are disposed safely
+const sharedRes=new Set(),matCache=new Map(),boxGeoCache=new Map();
 const vmat=new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:.9,side:THREE.DoubleSide});
 const ropeMat=new THREE.MeshStandardMaterial({color:'#d7b57e',flatShading:true,roughness:.95});
-function rod(a,b,r,m=ropeMat,parent=levelRoot){const d=new THREE.Vector3().subVectors(b,a),len=d.length()||.01;const me=new THREE.Mesh(new THREE.CylinderGeometry(r,r,len,5),m);me.position.copy(a).addScaledVector(d,.5);me.quaternion.setFromUnitVectors(_Y,d.normalize());me.castShadow=true;parent.add(me);return me}
+const rodGeo=new THREE.CylinderGeometry(1,1,1,5);sharedRes.add(vmat);sharedRes.add(ropeMat);sharedRes.add(rodGeo);
+function rod(a,b,r,m=ropeMat,parent=levelRoot){const d=new THREE.Vector3().subVectors(b,a),len=d.length()||.01;const me=new THREE.Mesh(rodGeo,m);me.scale.set(r,len,r);me.position.copy(a).addScaledVector(d,.5);me.quaternion.setFromUnitVectors(_Y,d.normalize());me.castShadow=true;parent.add(me);return me}
 function cshade(hex,f){const c=new THREE.Color(hex);if(f<=0)c.multiplyScalar(1+f);else c.lerp(new THREE.Color('#ffffff'),f);return c}
 function makeSky(top,bottom){const c=document.createElement('canvas');c.width=4;c.height=256;const g=c.getContext('2d'),gr=g.createLinearGradient(0,0,0,256);gr.addColorStop(0,'#'+cshade(top,-.12).getHexString());gr.addColorStop(.55,top);gr.addColorStop(1,bottom);g.fillStyle=gr;g.fillRect(0,0,4,256);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t}
-const mat=c=>new THREE.MeshStandardMaterial({color:c,flatShading:true,name:'cc'+c});
+const mat=c=>{let m=matCache.get(c);if(!m){m=new THREE.MeshStandardMaterial({color:c,flatShading:true,name:'cc'+c});matCache.set(c,m);sharedRes.add(m)}return m};
+function boxGeo(w,h,d){const k=w.toFixed(3)+'_'+h.toFixed(3)+'_'+d.toFixed(3);let g=boxGeoCache.get(k);if(!g){g=new THREE.BoxGeometry(w,h,d);boxGeoCache.set(k,g);sharedRes.add(g)}return g}
 function box(w,h,d,c,x,y,z,parent=levelRoot,solid=false){
-  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(c));m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;parent.add(m);
+  const m=new THREE.Mesh(boxGeo(w,h,d),mat(c));m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;parent.add(m);
   if(solid) world.createCollider(RAPIER.ColliderDesc.cuboid(w/2,h/2,d/2).setTranslation(x,y,z));
   return m;
 }
 // a box whose top face passes through (x,y,z) and tilts downhill toward -z by angle th
 function slab(w,h,len,c,x,y,z,th=0,solid=false){
   const a=-th,cy=y-h/2*Math.cos(th),cz=z+h/2*Math.sin(th);
-  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,len),mat(c));m.position.set(x,cy,cz);m.rotation.x=a;m.castShadow=m.receiveShadow=true;levelRoot.add(m);
+  const m=new THREE.Mesh(boxGeo(w,h,len),mat(c));m.position.set(x,cy,cz);m.rotation.x=a;m.castShadow=m.receiveShadow=true;levelRoot.add(m);
   if(solid) world.createCollider(RAPIER.ColliderDesc.cuboid(w/2,h/2,len/2).setTranslation(x,cy,cz).setRotation({x:Math.sin(a/2),y:0,z:0,w:Math.cos(a/2)}));
   return m;
 }
@@ -1137,6 +1141,8 @@ const DIST_SHADOW_BASE=46;
 // LOD switches: full model, merged mid mesh (1 draw call), far low-poly silhouette
 const LOD_BASE={grass:{mid:18,far:34},small:{mid:34,far:62},rock:{mid:46,far:92},tree:{mid:55,far:112},background:{mid:120,far:200},large:{mid:130,far:235}};
 const lodMaterial=new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:.92,metalness:0,side:THREE.DoubleSide});
+const instMidMat=new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:.9,metalness:0});
+sharedRes.add(lodMaterial);sharedRes.add(instMidMat);
 const lodCache={};
 const FAR_FOLIAGE={tree:'#4f9b45',bigtree:'#469447',pine:'#2f7a52',pinegreen:'#3a8749',snowpine:'#dbe7ec',embertree:'#b8522e',cactus:'#4d9b57',grass:'#5fae4c'};
 function mergeModelGeo(raw){
@@ -1209,7 +1215,8 @@ function buildLod(kind){
   raw2.scene.traverse(o=>{if(o.isMesh&&o.material){const m=Array.isArray(o.material)?o.material[0]:o.material;if(m&&m.color){const w=o.geometry&&o.geometry.attributes.position?o.geometry.attributes.position.count:1;rs+=m.color.r*w;gs+=m.color.g*w;bs+=m.color.b*w;wt+=w}}});
   const avg='#'+new THREE.Color(wt?rs/wt:.6,wt?gs/wt:.6,wt?bs/wt:.6).getHexString();
   const far=makeFarGeo(kind,sceneryCategory(kind),mid.boundingBox,avg);
-  return lodCache[kind]={mid,far:far||mid};
+  sharedRes.add(mid);if(far)sharedRes.add(far);
+  return lodCache[kind]={mid,far:far||mid,bb:mid.boundingBox.clone()};
 }
 // ---------- level section streaming (9 sections, look-ahead buffer, physics sleep far away) ----------
 const SECTION_COUNT=9;
@@ -1251,10 +1258,87 @@ function updateSections(p){
   perf.sections=act;perf.sectionTxt=act+'/'+SECTION_COUNT+' loaded ('+(lo+1)+'-'+(hi+1)+')';
   streamPhysics(idx,Math.max(0,idx-2),Math.min(SECTION_COUNT-1,idx+ahead+1));
 }
+// ---------- instanced prop batches: one draw per model primitive per kind, original materials kept ----------
+const UNBATCHED=new Set(['finish','duck','rampwood','ramp','snowman']);
+let propBatches={},sceneryBatches={},playBatches={};
+const _bm=new THREE.Matrix4(),_zm=new THREE.Matrix4().makeScale(0,0,0),_gs=new THREE.Sphere(),_gc=new THREE.Vector3();
+function makePropBatch(kind,ld,n,gp){
+  const raw=rawCache[kind],prims=[];
+  raw.scene.updateMatrixWorld(true);
+  raw.scene.traverse(o=>{
+    if(!o.isMesh||!o.geometry)return;
+    const im=new THREE.InstancedMesh(o.geometry,o.material,n);
+    im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    im.castShadow=im.receiveShadow=!SOFT.includes(kind);
+    im.frustumCulled=!gp;im.count=gp?n:0;im.visible=gp;
+    levelRoot.add(im);prims.push({im,lm:o.matrixWorld.clone()});
+  });
+  if(!prims.length)return null;
+  let lsph=null;
+  if(gp){const lb=new THREE.Box3().setFromObject(raw.scene);if(!lb.isEmpty())lsph=lb.getBoundingSphere(new THREE.Sphere())}
+  const b={kind,prims,gp,n,n0:0,n1:0,n2:0,bb:ld?ld.bb:null,lsph};
+  if(!gp){
+    b.mid=new THREE.InstancedMesh(ld.mid,instMidMat,n);b.mid.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    b.mid.castShadow=b.mid.receiveShadow=!SOFT.includes(kind);b.mid.count=0;b.mid.visible=false;levelRoot.add(b.mid);
+    b.far=new THREE.InstancedMesh(ld.far,lodMaterial,n);b.far.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    b.far.castShadow=false;b.far.receiveShadow=false;b.far.count=0;b.far.visible=false;levelRoot.add(b.far);
+    sceneryBatches[kind]=b;
+  }else playBatches[kind]=b;
+  b.reset=function(){this.n0=0;this.n1=0;this.n2=0};
+  b.push=function(lod,g){
+    g.updateMatrix();const m=g.matrix;
+    if(lod===0){const i=this.n0++;for(const pr of this.prims){_bm.multiplyMatrices(m,pr.lm);pr.im.setMatrixAt(i,_bm)}}
+    else if(lod===1)this.mid.setMatrixAt(this.n1++,m);
+    else this.far.setMatrixAt(this.n2++,m);
+  };
+  b.finish=function(){
+    const F=this.n0,M=this.n1,R=this.n2;
+    for(const pr of this.prims){const im=pr.im;if(F>0){im.count=F;im.visible=true;im.instanceMatrix.needsUpdate=true;im.computeBoundingSphere()}else{im.visible=false;im.count=0}}
+    if(M>0){this.mid.count=M;this.mid.visible=true;this.mid.instanceMatrix.needsUpdate=true;this.mid.computeBoundingSphere()}else{this.mid.visible=false;this.mid.count=0}
+    if(R>0){this.far.count=R;this.far.visible=true;this.far.instanceMatrix.needsUpdate=true;this.far.computeBoundingSphere()}else{this.far.visible=false;this.far.count=0}
+  };
+  b.updateAll=function(groups){
+    let k=0;
+    for(let i=0;i<groups.length;i++){
+      const g=groups[i];g.updateMatrix();if(g.visible===false)continue;
+      if(this.lsph){
+        _gc.copy(this.lsph.center).applyMatrix4(g.matrix);_gs.center.copy(_gc);
+        _gs.radius=this.lsph.radius*Math.max(Math.abs(g.scale.x),Math.abs(g.scale.y),Math.abs(g.scale.z))+2.5;
+        if(!_visFrustum.intersectsSphere(_gs))continue;
+      }
+      const m=g.matrix;for(const pr of this.prims){_bm.multiplyMatrices(m,pr.lm);pr.im.setMatrixAt(k,_bm)}
+      k++;
+    }
+    for(const pr of this.prims){const im=pr.im;im.count=k;im.visible=k>0;if(k>0)im.instanceMatrix.needsUpdate=true}
+  };
+  b.dispose=function(){for(const pr of this.prims)pr.im.dispose();if(this.mid)this.mid.dispose();if(this.far)this.far.dispose()};
+  propBatches[kind]=b;return b;
+}
+function disposePropBatches(){for(const k in propBatches){const b=propBatches[k];if(b&&b.dispose)b.dispose()}propBatches={};sceneryBatches={};playBatches={}}
+function disposeLevelResources(root){
+  if(!root)return;const seen=new Set();
+  root.traverse(o=>{
+    if(!(o.isMesh||o.isInstancedMesh))return;
+    if(o.isInstancedMesh&&o.dispose)o.dispose();
+    const g=o.geometry;
+    if(g&&!sharedRes.has(g)&&!seen.has(g)){seen.add(g);g.dispose()}
+    for(const m of (Array.isArray(o.material)?o.material:[o.material])){
+      if(!m||sharedRes.has(m)||seen.has(m))continue;seen.add(m);
+      for(const k in m){const v=m[k];if(v&&v.isTexture)v.dispose()}
+      m.dispose();
+    }
+  });
+}
+function updatePropBatches(){
+  for(const k in sceneryBatches)sceneryBatches[k].finish();
+  for(const k in playBatches){const b=playBatches[k];b.updateAll(props[k]||[])}
+}
 function finishPropBounds(g){
   const info=g&&g.userData.cc;if(!info||!g.parent)return;
   g.updateWorldMatrix(true,true);
-  const box=new THREE.Box3().setFromObject(g);if(box.isEmpty())return;
+  const box=new THREE.Box3().setFromObject(g);
+  if(box.isEmpty()&&info.modelBox){const mb=info.modelBox;box.makeEmpty();for(let i=0;i<8;i++)box.expandByPoint(_lv.set(i&1?mb.max.x:mb.min.x,i&2?mb.max.y:mb.min.y,i&4?mb.max.z:mb.min.z).applyMatrix4(g.matrixWorld))}
+  if(box.isEmpty())return;
   const s=box.getBoundingSphere(_visSphere);
   info.bound={x:s.center.x,y:s.center.y,z:s.center.z,r:s.radius+1.5};
   info.casters=[];g.traverse(o=>{if(o.isMesh&&o.castShadow)info.casters.push(o)});
@@ -1266,6 +1350,7 @@ function updateSceneryVisibility(cam){
   const prof=qProfile(),cx=cam.position.x,cy=cam.position.y,cz=cam.position.z,shadowR=DIST_SHADOW_BASE*prof.lodMul;
   let vis=0,cul=0;
   perf.lodFull=0;perf.lodMid=0;perf.lodFar=0;
+  for(const k in sceneryBatches)sceneryBatches[k].reset();
   for(const g of sceneryProps){
     const info=g.userData.cc;if(!info)continue;const b=info.bound;
     if(!b){if(g.visible)vis++;continue}
@@ -1279,24 +1364,24 @@ function updateSceneryVisibility(cam){
       const edge=(DIST_BASE[info.cat]||DIST_BASE.small)*prof.distMul+b.r;
       show=info.on?dist<=edge:dist<=edge*0.9;
     }
-    if(show&&info.full){
+    if(show&&(info.full||info.inst)){
       const lb=LOD_BASE[info.cat]||LOD_BASE.small,midD=lb.mid*prof.lodMul,farD=lb.far*prof.lodMul;
       let lod=info.lod||0;
       if(lod===0){if(dist>midD)lod=1}else if(lod===1){if(dist<midD*.9)lod=0;else if(dist>farD)lod=2}else if(dist<farD*.9)lod=1;
-      if(lod!==info.lod){info.lod=lod;info.full.visible=lod===0;info.mid.visible=lod===1;info.far.visible=lod===2}
+      if(lod!==info.lod){info.lod=lod;if(info.full){info.full.visible=lod===0;info.mid.visible=lod===1;info.far.visible=lod===2}}
       if(lod===0)perf.lodFull++;else if(lod===1)perf.lodMid++;else perf.lodFar++;
+      if(info.inst)info.inst.push(lod,g);
     }
     info.on=show;
     if(g.visible!==show)g.visible=show;
     if(show){
-      const cast=dist<=shadowR+b.r*0.35;
-      if(info.castOn!==cast){info.castOn=cast;for(const m of info.casters)m.castShadow=cast}
+      if(info.casters&&info.casters.length){const cast=dist<=shadowR+b.r*0.35;if(info.castOn!==cast){info.castOn=cast;for(const m of info.casters)m.castShadow=cast}}
       vis++;
     }else cul++;
   }
   perf.visible=vis;perf.culled=cul;
 }
-const modelFor=kind=>modelCache[kind]??=new Promise(ok=>loader.load(kind+'.glb',g=>{rawCache[kind]=g;g.scene.traverse(o=>o.castShadow=o.receiveShadow=!SOFT.includes(kind));ok(g.scene)},undefined,()=>ok(null)));
+const modelFor=kind=>modelCache[kind]??=new Promise(ok=>loader.load(kind+'.glb',g=>{rawCache[kind]=g;g.scene.traverse(o=>{o.castShadow=o.receiveShadow=!SOFT.includes(kind);if(o.isMesh&&o.geometry){sharedRes.add(o.geometry);for(const m of (Array.isArray(o.material)?o.material:[o.material]))if(m)sharedRes.add(m)}});ok(g.scene)},undefined,()=>ok(null)));
 const animFor=async kind=>{const m=await modelFor(kind);return m?rawCache[kind]:null};
 function prop(kind,x,y,z,w,h,d,c){
   const g=new THREE.Group();g.position.set(x,y,z);levelRoot.add(g);(props[kind]??=[]).push(g);
@@ -1306,12 +1391,19 @@ function prop(kind,x,y,z,w,h,d,c){
   if(w) box(w,h,d,c,0,0,0,g);
   modelFor(kind).then(m=>{
     if(m){
-      g.clear();const c=m.clone(true);c.traverse(o=>{if(o.isMesh)o.frustumCulled=true});g.add(c);
-      if(!gp){const ld=buildLod(kind);if(ld&&ld.far){
-        const mid=new THREE.Mesh(ld.mid,lodMaterial);mid.frustumCulled=true;mid.receiveShadow=true;mid.castShadow=true;mid.visible=false;
-        const far=new THREE.Mesh(ld.far,lodMaterial);far.frustumCulled=true;far.receiveShadow=false;far.castShadow=false;far.visible=false;
-        g.add(mid,far);info.full=c;info.mid=mid;info.far=far;info.lod=0;
-      }}
+      const shared=(props[kind]||[]).length>=2&&!UNBATCHED.has(kind);
+      let batch=shared?propBatches[kind]:null;
+      if(shared&&!batch){const ld=gp?null:buildLod(kind);if(gp||(ld&&ld.far))batch=makePropBatch(kind,ld,props[kind].length,gp)}
+      if(batch){
+        info.inst=batch;g.clear();if(!gp)info.modelBox=batch.bb;
+      }else{
+        g.clear();const c=m.clone(true);c.traverse(o=>{if(o.isMesh)o.frustumCulled=true});g.add(c);
+        if(!gp){const ld=buildLod(kind);if(ld&&ld.far){
+          const mid=new THREE.Mesh(ld.mid,lodMaterial);mid.frustumCulled=true;mid.receiveShadow=true;mid.castShadow=true;mid.visible=false;
+          const far=new THREE.Mesh(ld.far,lodMaterial);far.frustumCulled=true;far.receiveShadow=false;far.castShadow=false;far.visible=false;
+          g.add(mid,far);info.full=c;info.mid=mid;info.far=far;info.lod=0;
+        }}
+      }
     }
     finishPropBounds(g);
   });
@@ -1351,12 +1443,14 @@ function ribbonGeo(S,segCheck,latL,latR,colorFn,yOff=0){
 function buildLevel(idx){
   curLevel=idx;L=LEVELS[idx];T=L.theme;TRK=compileTrack(L);eggPos=null;musicStep=0;sceneryProps.length=0;initSections();
   for(const f of flocks)scene.remove(f.g);flocks.length=0;
+  disposePropBatches();disposeLevelResources(levelRoot);
   if(levelRoot)scene.remove(levelRoot);
   world?.free();
   world=new RAPIER.World({x:0,y:-24,z:0});world.timestep=1/60;
   levelRoot=new THREE.Group();scene.add(levelRoot);
   props={};loose=[];barrels=[];movers=[];planks=[];boostPads=[];coins=[];hazardCols.clear();onCrash=null;simT=0;boostT=0;
-  scene.background=makeSky(T.sky,T.fog);scene.fog.color.set(T.fog);scene.fog.near=T.fogNear;scene.fog.far=T.fogFar;
+  if(skyTex){skyTex.dispose();skyTex=null}
+  skyTex=makeSky(T.sky,T.fog);scene.background=skyTex;scene.fog.color.set(T.fog);scene.fog.near=T.fogNear;scene.fog.far=T.fogFar;
   hemi.color.set(T.hemi[0]);hemi.groundColor.set(T.hemi[1]);sun.color.set(T.sun);
   fill.color.set(T.ember?'#ffb98a':'#bfe2ff');
   weatherPts.material.color.set(T.ember?'#ffb347':T.desert?'#ffe0a8':'#ffffff');weatherPts.material.size=T.ember?0.13:T.desert?0.1:0.24;
@@ -3082,10 +3176,12 @@ renderer.setAnimationLoop(now=>{
   for(const g of props.flag??[])if(g.userData.baseQ)g.quaternion.copy(g.userData.baseQ).multiply(_qs.setFromAxisAngle(_Y,Math.sin(now/330+(g.userData.ph||0))*.13));
   for(const k of ['cloud','smokecloud'])for(const g of props[k]??[])if(g.userData.bx!==undefined){g.position.x=g.userData.bx+Math.sin(now/4200+g.userData.ph)*1.4;g.position.y=g.userData.by+Math.cos(now/5300+g.userData.ph)*.22}
   for(const k of ['tree','pine','embertree','bigtree'])for(const g of props[k]??[])if(g.userData.baseQ)g.quaternion.copy(g.userData.baseQ).multiply(_qs.setFromEuler(_eu.set(Math.sin(now/1300+g.userData.ph)*.022,0,Math.cos(now/1500+g.userData.ph)*.02)));
+  updatePropBatches();
   renderer.render(scene,camera);
   perf.draws=renderer.info.render.calls;perf.tris=renderer.info.render.triangles;perfUpdateHud(now);
 });
-window.__cc={get s(){return s},get steer(){return steerCur},get p(){return body.translation()},get rot(){return body.rotation()},get vel(){return body.linvel()},get angvel(){return body.angvel()},get wheels(){return wheelState},get impact(){return lastImpact},get L(){return L},get got(){return got},get done(){return done},get time(){return time},get spawn(){return spawn},get boost(){return boostT},get track(){return TRK},get planks(){return planks},get movers(){return movers},get pads(){return boostPads},
+window.__cc={get s(){return s},get scene(){return scene},get renderer(){return renderer},get levelRoot(){return levelRoot},get lodCache(){return lodCache},get sceneryProps(){return sceneryProps},updateSections,sectionOfZ,
+  get steer(){return steerCur},get p(){return body.translation()},get rot(){return body.rotation()},get vel(){return body.linvel()},get angvel(){return body.angvel()},get wheels(){return wheelState},get impact(){return lastImpact},get L(){return L},get got(){return got},get done(){return done},get time(){return time},get spawn(){return spawn},get boost(){return boostT},get track(){return TRK},get planks(){return planks},get movers(){return movers},get pads(){return boostPads},
   get loose(){return loose},get barrels(){return barrels},get coins(){return coins},get world(){return world},get props(){return props},get stats(){return renderer.info.render},get perf(){return ()=>({...perf,quality:opts.quality})},get baseline(){let meshes=0,shadows=0;scene.traverse(o=>{if(o.isMesh){meshes++;if(o.castShadow)shadows++}});return {calls:renderer.info.render.calls,tris:renderer.info.render.triangles,meshes,shadows,bodies:world?world.bodies.len():0,colliders:world?world.colliders.len():0}},roadY,roadAt:z=>trackPose(z),trackAt:z=>trackAt(TRK,z),trackRef:z=>trackRef(TRK,z),lateralAt:(x,z)=>lateralAt(TRK,z,x),secAt:z=>trackAt(TRK,z),
   teleport(z,off=0){const p=trackAt(TRK,z)||trackRef(TRK,z),yaw=Math.atan2(-p.tx,-p.tz),q=new THREE.Quaternion().setFromAxisAngle(_Y,yaw);body.setTranslation({x:p.x+p.rx*off,y:p.y+RIDE+.35,z:p.z+p.rz*off},true);body.setRotation({x:q.x,y:q.y,z:q.z,w:q.w},true);body.setLinvel({x:0,y:0,z:0},true);body.setAngvel({x:0,y:0,z:0},true);for(const w of wheelState){w.hit=false;w.len=SUSP.rest;w.comp=0;w.vn=0;w.force=0} s.yaw=yaw;camYaw=yaw;boostT=0;camera.position.set(p.x+Math.sin(yaw)*6,p.y+3.5,p.z+Math.cos(yaw)*6)},
   get rider(){return riderSlots.game},get flocks(){return flocks},get egg(){return eggPos},spawnFlock(){spawnFlock(body.translation())},honkTest(){honk()},

@@ -275,6 +275,99 @@ body[data-mode="play"] #help{animation:helpFade 9s ease forwards}
   .item-card{padding:8px 4px}
   .up-card{padding:9px 10px}
 }
+/* level select */
+#levels{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:clamp(14px,2.6vw,34px);background:radial-gradient(90% 90% at 50% 40%,rgba(9,20,46,.66),rgba(4,10,26,.9));-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);animation:screenIn .3s ease both}
+.levels-wrap{width:min(1120px,100%);display:flex;flex-direction:column;gap:clamp(14px,2.2vh,24px);animation:riseIn .35s ease both}
+.levels-head{display:flex;align-items:center;gap:14px}
+.levels-title{flex:1;min-width:0}
+.levels-title h2{font-size:clamp(30px,3.6vw,44px)}
+.levels-title p{margin:4px 0 0;font:800 10.5px/1.2 var(--body);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.level-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(12px,1.6vw,20px)}
+.level-card{position:relative;display:flex;flex-direction:column;border-radius:24px;overflow:hidden;background:linear-gradient(180deg,rgba(28,52,100,.82),rgba(9,20,44,.94));border:1px solid var(--line);box-shadow:0 18px 36px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.12);transition:transform .2s cubic-bezier(.2,.9,.3,1.2),box-shadow .2s,border-color .2s;animation:cardIn .45s ease both}
+.level-card:nth-child(2){animation-delay:.07s}.level-card:nth-child(3){animation-delay:.14s}
+@keyframes cardIn{from{opacity:0;transform:translateY(22px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}
+.level-card:hover:not(.locked){transform:translateY(-6px);border-color:rgba(255,201,40,.55);box-shadow:0 26px 44px rgba(0,0,0,.5),0 0 0 1px rgba(255,201,40,.35),inset 0 1px 0 rgba(255,255,255,.18)}
+.lc-art{position:relative;aspect-ratio:16/9.6;overflow:hidden;background:#0c1834}
+.lc-art img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .5s ease}
+.level-card:hover:not(.locked) .lc-art img{transform:scale(1.06)}
+.lc-art::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(4,10,24,.05) 40%,rgba(8,18,42,.78) 100%);pointer-events:none}
+.lc-num{position:absolute;left:12px;top:10px;z-index:2;padding:4px 9px;border-radius:999px;background:rgba(6,14,34,.72);border:1px solid rgba(255,255,255,.2);font:400 14px/1 var(--disp);letter-spacing:.08em;color:#fff;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.lc-diff{position:absolute;right:12px;top:10px;z-index:2;display:inline-flex;align-items:center;gap:4px;padding:6px 9px;border-radius:999px;background:rgba(6,14,34,.72);border:1px solid rgba(255,255,255,.2);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.lc-diff i{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.22)}
+.lc-diff i.on{background:var(--yellow);box-shadow:0 0 6px rgba(255,201,40,.8)}
+.lc-diff i.hot.on{background:#ff6a3d;box-shadow:0 0 6px rgba(255,106,61,.8)}
+.lc-best{position:absolute;left:12px;bottom:10px;z-index:2;display:flex;flex-direction:column;gap:2px}
+.lc-best small{font:800 8.5px/1 var(--body);letter-spacing:.18em;color:#cfe0ff;opacity:.85}
+.lc-best b{font:400 22px/1 var(--disp);letter-spacing:.03em;color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.5);font-variant-numeric:tabular-nums}
+.lc-best b.none{color:#9fb3d9;font-size:18px}
+.lc-body{display:flex;flex-direction:column;gap:10px;padding:14px 14px 15px;flex:1}
+.lc-body h3{font-size:clamp(24px,2.2vw,30px);color:#fff;line-height:1}
+.lc-blurb{margin:0;font:700 12px/1.35 var(--body);color:#b9c9e8}
+.lc-foot{display:flex;align-items:center;gap:8px;margin-top:auto}
+.lc-coins{display:inline-flex;align-items:center;gap:6px;font:800 11px/1 var(--body);letter-spacing:.06em;color:#ffe08a;white-space:nowrap}
+.lc-coins .coin-ico{width:18px;height:18px;border-width:2px;box-shadow:0 1px 0 #8a5300}
+.lc-coins .coin-ico::after{inset:2px;border-width:1.5px}
+.lc-play{flex:1;padding:11px 12px;font-size:14px;border-radius:15px;gap:7px;min-width:0}
+.lc-play svg{width:17px;height:17px}
+.level-card.locked{filter:saturate(.55)}
+.level-card.locked .lc-art img{filter:grayscale(.55) brightness(.55)}
+.lc-lock{position:absolute;inset:0;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;padding:14px;background:rgba(4,10,24,.5)}
+.lc-lock span{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:rgba(8,18,42,.85);border:1px solid rgba(255,255,255,.2);color:#ffd76a;box-shadow:0 6px 16px rgba(0,0,0,.4)}
+.lc-lock svg{width:22px;height:22px}
+.lc-lock p{margin:0;font:800 11px/1.35 var(--body);letter-spacing:.08em;text-transform:uppercase;color:#e7eeff;text-shadow:0 2px 4px rgba(0,0,0,.6)}
+.level-card.locked .lc-play{filter:grayscale(.6) brightness(.75);cursor:not-allowed}
+.lc-done{position:absolute;right:12px;bottom:10px;z-index:2;display:inline-flex;align-items:center;gap:4px;padding:4px 8px;border-radius:999px;background:rgba(20,80,48,.85);border:1px solid rgba(69,224,138,.55);font:800 9px/1 var(--body);letter-spacing:.12em;color:#c9ffe0;text-transform:uppercase}
+@media (max-width:860px){
+  #levels{justify-content:flex-start;padding:12px}
+  .levels-wrap{gap:12px}
+  .levels-title p{display:none}
+  .levels-title h2{font-size:26px}
+  .level-grid{grid-template-columns:1fr;gap:12px}
+  .level-card{flex-direction:row;border-radius:20px}
+  .lc-art{width:42%;flex:0 0 42%;aspect-ratio:auto;min-height:150px}
+  .lc-body{padding:11px 11px 12px;gap:7px}
+  .lc-body h3{font-size:22px}
+  .lc-blurb{font-size:11px}
+  .lc-foot{flex-wrap:wrap;gap:6px}
+  .lc-play{flex:1 1 100%;padding:9px 10px}
+  .lc-best b{font-size:18px}
+  .lc-diff{display:none}
+  .lc-done{left:auto;right:6px;top:6px;bottom:auto;padding:3px 6px;font-size:8px}
+  .lc-lock p{font-size:9.5px}
+}
+/* settings */
+.settings-card{width:min(860px,100%);padding:18px 22px;gap:12px;max-height:calc(100dvh - 24px)}
+.settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.set-col{display:flex;flex-direction:column;gap:10px;min-width:0}
+.set-group{display:flex;flex-direction:column;gap:8px;padding:11px 12px;border-radius:18px;background:rgba(5,12,28,.5);border:1px solid var(--line)}
+.set-title{display:flex;align-items:center;gap:8px;font:800 11px/1 var(--body);letter-spacing:.18em;text-transform:uppercase;color:var(--yellow)}
+.set-title svg{width:15px;height:15px}
+.set-row{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 10px;font:800 12.5px/1.2 var(--body);color:#dbe7ff}
+.set-row input[type=range]{grid-column:1/-1;width:100%;height:18px;margin:0;accent-color:var(--orange);cursor:pointer}
+.set-row output{font:400 16px/1 var(--disp);color:#fff;min-width:48px;text-align:right}
+.set-hint{margin:0;font:700 11px/1.35 var(--body);color:#9fb3d9}
+.seg{display:flex;gap:5px;padding:4px;border-radius:14px;background:rgba(4,10,24,.6);border:1px solid var(--line)}
+.seg button{flex:1;padding:9px 8px;border:0;border-radius:10px;background:transparent;color:#a9bce0;font:800 12px/1 var(--body);letter-spacing:.08em;text-transform:uppercase;cursor:pointer;transition:background .18s,color .18s,transform .12s}
+.seg button:hover{color:#fff}
+.seg button.active{background:linear-gradient(180deg,#ffe15a,#ff9a1f);color:#2a1500;box-shadow:0 3px 0 #a64600}
+.seg button:active{transform:scale(.96)}
+.set-toggles{display:flex;gap:8px;flex-wrap:wrap}
+.chip-toggle{flex:1 1 auto;padding:8px 10px;border-radius:12px;border:1px solid var(--line);background:linear-gradient(180deg,rgba(40,70,130,.78),rgba(14,28,60,.86));color:#cfe0ff;font:800 11.5px/1 var(--body);letter-spacing:.06em;cursor:pointer;transition:transform .15s,border-color .15s,background .15s}
+.chip-toggle:hover{transform:translateY(-2px);border-color:rgba(255,201,40,.5)}
+.chip-toggle.on{color:#fff;border-color:rgba(69,224,138,.5);background:linear-gradient(180deg,rgba(36,96,76,.8),rgba(12,40,34,.9))}
+.key-list{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.key-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 7px 6px 10px;border-radius:12px;background:rgba(4,10,24,.5);border:1px solid var(--line);font:800 11.5px/1.2 var(--body);color:#cfe0ff}
+.key-btn{min-width:74px;padding:6px 8px;border:0;border-radius:9px;background:linear-gradient(180deg,#2a4a86,#182f5c);box-shadow:0 3px 0 #0a1734;color:#fff;font:800 11.5px/1 var(--body);cursor:pointer;transition:transform .12s,background .15s}
+.key-btn:hover{background:linear-gradient(180deg,#355ca8,#1d376a)}
+.key-btn:active{transform:translateY(2px);box-shadow:0 1px 0 #0a1734}
+.key-btn.waiting{background:linear-gradient(180deg,#ffe15a,#ff9a1f);color:#2a1500;box-shadow:0 3px 0 #a64600;animation:keyPulse .7s ease-in-out infinite alternate}
+@keyframes keyPulse{from{filter:brightness(1)}to{filter:brightness(1.2)}}
+.set-reset{width:100%;padding:8px 12px;font-size:12px;border-radius:13px}
+@media (max-width:760px){
+  .settings-grid{grid-template-columns:1fr}
+  .settings-card{padding:14px}
+  .set-group{padding:11px}
+}
 /* @@MORE@@ */
 </style>
 <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet"></head><body>
@@ -365,11 +458,14 @@ body[data-mode="play"] #help{animation:helpFade 9s ease forwards}
     <span class="foot-chip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4m0 1h12l-2.4 4L17 13H5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>3 Levels · 27 Sections</span>
   </footer>
 </section>
-<section id="levels" class="screen" hidden>
-  <div class="screen-card glass">
-    <div class="screen-head"><button class="icon-btn" data-go="menu" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><h2>Levels</h2><span class="sp"></span></div>
-    <div id="levelList" class="old-list"></div>
-    <p id="scores"></p>
+<section id="levels" class="screen levels-screen" hidden>
+  <div class="levels-wrap">
+    <div class="levels-head">
+      <button class="icon-btn" data-go="menu" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <div class="levels-title"><h2>Choose a Level</h2><p>Three worlds · 27 sections · beat your best time</p></div>
+      <div class="coin-panel" title="Your coins"><span class="coin-ico"></span><div><small>COINS</small><b id="levelsCoins">0</b></div></div>
+    </div>
+    <div id="levelList" class="level-grid"></div>
   </div>
 </section>
 <section id="garage" hidden>
@@ -399,9 +495,37 @@ body[data-mode="play"] #help{animation:helpFade 9s ease forwards}
   <div class="garage-hint"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 1 2.3 5.6M4 20v-5h5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Drag to rotate · Double-click to reset</div>
 </section>
 <section id="settings" class="screen" hidden>
-  <div class="screen-card glass" style="max-width:640px">
+  <div class="screen-card glass settings-card">
     <div class="screen-head"><button class="icon-btn" data-go="menu" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><h2>Settings</h2><span class="sp"></span></div>
-    <div class="old-list"><button id="sound"></button><button id="shake"></button><button id="far"></button></div>
+    <div class="settings-grid">
+      <div class="set-col">
+        <div class="set-group">
+          <div class="set-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4zM16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Audio</div>
+          <label class="set-row"><span>Music volume</span><input id="setMusic" type="range" min="0" max="100" step="1" value="55"><output id="outMusic">55%</output></label>
+          <label class="set-row"><span>Sound effects</span><input id="setSfx" type="range" min="0" max="100" step="1" value="80"><output id="outSfx">80%</output></label>
+        </div>
+        <div class="set-group">
+          <div class="set-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v12H4zM8 10h8M8 14h5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Graphics</div>
+          <div class="seg" id="setQuality" role="radiogroup" aria-label="Graphics quality">
+            <button data-q="0" role="radio" aria-checked="false">Low</button><button data-q="1" role="radio" aria-checked="true">Medium</button><button data-q="2" role="radio" aria-checked="false">High</button>
+          </div>
+          <p class="set-hint" id="qualityHint">Balanced resolution and shadows.</p>
+        </div>
+        <div class="set-group">
+          <div class="set-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h11l3-3v14l-3-3H3zM19 9a4 4 0 0 1 0 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Camera &amp; steering</div>
+          <label class="set-row"><span>Camera sensitivity</span><input id="setCam" type="range" min="30" max="200" step="5" value="100"><output id="outCam">100%</output></label>
+          <label class="set-row"><span>Steering sensitivity</span><input id="setSteer" type="range" min="40" max="160" step="5" value="100"><output id="outSteer">100%</output></label>
+          <div class="set-toggles"><button class="chip-toggle" id="setShake">Camera shake: On</button><button class="chip-toggle" id="setFar">Camera: Close</button></div>
+        </div>
+      </div>
+      <div class="set-col">
+        <div class="set-group">
+          <div class="set-title"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M7 10h1M11 10h1M15 10h1M8 14h8" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>Key bindings</div>
+          <div id="keyList" class="key-list"></div>
+          <button class="btn btn-ghost set-reset" id="keyReset">Reset keys</button>
+        </div>
+      </div>
+    </div>
   </div>
 </section>
 <section id="paused" class="screen" hidden>
@@ -517,7 +641,7 @@ const fill=new THREE.DirectionalLight('#bfe2ff',0.5);scene.add(fill,fill.target)
 // Positions of obstacles, pads, signs and coins use an offset from the road centre line.
 const air=(z0,z1,y0,y1,h,off=0,n=5)=>{const a=[];for(let i=0;i<n;i++){const t=(i+.5)/n;a.push([off,+(y0+(y1-y0)*t+4*h*t*(1-t)).toFixed(2),+(z0+(z1-z0)*t).toFixed(2)])}return a};
 const LEVELS=[
-{id:'sky',name:'Sky Run',
+{id:'sky',name:'Sky Run',diff:1,blurb:'Sunny islands · fast sweepers',preview:'img/sky.jpg',
  theme:{sky:'#4aa8f5',fog:'#a9d8fb',fogNear:55,fogFar:175,hemi:['#e8f6ff','#7a5a3a'],sun:'#fff0cf',road:'#d99c5c',stripe:'#fff1cf',skirt:'#56a844',rock:'#7a6a78',rim:'#62b84b',wood:['#c78b52','#b37640'],woodDark:'#734526',ramp:'#e5322d',snow:false,island:'island',tree:'tree',cloud:'cloud'},
  start:{z:19},finishZ:-438,islands:16,skyline:true,
  track:[
@@ -557,7 +681,7 @@ const LEVELS=[
   [-1,0.8,-288],[-0.5,0.8,-297],[0,0.8,-306],[0.3,0.8,-314],[0.5,0.8,-322],[0.3,0.8,-330],[0,0.8,-338],[0,0.8,-346],[0,0.8,-353],[0.3,0.8,-360],[0.5,0.8,-366],
   [0,0.8,-394],[-1.5,0.8,-401],[3.4,0.8,-409],[3.4,0.8,-415],[0,0.8,-422],[0,0.8,-428],[0,0.8,-434]],
  airCoins:[[0,-24.9,-143],[0,-24.6,-145],[0,-24.4,-147.5],[0,-24.7,-150],[0,-25.6,-152.5],[0,-26.9,-155.5]]},
-{id:'frost',name:'Frosty Peaks',
+{id:'frost',name:'Frosty Peaks',diff:2,blurb:'Snow peaks · narrow bridges',preview:'img/frost.jpg',
  theme:{sky:'#86bde9',fog:'#e3f0fa',fogNear:45,fogFar:165,hemi:['#eef7ff','#8aa4bd'],sun:'#fff2dd',road:'#eef4fa',stripe:'#5fa8de',skirt:'#cfe9f8',rock:'#5d6b85',rim:'#d8eefb',wood:['#cfae86','#b9956a'],woodDark:'#6c4b33',ramp:'#3d9bf0',snow:true,island:'snowisland',tree:'pine',cloud:'cloud'},
  start:{z:19},finishZ:-384,islands:15,
  track:[
@@ -596,7 +720,7 @@ const LEVELS=[
   [0,0.8,-223],[2.2,0.8,-230],[3.7,0.8,-238],[3.7,0.8,-245],[3.7,0.8,-252],[3.7,0.8,-259],[3.2,0.8,-266],[1.6,0.8,-272],
   [0,0.8,-279],[0,0.8,-284],[0,0.8,-289],[0,0.8,-296],[0.4,0.8,-303],[0.6,0.8,-310],[0.4,0.8,-317],[0,0.8,-324],[-0.3,0.8,-331],[-0.3,0.8,-338],[0,0.8,-346],[0.4,0.8,-353],[0.8,0.8,-360],[-1.8,0.8,-366],[0.5,0.8,-372],[0,0.8,-380]],
  airCoins:[[0,-18.9,-142],[0,-18.5,-144],[0,-18.3,-146],[0,-18.7,-148.5],[0,-19.5,-151],[0,-21.0,-153.3]]},
-{id:'magma',name:'Magma Rush',
+{id:'magma',name:'Magma Rush',diff:3,blurb:'Volcano rush · tight hazards',preview:'img/magma.jpg',
  theme:{sky:'#6b3f8f',fog:'#f2876c',fogNear:45,fogFar:170,hemi:['#ffe2c4','#5c2a3c'],sun:'#ffd2a1',road:'#423652',stripe:'#ff8a2a',skirt:'#b43c30',rock:'#5d2938',rim:'#a93c32',wood:['#6b4b55','#583b46'],woodDark:'#3a2630',ramp:'#ff9a1f',snow:false,ember:true,island:'magmaisland',tree:'embertree',cloud:'smokecloud'},
  start:{z:19},finishZ:-430,islands:16,
  track:[
@@ -783,7 +907,7 @@ function buildLevel(idx){
   scene.background=makeSky(T.sky,T.fog);scene.fog.color.set(T.fog);scene.fog.near=T.fogNear;scene.fog.far=T.fogFar;
   hemi.color.set(T.hemi[0]);hemi.groundColor.set(T.hemi[1]);sun.color.set(T.sun);
   fill.color.set(T.ember?'#ffb98a':'#bfe2ff');
-  weatherPts.visible=!!(T.snow||T.ember);weatherPts.material.color.set(T.ember?'#ffb347':'#ffffff');weatherPts.material.size=T.ember?0.13:0.24;
+  weatherPts.visible=!!(T.snow||T.ember)&&opts.quality>0;weatherPts.material.color.set(T.ember?'#ffb347':'#ffffff');weatherPts.material.size=T.ember?0.13:0.24;
   deathY=TRK.minY-14;
   const C=hex=>new THREE.Color(hex);
   const WOOD=T.wood||['#c78b52','#b37640'],W1=C(WOOD[0]),W2=C(WOOD[1]),WD=C(T.woodDark||'#6b4226');
@@ -1062,12 +1186,14 @@ for(const [file,group] of [['cart.glb',model],['character.glb',rider]]) loader.l
 modelFor('wheel').then(m=>{if(m)for(const w of wheelVisuals){w.spin.clear();const c=m.clone();c.traverse(o=>{if(o.isMesh)o.castShadow=true});w.spin.add(c)}applyLook()});
 const keys={};
 addEventListener('keydown',e=>{
-  if(e.code==='Escape'||e.code==='KeyP'){if(mode==='play')show('paused');else if(mode==='paused')show('play');return}
+  if(captureKey){e.preventDefault();e.stopPropagation();if(e.code==='Escape'){captureKey=null;renderKeys();return}setKey(captureKey,e.code);captureKey=null;renderKeys();uiSound('click');return}
+  const K=opts.keys;
+  if(e.code==='Escape'||e.code===K.pause){if(mode==='play')show('paused');else if(mode==='paused')show('play');return}
   if(mode!=='play'){
     if(e.code==='ArrowDown'||e.code==='ArrowUp'){const b=[...document.querySelectorAll('section:not([hidden]) button:not(:disabled)')];b[(b.indexOf(document.activeElement)+(e.code==='ArrowDown'?1:b.length-1))%b.length]?.focus();e.preventDefault()}
     return;
   }
-  keys[e.code]=true;if(e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault();if(e.code==='KeyR')restart()});
+  keys[e.code]=true;if(e.code===K.jump||e.code.startsWith('Arrow'))e.preventDefault();if(e.code===K.restart)restart()});
 addEventListener('keyup',e=>keys[e.code]=false);
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
 const down=(...c)=>c.some(k=>keys[k])?1:0;
@@ -1089,7 +1215,8 @@ function activePad(){
 let forced=null,padPrev={};
 const input=()=>{
   if(forced) return forced;
-  const k={throttle:down('KeyW','ArrowUp')-down('KeyS','ArrowDown'),steer:down('KeyA','ArrowLeft')-down('KeyD','ArrowRight'),boost:down('ShiftLeft','ShiftRight'),jump:down('Space')};
+  const K=opts.keys;
+  const k={throttle:down(K.up,'ArrowUp')-down(K.down,'ArrowDown'),steer:down(K.left,'ArrowLeft')-down(K.right,'ArrowRight'),boost:down(K.boost,'ShiftRight'),jump:down(K.jump)};
   const g=padInput(activePad());if(!g) return k;
   return {throttle:Math.max(-1,Math.min(1,k.throttle+g.throttle)),steer:Math.max(-1,Math.min(1,k.steer+g.steer)),boost:k.boost||g.boost?1:0,jump:k.jump||g.jump?1:0};
 };
@@ -1216,7 +1343,6 @@ function show(next){
   const first=document.querySelector('section:not([hidden]) button:not(:disabled)');
   if(first&&next!=='play'){try{first.focus({preventScroll:true})}catch{}}
 }
-function label(){$('sound').textContent='Sound: '+(opts.sfx>0?'on':'off');$('shake').textContent='Camera shake: '+(opts.shake?'on':'off');$('far').textContent='Camera: '+(opts.far?'far':'close')}
 function bumpCoins(){
   const el=document.querySelector('.coin-panel');if(!el||!el.classList)return;
   el.classList.remove('bump');void el.offsetWidth;el.classList.add('bump');
@@ -1256,8 +1382,13 @@ addEventListener('click',e=>{
   const go=b.dataset.go;
   if(go==='new'){uiSound('click');restart();show('play');say(L.name);return}
   if(go){uiSound(go==='menu'?'back':'click');if(go==='menu')restart();show(go);return}
-  if(b.id==='sound'){opts.sfx=opts.sfx>0?0:.8;label();saveOpts();uiSound('click');return}
-  if(b.id==='shake'||b.id==='far'){opts[b.id]^=1;label();saveOpts();uiSound('click');return}
+  const kb=b.dataset.key;
+  if(kb){uiSound('click');captureKey=kb;renderKeys();return}
+  if(b.id==='keyReset'){uiSound('click');opts.keys={...DEFAULT_KEYS};captureKey=null;saveOpts();renderKeys();return}
+  const q=b.dataset.q;
+  if(q!==undefined){opts.quality=+q;saveOpts();applyQuality();renderSettings();uiSound('click');return}
+  if(b.id==='setShake'){opts.shake=opts.shake?0:1;saveOpts();renderSettings();uiSound('click');return}
+  if(b.id==='setFar'){opts.far=opts.far?0:1;saveOpts();renderSettings();uiSound('click');return}
 });
 addEventListener('pointerdown',e=>{
   const b=e.target.closest('.btn');if(!b||b.disabled)return;
@@ -1316,12 +1447,74 @@ function renderGarage(){
 function render(){
   $('bank').textContent=save.coins;
   renderGarage();
-  $('levelList').innerHTML=LEVELS.map((l,i)=>'<button data-level="'+i+'"'+(open(i)?'':' disabled')+'>'+(i+1)+'. '+l.name+(open(i)?'':' (finish the level before)')+'</button>').join('');
-  $('scores').textContent=LEVELS.map(l=>l.name+': '+((save.times[l.id]||[]).map(clock).join(', ')||'no time yet')).join('\n');
+  const dots=(n,hot)=>[1,2,3].map(i=>'<i class="'+(i<=n?'on'+(hot?' hot':''):'')+'"></i>').join('');
+  $('levelList').innerHTML=LEVELS.map((l,i)=>{
+    const unlocked=open(i),t=(save.times[l.id]||[])[0]||0,prev=LEVELS[i-1],diff=l.diff||i+1,hot=diff>=3;
+    const total=(l.coins||[]).length+(l.airCoins||[]).length;
+    const lock=unlocked?'':'<div class="lc-lock"><span><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></span><p>Finish '+prev.name+' to unlock</p></div>';
+    return '<article class="level-card'+(unlocked?'':' locked')+'">'+
+      '<div class="lc-art"><img src="'+(l.preview||'')+'" alt="'+l.name+' preview" loading="lazy">'+
+      '<span class="lc-num">'+String(i+1).padStart(2,'0')+'</span>'+
+      '<span class="lc-diff" title="Difficulty">'+dots(diff,hot)+'</span>'+
+      '<div class="lc-best"><small>BEST TIME</small><b'+(t?'':' class="none"')+'>'+(t?clock(t):'--:--.-')+'</b></div>'+
+      (t?'<span class="lc-done">✓ Cleared</span>':'')+lock+'</div>'+
+      '<div class="lc-body"><h3>'+l.name+'</h3><p class="lc-blurb">'+(l.blurb||'')+'</p>'+
+      '<div class="lc-foot"><span class="lc-coins"><span class="coin-ico"></span>'+total+' coins</span>'+
+      '<button class="btn btn-primary lc-play" data-level="'+i+'"'+(unlocked?'':' disabled')+'>'+(unlocked?'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>Play':'Locked')+'</button></div></div></article>';
+  }).join('');
+  $('levelsCoins').textContent=save.coins;
   $('menuCoins').textContent=save.coins;
   $('menuPlaySub').textContent='Level '+(curLevel+1)+' · '+LEVELS[curLevel].name;
+  renderSettings();
   applyLook();paintShow();
 }
+// ---------- settings: audio, graphics quality, camera/steering sensitivity, key bindings ----------
+let captureKey=null;
+const KEY_ACTIONS=[['up','Accelerate'],['down','Brake / reverse'],['left','Steer left'],['right','Steer right'],['jump','Jump'],['boost','Boost'],['restart','Restart'],['pause','Pause']];
+function keyLabel(c){
+  if(!c)return '—';
+  if(c.startsWith('Key'))return c.slice(3);
+  if(c.startsWith('Digit'))return c.slice(5);
+  if(c.startsWith('Arrow'))return {ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→'}[c]||c;
+  return {Space:'Space',ShiftLeft:'L Shift',ShiftRight:'R Shift',ControlLeft:'L Ctrl',ControlRight:'R Ctrl',AltLeft:'L Alt',AltRight:'R Alt',Enter:'Enter',Tab:'Tab',Backspace:'Backspace',Escape:'Esc',Comma:'Comma',Period:'Period',Slash:'Slash',Semicolon:'Semicolon',Quote:'Quote',BracketLeft:'[',BracketRight:']',Minus:'-',Equal:'=',Backquote:'`'}[c]||c;
+}
+function renderKeys(){
+  const el=$('keyList');if(!el)return;
+  el.innerHTML=KEY_ACTIONS.map(([k,label])=>'<div class="key-row"><span>'+label+'</span><button class="key-btn'+(captureKey===k?' waiting':'')+'" data-key="'+k+'">'+(captureKey===k?'Press a key…':keyLabel(opts.keys[k]))+'</button></div>').join('');
+}
+function setKey(action,code){
+  const old=opts.keys[action];
+  for(const k in opts.keys)if(k!==action&&opts.keys[k]===code)opts.keys[k]=old; // swap on conflict
+  opts.keys[action]=code;saveOpts();
+}
+function renderSettings(){
+  $('setMusic').value=Math.round(opts.music*100);$('outMusic').textContent=Math.round(opts.music*100)+'%';
+  $('setSfx').value=Math.round(opts.sfx*100);$('outSfx').textContent=Math.round(opts.sfx*100)+'%';
+  $('setCam').value=Math.round(opts.camSens*100);$('outCam').textContent=Math.round(opts.camSens*100)+'%';
+  $('setSteer').value=Math.round(opts.steerSens*100);$('outSteer').textContent=Math.round(opts.steerSens*100)+'%';
+  for(const b of document.querySelectorAll('#setQuality button')){const on=+b.dataset.q===opts.quality;b.classList.toggle('active',on);b.setAttribute('aria-checked',on?'true':'false')}
+  $('qualityHint').textContent=opts.quality>=2?'High resolution, sharper shadows and weather.':opts.quality===1?'Balanced resolution and shadows.':'Fastest: lower resolution, no shadows or weather.';
+  $('setShake').textContent='Camera shake: '+(opts.shake?'On':'Off');$('setShake').classList.toggle('on',!!opts.shake);
+  $('setFar').textContent='Camera: '+(opts.far?'Far':'Close');$('setFar').classList.toggle('on',!!opts.far);
+  renderKeys();
+}
+function applyQuality(){
+  const q=opts.quality|0;
+  renderer.setPixelRatio(q>=2?Math.min(devicePixelRatio,2):q===1?Math.min(devicePixelRatio,1.5):1);
+  renderer.setSize(innerWidth,innerHeight);
+  const shadows=q>0;renderer.shadowMap.enabled=shadows;
+  for(const [light,size] of [[sun,q>=2?2048:1024],[showSun,q>=2?2048:1024]]){
+    light.castShadow=shadows;light.shadow.mapSize.set(size,size);
+    if(light.shadow.map){light.shadow.map.dispose();light.shadow.map=null}
+  }
+  if(weatherPts)weatherPts.visible=!!(T&&(T.snow||T.ember))&&q>0;
+  renderer.shadowMap.needsUpdate=true;
+}
+$('setMusic').addEventListener('input',e=>{opts.music=+e.target.value/100;$('outMusic').textContent=e.target.value+'%';saveOpts()});
+$('setSfx').addEventListener('input',e=>{opts.sfx=+e.target.value/100;$('outSfx').textContent=e.target.value+'%';saveOpts()});
+$('setSfx').addEventListener('change',()=>uiSound('click'));
+$('setCam').addEventListener('input',e=>{opts.camSens=+e.target.value/100;$('outCam').textContent=e.target.value+'%';saveOpts()});
+$('setSteer').addEventListener('input',e=>{opts.steerSens=+e.target.value/100;$('outSteer').textContent=e.target.value+'%';saveOpts()});
 //PROGRESS
 const levelOpen=(i,levels,times)=>i===0||(times[levels[i-1].id]||[]).length>0;
 //END PROGRESS
@@ -1409,9 +1602,10 @@ function updateShowcase(dt,now){
   const k=1-Math.exp(-4.5*dt);
   showOff+=(cfg.off-showOff)*k;showOffY+=(cfg.y-showOffY)*k;showCamZ+=(cfg.z-showCamZ)*k;showCamY+=(cfg.cy-showCamY)*k;
   showRoot.position.x=showOff;showRoot.position.y=showOffY;
-  _showCamTarget.set(showPointer.x*.3,showCamY+showPointer.y*.1,showCamZ);
+  const cs=opts.camSens||1;
+  _showCamTarget.set(showPointer.x*.3*cs,showCamY+showPointer.y*.1*cs,showCamZ);
   showCam.position.lerp(_showCamTarget,1-Math.exp(-5*dt));
-  _showLook.set(showPointer.x*.12,1.0,0);showCam.lookAt(_showLook);
+  _showLook.set(showPointer.x*.12*cs,1.0,0);showCam.lookAt(_showLook);
   showCam.aspect=innerWidth/innerHeight;showCam.updateProjectionMatrix();
 }
 // ---------- gameplay HUD: speedometer, progress, boost, coin pop, finish overlay ----------
@@ -1476,7 +1670,7 @@ function showFinish(){
   const fr=$('finRetry');if(fr){fr.classList.toggle('btn-primary',!hasNext);fr.classList.toggle('btn-ghost',hasNext)}
   $('finish').hidden=false;uiSound('finish');
 }
-render();label();show('menu');
+applyQuality();render();show('menu');
 const _q=new THREE.Quaternion(),_up=new THREE.Vector3(),_down=new THREE.Vector3(),_fwd=new THREE.Vector3(),_hp=new THREE.Vector3(),_r=new THREE.Vector3(),_vp=new THREE.Vector3(),_n=new THREE.Vector3(),_fw=new THREE.Vector3(),_rt=new THREE.Vector3(),_rb=new THREE.Vector3(),_fa=new THREE.Vector3();
 function step(dt){
   const i=input();simT+=dt;
@@ -1632,7 +1826,7 @@ renderer.setAnimationLoop(now=>{
   tilt.rotation.z=-s.lean*0.18+Math.sin(now/55)*s.wobble*0.22; // controlled body lean in turns plus crash wobble
   rider.rotation.z=-s.lean*0.22-Math.sin(now/55)*s.wobble*0.12;rider.position.y=squash*0.35;tilt.scale.y=1-squash*Math.cos(now/45);
   finishT=done?Math.min(1,finishT+dt*1.7):0;const fv=finishT*finishT*(3-2*finishT); // victory camera lifts over the gate and swings to the side
-  camYaw+=(s.yaw-camYaw)*(1-Math.exp(-5*dt));
+  camYaw+=(s.yaw-camYaw)*(1-Math.exp(-5*(opts.camSens||1)*dt));
   const spd=Math.abs(s.v??s.speed),pace=Math.min(1,spd/22),dist=5.8+pace*1.8+opts.far*2.5+fv*2,side=fv*2.2;
   const want=new THREE.Vector3(p.x+Math.sin(camYaw)*dist+Math.cos(camYaw)*side,p.y+3+fv*6.2,p.z+Math.cos(camYaw)*dist-Math.sin(camYaw)*side);
   camera.position.lerp(want,1-Math.exp(-12*dt));

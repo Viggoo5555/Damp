@@ -175,6 +175,9 @@ body[data-mode="play"] #help{animation:helpFade 9s ease forwards}
 .fin-stat b{display:block;font:400 23px/1 var(--disp);color:#fff;font-variant-numeric:tabular-nums}
 .fin-stat:nth-child(1) b{color:var(--yellow)}
 .finish-badge{position:relative;padding:5px 14px;border-radius:999px;background:linear-gradient(180deg,#ffe15a,#ff9a1f);color:#3a1c00;font:900 11px/1 var(--body);letter-spacing:.18em;box-shadow:0 3px 0 #a64600;animation:coinBump .5s .35s cubic-bezier(.2,1.4,.3,1) both}
+.finish-reward{position:relative;display:flex;flex-direction:column;gap:3px;width:100%;padding:9px 12px;border-radius:14px;background:rgba(255,201,40,.09);border:1px solid rgba(255,201,40,.3);animation:riseIn .4s .2s ease both}
+.finish-reward b{font:400 22px/1 var(--disp);color:var(--yellow);letter-spacing:.03em}
+.finish-reward span{font:800 11px/1.35 var(--body);color:#dbe7ff;letter-spacing:.03em}
 .finish-btns{position:relative;display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:6px;width:100%}
 .finish-btns .btn{padding:12px 18px;font-size:14px;border-radius:16px;flex:1 1 auto;min-width:110px}
 .finish-btns .btn-primary{font-size:16px}
@@ -415,6 +418,7 @@ body[data-mode="play"] #help{animation:helpFade 9s ease forwards}
       <div class="fin-stat"><small>COINS</small><b id="finCoins">0</b></div>
     </div>
     <div id="finBadge" class="finish-badge" hidden>NEW BEST!</div>
+    <div id="finReward" class="finish-reward" hidden></div>
     <div class="finish-btns">
       <button id="finNext" class="btn btn-primary">Next Level</button>
       <button id="finRetry" class="btn btn-ghost">Retry</button>
@@ -1250,6 +1254,7 @@ function reset(){
   s={speed:0,yaw:0,lean:0,wobble:0,steer:0,hold:0,vx:0,vz:0,v:0,power:1+0.08*save.speed,turn:1+0.1*save.grip,stab:1+0.14*(save.stab||0)};camYaw=0;coyote=0;jumpLatch=false;surface=ROAD;crashCd=0;upsideT=0;squash=0;wasGrounded=true;steerCur=0;steerSt.steer=0;steerSt.hold=0;steerSt.dir=0;boostT=0;simT=0;boostHeld=0;
   const base=trackPose(spawn.z),rx=spawn.x??base.x,rz=spawn.z,ry=(spawn.y??base.y)+RIDE+0.05;
   body.setTranslation({x:rx,y:ry,z:rz},true);body.setRotation({x:0,y:0,z:0,w:1},true);body.setLinvel({x:0,y:0,z:0},true);body.setAngvel({x:0,y:0,z:0},true);
+  if(typeof run!=='undefined'){run.lastX=null;run.lastZ=null}
   for(const w of wheelState){w.hit=false;w.len=SUSP.rest;w.comp=0;w.vn=0;w.force=0;w.steer=0;w.spin=0}
   camera.position.set(rx,ry+3,rz+7);
   for(const c of loose){c.b.setTranslation(c.home,true);c.b.setRotation(c.homeQ||{x:0,y:0,z:0,w:1},true);c.b.setLinvel({x:0,y:0,z:0},true);c.b.setAngvel({x:0,y:0,z:0},true)}
@@ -1257,12 +1262,45 @@ function reset(){
   for(const mv of movers){const off=mv.off+mv.amp*Math.sin(mv.phase),x=mv.x0+mv.rx*off,z=mv.z0+mv.rz*off;mv.b.setTranslation({x,y:mv.y,z},true);if(mv.g){mv.g.position.set(x,mv.y,z);mv.g.quaternion.copy(mv.b.rotation())}}
   for(const pl of planks){pl.state=0;pl.timer=0;pl.b.setBodyType(RAPIER.RigidBodyType.KinematicPositionBased,true);pl.b.setTranslation(pl.home,true);pl.b.setRotation(pl.q,true);pl.b.setLinvel({x:0,y:0,z:0},true);pl.b.setAngvel({x:0,y:0,z:0},true);pl.g.position.copy(pl.home);pl.g.quaternion.copy(pl.q)}
 }
-const save={coins:0,speed:0,grip:0,stab:0,color:'steel',char:'red',owned:['steel','red'],times:{}};
-try{Object.assign(save,JSON.parse(localStorage.getItem('cc-save')))}catch{}
-if(Array.isArray(save.times)) save.times={sky:save.times}; // saves from before Stage 8 only had one level
+//SAVE
+const SAVE_DEFAULTS=()=>({coins:0,speed:0,grip:0,stab:0,color:'steel',char:'red',owned:['steel','red'],times:{},stars:{},cart:'steel',outfit:'red',pants:'pants_jeans',shoes:'shoe_sneakers',hair:'hair_short',hairColor:'hc_chestnut',hat:'hat_none',accessory:'acc_none',wheels:{color:'wc_steel',design:'wd_standard',material:'wm_rubber'},trail:'trail_none',ach:{},stats:{runs:0,finishes:0,distance:0,crashes:0,bestRunCoins:0,topSpeed:0,coinsCollected:0,perfectRuns:0,shortcuts:0},daily:null});
+function normalizeSave(raw){
+  const d=SAVE_DEFAULTS(),r=raw&&typeof raw==='object'&&!Array.isArray(raw)?raw:{},s={...r};
+  if(Array.isArray(s.times))s.times={sky:s.times}; // saves before Stage 8 only had one level
+  if(!s.times||typeof s.times!=='object'||Array.isArray(s.times))s.times={};
+  for(const k of Object.keys(s.times)){const v=Array.isArray(s.times[k])?s.times[k].filter(n=>Number.isFinite(n)&&n>0):[];if(v.length)s.times[k]=v.sort((a,b)=>a-b).slice(0,5);else delete s.times[k];}
+  if(!s.stars||typeof s.stars!=='object'||Array.isArray(s.stars))s.stars={};
+  if(!s.ach||typeof s.ach!=='object'||Array.isArray(s.ach))s.ach={};
+  if(!s.wheels||typeof s.wheels!=='object')s.wheels={};
+  for(const k of ['color','design','material'])if(typeof s.wheels[k]!=='string'||!s.wheels[k])s.wheels[k]=d.wheels[k];
+  if(!Array.isArray(s.owned))s.owned=d.owned.slice();
+  for(const k of ['coins','speed','grip','stab'])if(!Number.isFinite(s[k])||s[k]<0)s[k]=d[k];
+  s.coins=Math.floor(s.coins);s.speed=Math.min(3,Math.floor(s.speed));s.grip=Math.min(3,Math.floor(s.grip));s.stab=Math.min(3,Math.floor(s.stab));
+  for(const k of ['pants','shoes','hair','hairColor','hat','accessory','trail'])if(typeof s[k]!=='string'||!s[k])s[k]=d[k];
+  s.color=typeof r.color==='string'&&r.color?r.color:d.color;s.char=typeof r.char==='string'&&r.char?r.char:d.char;
+  s.cart=typeof r.cart==='string'&&r.cart?r.cart:s.color;
+  s.outfit=typeof r.outfit==='string'&&r.outfit?r.outfit:s.char;
+  s.stats={...(r.stats&&typeof r.stats==='object'?r.stats:{})};
+  for(const [k,v] of Object.entries(d.stats))if(!Number.isFinite(s.stats[k])||s.stats[k]<0)s.stats[k]=v;
+  if(s.daily!==null&&(typeof s.daily!=='object'||Array.isArray(s.daily)))s.daily=null;
+  for(const id of [s.cart,s.outfit,...d.owned,'steel','red'])if(!s.owned.includes(id))s.owned.push(id);
+  return s;
+}
+//END SAVE
+//REWARD
+const STAR_TIMES={sky:[50,62],desert:[56,70],frost:[58,72],magma:[62,78]};
+function starsFor(id,time){const tt=STAR_TIMES[id];if(!tt||!Number.isFinite(time)||time<=0)return 1;return time<=tt[0]?3:time<=tt[1]?2:1;}
+function calcFinishReward(level,time,got,first,clean){
+  const stars=starsFor(level.id,time),starBonus=(stars-1)*8,fastBonus=stars===3?8:stars===2?3:0,base=10,firstBonus=first?15:0,cleanBonus=clean?10:0;
+  const bonus=base+starBonus+fastBonus+firstBonus+cleanBonus;
+  return {stars,got,base,starBonus,fastBonus,firstBonus,cleanBonus,bonus,total:got+bonus};
+}
+//END REWARD
+const save=normalizeSave((()=>{try{return JSON.parse(localStorage.getItem('cc-save'))}catch{return {}}})());
 const persist=()=>{try{localStorage.setItem('cc-save',JSON.stringify(save))}catch{}};
 //RUN
-let spawn,time,running,done,got,best=0,timer;
+let spawn,time,running,done,got,best=0,timer,lastReward=null;
+let run={crashes:0,major:false,recovering:false,maxSpeed:0,shortcut:false,distance:0,resets:0,counted:false,lastX:null,lastZ:null};
 let finishShown=false,hudGot=-1,hudTimeTxt='',hudBestTxt='',hudPct=0,hudSpd=0,hudBoost=0,boostHeld=0;
 const bestOf=id=>(save.times[id]||[])[0]||0;
 const clock=t=>String(Math.floor(t/60)).padStart(2,'0')+':'+(t%60).toFixed(1).padStart(4,'0');
@@ -1274,7 +1312,7 @@ function say(t,kind){
 }
 function progress(p,i,dt){
   if(!done){if(i.throttle||i.jump) running=true;if(running) time+=dt;}
-  for(const c of coins) if(c.g.visible&&Math.hypot(p.x-c.x,p.y-c.y,p.z-c.z)<1.4){c.g.visible=false;got++}
+  for(const c of coins) if(c.g.visible&&Math.hypot(p.x-c.x,p.y-c.y,p.z-c.z)<1.4){c.g.visible=false;got++;if(typeof onCoinPickup==='function')onCoinPickup(c)}
   for(const z of checks) if(p.z<z&&p.z>z-6&&p.y>roadY(z)-1.5&&spawn.z>z){const a=typeof TRK!=='undefined'&&TRK&&typeof trackAt==='function'?trackAt(TRK,z):null;spawn={x:a?a.x:0,y:roadY(z),z};say('Checkpoint!','checkpoint')}
   if(!done&&p.z<L.finishZ&&p.y>roadY(p.z)){
     done=true;const extra=finished(got,time)||'';const record=!best||time<best;
@@ -1284,7 +1322,8 @@ function progress(p,i,dt){
 }
 //END RUN
 function restart(){
-  spawn={...L.start};time=got=0;running=done=false;
+  spawn={...L.start};time=got=0;running=done=false;lastReward=null;
+  run={crashes:0,major:false,recovering:false,maxSpeed:0,shortcut:false,distance:0,resets:0,counted:false,lastX:null,lastZ:null};
   for(const c of coins) c.g.visible=true;
   clearTimeout(timer);$('msg').hidden=true;$('finish').hidden=true;
   finishShown=false;hudGot=-1;hudTimeTxt='';hudBestTxt='';hudPct=0;hudSpd=0;hudBoost=0;boostHeld=0;
@@ -1532,8 +1571,12 @@ const levelOpen=(i,levels,times)=>i===0||(times[levels[i-1].id]||[]).length>0;
 //END PROGRESS
 const open=i=>levelOpen(i,LEVELS,save.times);
 function finished(n,t){
-  const first=!(save.times[L.id]||[]).length;
-  save.coins+=n;save.times[L.id]=[...(save.times[L.id]||[]),t].sort((a,b)=>a-b).slice(0,5);persist();render();bumpCoins();
+  const first=!(save.times[L.id]||[]).length,clean=run.crashes===0,prevBest=bestOf(L.id);
+  const rw=calcFinishReward(L,t,n,first,clean);
+  lastReward={...rw,first,clean,levelId:L.id,levelName:L.name,prevBest,time:t};
+  save.coins+=rw.total;save.times[L.id]=[...(save.times[L.id]||[]),t].sort((a,b)=>a-b).slice(0,5);save.stars[L.id]=Math.max(save.stars[L.id]||0,rw.stars);
+  const st=save.stats;st.finishes++;st.bestRunCoins=Math.max(st.bestRunCoins||0,n);st.coinsCollected=(st.coinsCollected||0)+n;st.distance=(st.distance||0)+run.distance;st.crashes=(st.crashes||0)+run.crashes;st.topSpeed=Math.max(st.topSpeed||0,run.maxSpeed);if(clean)st.perfectRuns=(st.perfectRuns||0)+1;
+  persist();render();bumpCoins();
   return first&&LEVELS[curLevel+1]?LEVELS[curLevel+1].name+' unlocked! ':'';
 }
 // ---------- animated 3D showcase: main-menu background and interactive garage ----------
@@ -1672,12 +1715,13 @@ function updateHud(dt,now,spd){
 function showFinish(){
   finishShown=true;const msg=$('msg');if(msg)msg.hidden=true;
   const nextI=curLevel+1,hasNext=nextI<LEVELS.length;
+  const rw=lastReward||{...calcFinishReward(L,time,got,false,run.crashes===0),first:false,clean:run.crashes===0,prevBest:bestOf(L.id)};
   $('finTitle').textContent=L.name;$('finTime').textContent=clock(time);
   $('finBest').textContent=clock(best||time);$('finCoins').textContent=got+'/'+coins.length;
-  const frac=coins.length?got/coins.length:0,stars=frac>=.8?3:frac>=.5?2:1;
-  const st=$('finStars');if(st)[...st.children].forEach((el,i)=>el.classList.toggle('on',i<stars));
-  const record=best>0&&best===time;
-  const badge=$('finBadge');if(badge){badge.hidden=!record;if(record)badge.textContent='NEW BEST!'}
+  const st=$('finStars');if(st)[...st.children].forEach((el,i)=>{el.classList.remove('on');void el.offsetWidth;el.classList.toggle('on',i<rw.stars)});
+  const record=rw.prevBest>0&&time<rw.prevBest;
+  const badge=$('finBadge');if(badge){const txt=record?'NEW BEST!':rw.first?'FIRST CLEAR!':rw.clean?'CLEAN RUN!':'';badge.hidden=!txt;if(txt)badge.textContent=txt}
+  const rEl=$('finReward');if(rEl){rEl.hidden=false;rEl.innerHTML='<b>+'+rw.total+' coins</b><span>'+rw.got+' collected · +'+rw.base+' finish · +'+rw.starBonus+' stars · +'+rw.fastBonus+' fast'+(rw.firstBonus?' · +'+rw.firstBonus+' first clear':'')+(rw.cleanBonus?' · +'+rw.cleanBonus+' clean run':'')+'</span>'}
   const fn=$('finNext');if(fn){fn.hidden=!hasNext;fn.textContent=hasNext?'Next: '+LEVELS[nextI].name:''}
   const fr=$('finRetry');if(fr){fr.classList.toggle('btn-primary',!hasNext);fr.classList.toggle('btn-ghost',hasNext)}
   $('finish').hidden=false;uiSound('finish');
@@ -1807,7 +1851,7 @@ function step(dt){
     const soft=hitKind==='crate'||hitKind==='cone';
     const threshold=soft?3.8:2.2;
     if(impact>threshold){
-      s.wobble=Math.min(1,Math.max(s.wobble,impact/10));crashCd=soft?.22:.32;lastImpact=impact;
+      s.wobble=Math.min(1,Math.max(s.wobble,impact/10));crashCd=soft?.22:.32;lastImpact=impact;run.crashes++;if(impact>5.5){run.major=true;run.recovering=true}
       if(!soft){s.speed=Math.min(s.speed,Math.max(0,vFpost)*.55);beep(140,40,.35,'sawtooth',.15)}else beep(180,90,.12,'square',.08);
       if(onCrash)onCrash(hitKind,impact);
     }
@@ -1820,9 +1864,11 @@ function step(dt){
   if(grounded&&!wasGrounded){squash=Math.min(0.32,Math.max(0,-lin.y)*0.022);if(lin.y<-4)beep(110,50,0.12,'sine',0.25)}
   wasGrounded=grounded;fall=Math.max(0,-lin.y);
   _up.set(0,1,0).applyQuaternion(_q);if(_up.y<0.2) upsideT+=dt;else upsideT=0;
-  if(!done&&(tnow.y<roadY(tnow.z)-6.5||tnow.y<deathY||upsideT>0.9)) reset();
+  if(!done&&(tnow.y<roadY(tnow.z)-6.5||tnow.y<deathY||upsideT>0.9)){run.crashes++;run.major=true;run.recovering=true;run.resets++;reset()}
   const was=[got,spawn.z,done];
   progress(body.translation(),i,dt);
+  if(typeof onRunStep==='function')onRunStep(dt);
+  if(!done){const tp=body.translation();if(run.lastX!==null)run.distance+=Math.hypot(tp.x-run.lastX,tp.z-run.lastZ);run.lastX=tp.x;run.lastZ=tp.z;const kmhNow=Math.abs(s.v||s.speed)*3.6;if(kmhNow>run.maxSpeed)run.maxSpeed=kmhNow;if(kmhNow>(save.stats.topSpeed||0))save.stats.topSpeed=kmhNow}
   if(got>was[0]) beep(900,1500,0.12);
   if(spawn.z!==was[1]) beep(500,1000,0.3);
   if(done&&!was[2]) beep(600,1800,0.7);
@@ -1866,7 +1912,7 @@ renderer.setAnimationLoop(now=>{
 window.__cc={get s(){return s},get steer(){return steerCur},get p(){return body.translation()},get rot(){return body.rotation()},get vel(){return body.linvel()},get angvel(){return body.angvel()},get wheels(){return wheelState},get impact(){return lastImpact},get L(){return L},get got(){return got},get done(){return done},get time(){return time},get spawn(){return spawn},get boost(){return boostT},get track(){return TRK},get planks(){return planks},get movers(){return movers},get pads(){return boostPads},
   get loose(){return loose},get barrels(){return barrels},get coins(){return coins},get world(){return world},get props(){return props},get stats(){return renderer.info.render},roadY,roadAt:z=>trackPose(z),trackAt:z=>trackAt(TRK,z),trackRef:z=>trackRef(TRK,z),lateralAt:(x,z)=>lateralAt(TRK,z,x),secAt:z=>trackAt(TRK,z),
   teleport(z,off=0){const p=trackAt(TRK,z)||trackRef(TRK,z),yaw=Math.atan2(-p.tx,-p.tz),q=new THREE.Quaternion().setFromAxisAngle(_Y,yaw);body.setTranslation({x:p.x+p.rx*off,y:p.y+RIDE+.35,z:p.z+p.rz*off},true);body.setRotation({x:q.x,y:q.y,z:q.z,w:q.w},true);body.setLinvel({x:0,y:0,z:0},true);body.setAngvel({x:0,y:0,z:0},true);for(const w of wheelState){w.hit=false;w.len=SUSP.rest;w.comp=0;w.vn=0;w.force=0} s.yaw=yaw;camYaw=yaw;boostT=0;camera.position.set(p.x+Math.sin(yaw)*6,p.y+3.5,p.z+Math.cos(yaw)*6)},
-  force(i){forced=i},push(lin,ang){body.applyImpulse(lin,true);body.applyTorqueImpulse(ang,true)},step(n=1){for(let k=0;k<n;k++)step(1/60)},start(i){startLevel(i)},ready:true}; // test hook
+  force(i){forced=i},push(lin,ang){body.applyImpulse(lin,true);body.applyTorqueImpulse(ang,true)},step(n=1){for(let k=0;k<n;k++)step(1/60)},start(i){startLevel(i)},get save(){return save},get run(){return run},get reward(){return lastReward},get mode(){return mode},ready:true}; // test hook
 $('help').textContent='WASD or arrows to drive, Space to jump, Shift to boost, R to restart. Esc or P to pause. Gamepad: RT go, LT brake, stick steer, A jump, X boost, Start pause, Back restart.'+(window.CC_MODELS?' Blender models on.':' Blender models off: models.js not found.');
 }catch(e){$('help').textContent='Could not start the game: '+e.message}
 </script></body></html>

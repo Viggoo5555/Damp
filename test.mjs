@@ -1,5 +1,5 @@
 import fs from 'fs';import os from 'os';import path from 'path';import assert from 'assert';
-const h=fs.readFileSync('index.html','utf8');
+const h=fs.readFileSync('index.html','utf8').replace(/\r\n/g,'\n');
 const tmp=path.join(os.tmpdir(),'cc-syntax-'+process.pid+'.mjs');
 fs.writeFileSync(tmp,h.split('<script type="module">')[1].split('</script>')[0]);
 (await import('child_process')).execSync('node --check "'+tmp+'"');fs.unlinkSync(tmp);
@@ -144,3 +144,21 @@ console.log('Stage 2 checks passed');
   t.progress({x:0,y:1,z:-42},go,1);assert(t.get().spawn.z===-40,'checkpoint');
   t.progress({x:0,y:1,z:-161},go,1);t.progress({x:0,y:1,z:-161},go,1);assert(t.get().done&&t.get().time===4&&t.get().best===4,'timer stops at finish');
   console.log('Stage 4 checks passed'); }
+
+// --- Stage 1: persistent save format and completion rewards
+{ const {normalizeSave}=new Function(h.split('//SAVE')[1].split('//END SAVE')[0]+';return{normalizeSave}')();
+  const old=normalizeSave({coins:45.9,color:'blue',char:'forest',speed:9,owned:['steel','red','blue','forest'],times:[18.2,20.5]});
+  assert(old.coins===45&&old.cart==='blue'&&old.outfit==='forest','old save migrates colour and rider');
+  assert(old.times.sky.length===2&&old.times.sky[0]===18.2,'old single-level times become sky times');
+  assert(old.speed===3,'upgrade level is clamped');
+  assert(old.stats&&typeof old.stats.distance==='number'&&old.owned.includes('blue'),'stats defaults and owned items exist');
+  const fresh=normalizeSave(null);assert(fresh.coins===0&&fresh.cart==='steel'&&fresh.outfit==='red'&&fresh.stars&&fresh.times,'fresh save is complete');
+  assert(normalizeSave({coins:-5,times:{sky:'bad'}}).coins===0,'bad values are repaired');
+  const {starsFor,calcFinishReward}=new Function(h.split('//REWARD')[1].split('//END REWARD')[0]+';return{starsFor,calcFinishReward}')();
+  assert(starsFor('sky',49)===3&&starsFor('sky',55)===2&&starsFor('sky',70)===1,'star thresholds');
+  assert(starsFor('sky',0)===1&&starsFor('nope',10)===1,'unknown or empty times give one star');
+  const fast=calcFinishReward({id:'sky'},45,40,true,true),slow=calcFinishReward({id:'sky'},90,10,false,false);
+  assert(fast.stars===3&&fast.total===40+10+16+8+15+10,'fast first clean reward: '+fast.total);
+  assert(slow.stars===1&&slow.total===20&&slow.bonus===10,'slow non-first reward: '+slow.total);
+  assert(fast.total>slow.total,'faster and cleaner runs pay more');
+  console.log('Stage 1 save and reward checks passed'); }

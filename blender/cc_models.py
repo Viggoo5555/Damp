@@ -1606,6 +1606,289 @@ def build_waterfall(coll):
     b.ico(mist, (.5, -1.85, -4.6), .5, sub=1)
     return b.build(coll)
 
+# ================================================================ DESERT RUSH ASSETS
+def build_cactus(coll):
+    b = Mesh('cactus'); rnd = random.Random(41)
+    c1, c2, c3 = mat('#3f8f5a', .86), mat('#2f7249', .88), mat('#59a96a', .82)
+    dry, spine, flower, flower2 = mat('#c9a35f', .9), mat('#fff1c9', .7), mat('#ff6b8a', .7), mat('#ffd23e', .65)
+    b.cyl(c1, (0, 0, 0), (.03, .02, 2.5), .33, .27, sides=9, twist=.15)
+    b.sphere(c1, (.03, .02, 2.52), .27, sc=(1, 1, .55), seg=9, rings=4)
+    for z, r in [(.7, .345), (1.15, .33), (1.62, .31), (2.08, .29)]:
+        b.cyl(c2, (0, 0, z), (0, 0, z + .09), r + .008, r, sides=9, twist=.15, cap=False)
+    for x in (-.16, 0, .16):
+        b.box(c2, (x, -.3 if x == 0 else (-.26 if x < 0 else .26), 1.25), (.035, .045, 2.2), rot=(0, 0, 0), bevel=.01)
+    # left arm
+    b.cyl(c1, (-.25, 0, 1.05), (-.98, 0, 1.05), .21, sides=8)
+    b.sphere(c1, (-.98, 0, 1.05), .22, sc=(1, 1, 1), seg=8, rings=5)
+    b.cyl(c1, (-.98, 0, 1.02), (-.98, 0, 1.95), .2, .17, sides=8, twist=.2)
+    b.sphere(c1, (-.98, 0, 1.94), .17, sc=(1, 1, .6), seg=8, rings=4)
+    # right arm
+    b.cyl(c1, (.25, 0, 1.5), (.86, 0, 1.5), .2, sides=8)
+    b.sphere(c1, (.86, 0, 1.5), .21, seg=8, rings=5)
+    b.cyl(c1, (.86, 0, 1.48), (.86, 0, 2.28), .19, .16, sides=8, twist=.2)
+    b.sphere(c1, (.86, 0, 2.27), .16, sc=(1, 1, .6), seg=8, rings=4)
+    for x, z, y in [(-.98, 1.95, 0), (.86, 2.28, 0), (.03, 2.66, .02)]:
+        for k in range(5):
+            a = 2 * math.pi * k / 5
+            b.ico(flower if k % 2 == 0 else flower2, (x + .07 * math.cos(a), y + .07 * math.sin(a), z + .02), .075, sc=(1, 1, .6), sub=1)
+        b.ico(flower2 if x == 0 else flower, (x, y, z + .07), .055, sub=1)
+    for k in range(14):
+        a = rnd.uniform(0, 6.28); z = rnd.uniform(.25, 2.4); rr = .32 - z * .022
+        b.pyramid(spine, (rr * math.cos(a), rr * math.sin(a), z), .035, .12, sides=4, twist=a)
+        if k % 2 == 0: b.ico(dry, (rr * 1.05 * math.cos(a + .4), rr * 1.05 * math.sin(a + .4), z + .05), .045, sc=(1, 1, .5), sub=1)
+    for a in (.5, 2.9, 4.7):
+        b.ico(dry, (.28 * math.cos(a), .28 * math.sin(a), .12), .14, sc=(1.3, .7, .5), sub=1)
+    return b.build(coll)
+
+def build_desertrock(coll):
+    b = Mesh('desertrock'); rnd = random.Random(43)
+    r1, r2, r3, r4 = mat('#c97745', .95), mat('#a85234', .95), mat('#e0a05f', .93), mat('#8a3f2d', .95)
+    dry, gold = mat('#9aa35a', .9), mat('#ffd27a', .9)
+    for m, pos, rad, sc, rot in [(r1, (-.55, .1, .55), .72, (1.25, 1.0, .8), (.1, .25, .15)),
+                                 (r2, (.62, -.1, .48), .62, (1.15, 1.1, .8), (.05, -.2, .35)),
+                                 (r3, (.1, .35, .9), .55, (1.15, .9, .55), (.15, .1, .2)),
+                                 (r2, (-.2, -.5, .35), .42, (1.2, 1.0, .7), (0, .3, .4)),
+                                 (r4, (.5, .55, .25), .35, (1.1, 1, .7), (.2, 0, .2))]:
+        b.ico(m, pos, rad, sc=sc, sub=1, rot=rot)
+    for z, w, d, x, y, m in [(.36, 2.5, 1.8, -.1, 0, r2), (.7, 1.9, 1.4, .1, -.05, r4), (1.08, 1.35, 1.0, .15, .1, r1), (1.33, .8, .62, .12, .12, r3)]:
+        b.box(m, (x, y, z), (w, d, .17), rot=(.03, .02, .12), bevel=.05)
+    for k, (x, y) in enumerate([(-1.05, .55), (.95, .5), (-.1, 1.05)]):
+        b.pyramid(dry if k % 2 else gold, (x, y, .05), .1, .34, sides=4, twist=k)
+        b.ico(dry, (x - .12, y, .08), .14, sc=(1.2, .8, .6), sub=1)
+    return b.build(coll)
+
+def build_desertisland(coll):
+    b = Mesh('desertisland'); rnd = random.Random(47); n = 12
+    ang = [2 * math.pi * i / n for i in range(n)]; s = [1 + rnd.uniform(-.08, .08) for _ in range(n)]
+    def ring(r, z, off=0.0, jit=.03):
+        return [b.bm.verts.new((r * s[i] * (1 + rnd.uniform(-jit, jit)) * math.cos(ang[i] + off), r * s[i] * (1 + rnd.uniform(-jit, jit)) * math.sin(ang[i] + off), z)) for i in range(n)]
+    def band(m, A, B):
+        for i in range(n): b.bm.faces.new((A[i], B[i], B[(i + 1) % n], A[(i + 1) % n]))
+        b._seal(m)
+    top = ring(4.2, 0, jit=0); centre = b.bm.verts.new((.04, .02, .13))
+    for i in range(n): b.bm.faces.new((centre, top[i], top[(i + 1) % n])); b._seal(mat('#e9bd72', .95) if i % 2 == 0 else mat('#dca862', .95))
+    prev = top
+    for r, z, off, m in [(4.32, -.28, 0, mat('#d89a58', .95)), (4.05, -.9, 0, mat('#c97745', .95)), (3.45, -1.7, .12, mat('#b5603c', .95)),
+                         (2.75, -2.25, .05, mat('#e0a05f', .95)), (2.0, -3.0, .1, mat('#9c4c33', .95)), (1.15, -3.6, .2, mat('#7e3d2c', .95))]:
+        nxt = ring(r, z, off); band(m, prev, nxt); prev = nxt
+    apex = b.bm.verts.new((0, 0, -4.35))
+    for i in range(n): b.bm.faces.new((prev[i], apex, prev[(i + 1) % n]))
+    b._seal(mat('#6b3328', .95)); b.outward((0, 0, -1.8))
+    # oasis pool, sandstone slabs, dry shrubs and dune ripples on top
+    water, wlight = mat('#2fb8c6', .25, 0, .1, 'oasis'), mat('#9fe9ef', .3, 0, .12, 'oasis')
+    b.cyl(mat('#b86a42', .9), (1.6, 1.5, .14), (1.6, 1.5, .22), 1.15, 1.15, sides=9, twist=.3)
+    b.cyl(water, (1.6, 1.5, .2), (1.6, 1.5, .27), .95, .95, sides=9, twist=.3)
+    b.cyl(wlight, (1.4, 1.65, .26), (1.4, 1.65, .3), .5, .5, sides=7, twist=.2)
+    for k, (x, y, l, a) in enumerate([(-1.8, 1.8, 2.4, .4), (-1.0, 2.8, 1.8, .9), (2.6, -1.6, 2.2, -.3), (.5, -2.9, 2.6, .15), (-2.9, -.2, 1.6, 1.3)]):
+        b.box(mat('#f1cd88', .95) if k % 2 == 0 else mat('#dfa961', .95), (x, y, .16), (l, .28, .07), rot=(0, 0, a), bevel=.03)
+    for x, y, rad in [(-2.6, 1.4, .5), (-.6, -3.0, .44), (2.9, .6, .48), (-.5, 2.0, .3)]:
+        b.ico(mat('#8f9a52', .9), (x, y, .3), rad, sc=(1.2, 1, .65), sub=1)
+        b.ico(mat('#6f8a4a', .9), (x + .2, y - .1, .34), rad * .7, sc=(1.1, 1, .6), sub=1)
+    for x, y, r, m in [(-2.2, -1.4, .55, mat('#c97745', .95)), (3.0, 1.9, .45, mat('#a85234', .95)), (-.2, 3.2, .4, mat('#c97745', .95))]:
+        b.ico(m, (x, y, .3), r, sc=(1.3, 1, .7), sub=1, rot=(0, 0, .4))
+    for k in range(5):
+        a = 2 * math.pi * k / 5 + .3
+        b.pyramid(mat('#d7a55e', .9), (3.2 * math.cos(a), 3.2 * math.sin(a), 0), .08, .3, sides=4, twist=a)
+    return b.build(coll)
+
+def build_mesaruins(coll):
+    b = Mesh('mesaruins')
+    sand, sand2, stone, stone2, deep = mat('#e2b66c', .95), mat('#cf9858', .93), mat('#d5a064', .92), mat('#b56743', .93), mat('#8f4a35', .94)
+    glyph = mat('#39d6cf', .3, 0, .9, 'glyph'); gold = mat('#ffc928', .4, .72, .08, 'gold'); vine = mat('#7f9a52', .9)
+    # stepped plinth with drifted sand
+    b.box(sand2, (0, 0, .25), (4.4, 3.8, .5), bevel=.14)
+    b.box(sand, (0, 0, .55), (3.8, 3.2, .22), bevel=.1)
+    b.ico(sand, (-1.9, -1.6, .2), .8, sc=(1.2, 1, .4), sub=1); b.ico(sand, (1.8, 1.5, .38), .72, sc=(1.2, 1, .45), sub=1)
+    # broken columns
+    for x, y, h, brk in [(-1.55, -1.15, 2.7, .12), (-1.55, 1.15, 1.35, .25), (1.55, -1.15, 1.75, .2), (1.55, 1.15, 3.0, .05)]:
+        for k in range(int(h / .5)):
+            z = .68 + .25 + k * .5
+            if z > h: break
+            b.cyl(stone if k % 2 == 0 else stone2, (x, y, z - .22), (x, y, z + .22), .3, .29, sides=9, twist=k * .25)
+            b.cyl(deep, (x, y, z + .2), (x, y, z + .26), .31, .31, sides=9, twist=k * .25)
+        top = .68 + math.floor((h - .68) / .5) * .5
+        if h > 1.5:
+            b.box(stone2, (x + brk, y, top + .1), (.72, .72, .22), rot=(0, 0, .2), bevel=.05)
+        else:
+            b.cyl(stone2, (x, y, top + .04), (x + .12, y + .08, top + .18), .3, .2, sides=9, twist=.4)
+    # central arch gateway (front faces Blender -Y / game +Z)
+    for s in (-1, 1):
+        b.box(stone, (s * .95, .35, 1.75), (.62, .9, 2.3), bevel=.08)
+        b.box(stone2, (s * .95, .35, .85), (.8, 1.08, .3), bevel=.06)
+        b.box(deep, (s * .95, .35, 2.15), (.68, .95, .2), bevel=.04)
+    for k in range(7):
+        a = math.pi * k / 6; x = .95 * math.cos(a); z = 2.78 + .72 * math.sin(a)
+        th = -math.atan2(.72 * math.cos(a), -.95 * math.sin(a))
+        b.box(stone2 if k % 2 == 0 else stone, (x, .35, z), (.62, .94, .38), rot=(0, -th, 0), bevel=.05)
+    b.box(stone, (0, .35, 3.55), (1.4, 1.0, .26), bevel=.06)
+    # glowing runes, idol and vines
+    for s in (-1, 1):
+        for z in (1.4, 1.85, 2.3):
+            b.box(glyph, (s * .95, -.115, z), (.2, .05, .2), rot=(0, math.pi / 4, 0)) if z == 1.4 else b.box(glyph, (s * .95, -.115, z), (.14, .05, .26), bevel=.02)
+    b.box(glyph, (0, -.175, 3.56), (.55, .06, .12), bevel=.02)
+    b.box(gold, (0, .35, 3.76), (.5, .5, .18), rot=(0, 0, math.pi / 4), bevel=.04)
+    b.ico(glyph, (0, .35, 3.93), .14, sc=(1, 1, .55), sub=1)
+    # fallen block and urn
+    b.box(stone2, (1.55, -.4, .85), (.7, .62, .48), rot=(.12, .05, .3), bevel=.07)
+    b.cyl(stone, (-.2, -1.2, .66), (-.2, -1.2, 1.16), .22, .32, sides=9, twist=.2)
+    b.cyl(deep, (-.2, -1.2, 1.14), (-.2, -1.2, 1.24), .34, .26, sides=9, twist=.2)
+    for x, y, z in [(-1.7, -.3, 1.0), (1.7, .4, 1.6), (.3, 1.3, 2.4)]:
+        for k in range(4):
+            b.ico(vine, (x + .12 * math.sin(k * 1.7), y - .42, z - k * .28), .13, sc=(1, .5, 1.2), sub=1)
+    return b.build(coll)
+
+def build_sandcloud(coll):
+    b = Mesh('sandcloud')
+    warm, peach, rose, glow = mat('#ffe4c4', 1.0), mat('#ffd0a1', 1.0), mat('#e99a8d', 1.0), mat('#ffe9b8', .95, 0, .15, 'suncloud')
+    for x, y, z, r in [(-2.7, 0, -.15, 1.0), (-1.4, .35, .1, 1.35), (.1, -.15, .25, 1.65), (1.7, .3, .05, 1.35), (3.0, 0, -.2, .95), (.2, 1.0, -.1, 1.1), (-.9, -.9, -.2, .95)]:
+        b.ico(warm, (x, y, z), r, sc=(1, 1, .72), sub=2)
+    for v in b.bm.verts: v.co.z = max(v.co.z, -.5)
+    b.bm.normal_update(); b.mats.extend([rose, glow])
+    for f in b.bm.faces:
+        if f.normal.z < -.5: f.material_index = 1
+    for x, y, z, r, m in [(-1.7, .2, .65, .72, glow), (1.65, .22, .58, .66, glow), (-.2, .8, .78, .55, peach), (2.45, .12, .4, .46, peach)]:
+        b.ico(m, (x, y, z), r, sc=(1, 1, .62), sub=1)
+    return b.build(coll)
+
+def build_tumbleweed(coll):
+    b = Mesh('tumbleweed'); rnd = random.Random(53)
+    tw1, tw2, tw3, leaf = mat('#b9884f', .95), mat('#8a6238', .95), mat('#d8ad6d', .92), mat('#9aa35a', .9)
+    R = .78
+    for ring in range(6):
+        ax = Vector((math.cos(ring * 1.1), math.sin(ring * 1.1), .35 * math.cos(ring * 1.9))).normalized()
+        u = ax.cross(Vector((0, 0, 1))).normalized() if abs(ax.z) < .9 else Vector((1, 0, 0))
+        v = ax.cross(u)
+        pts = []
+        for i in range(11):
+            a = 2 * math.pi * i / 11 + ring * .4; rr = R * rnd.uniform(.86, 1.0)
+            pts.append(Vector((0, 0, .05)) + (u * math.cos(a) + v * math.sin(a)) * rr)
+        for i in range(11):
+            b.bar([tw1, tw2, tw3][(ring + i) % 3], pts[i], pts[(i + 1) % 11], .052 if i % 2 else .038, .045)
+    for k in range(18):
+        d = Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-1, 1))).normalized() * R * rnd.uniform(.45, .86)
+        d2 = Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-1, 1))).normalized() * R * rnd.uniform(.5, .98)
+        b.bar(tw1 if k % 2 else tw2, d, d2, .04, .035)
+        if k % 4 == 0: b.pyramid(leaf, tuple(d * 1.02), .09, .2, sides=4, twist=k)
+    return b.build(coll)
+
+def build_sandcrate(coll):
+    b = Mesh('sandcrate')
+    sand, sand2, frame, iron = mat('#e0b56e', .9), mat('#c99558', .9), mat('#a85c39', .8), mat('#5c4a48', .6, .3)
+    turq, gold, dark = mat('#35cfc9', .3, 0, .7, 'glyph'), mat('#ffc928', .45, .35), mat('#7a4a32', .8)
+    b.box(sand, (0, 0, 0), (1.08, 1.08, 1.08), bevel=.08)
+    for z in (-.52, .52):
+        for s in (-1, 1):
+            b.box(frame, (0, s * .53, z), (1.17, .12, .14), bevel=.03)
+            b.box(frame, (s * .53, 0, z), (.12, 1.17, .14), bevel=.03)
+    for x in (-.53, .53):
+        for y in (-.53, .53): b.box(iron, (x, y, 0), (.14, .14, 1.17), bevel=.03)
+    for s in (-1, 1):
+        b.box(frame, (s * .565, 0, 0), (.035, .92, .2), bevel=.02)
+        b.box(frame, (0, s * .565, 0), (.92, .035, .2), bevel=.02)
+        b.box(dark, (0, s * .59, 0), (.5, .03, .5), rot=(0, 0, math.pi / 4), bevel=.015)
+        b.box(turq, (0, s * .61, 0), (.3, .025, .3), rot=(0, 0, math.pi / 4), bevel=.015)
+        b.ico(gold, (0, s * .63, 0), .1, sc=(1, .35, 1), sub=1)
+        b.box(turq, (s * .59, 0, 0), (.03, .3, .3), rot=(math.pi / 4, 0, 0), bevel=.015)
+    b.box(turq, (0, 0, .585), (.34, .34, .025), rot=(0, 0, math.pi / 4)); b.ico(gold, (0, 0, .61), .09, sc=(1, 1, .4), sub=1)
+    for a, x, y in [(0, .38, .38), (1.5, -.4, .36), (3, -.36, -.4)]: b.ico(sand2, (x, y, .54), .22, sc=(1.1, 1, .3), sub=1)
+    return b.build(coll)
+
+def build_deserttower(coll):
+    b = Mesh('deserttower')
+    wood, dwood, plank, rope = mat('#a0613a', .9), mat('#6f4228', .92), mat('#c88f55', .88), mat('#e0c28a', .95)
+    adobe, sand = mat('#c97745', .93), mat('#e9bd72', .93)
+    canvas, canvas2 = mat('#fff0d0', .88), mat('#e2602f', .88)
+    metal, lantern, gold, turq = mat('#4a4048', .6, .35), mat('#ffd66b', .35, 0, 1.3, 'lamp'), mat('#ffc928', .4, .4), mat('#35cfc9', .3, 0, .7, 'glyph')
+    # sandstone footing
+    b.box(adobe, (0, 0, .25), (3.2, 3.2, .5), bevel=.12); b.box(sand, (0, 0, .52), (2.6, 2.6, .18), bevel=.08)
+    # splayed legs + cross braces
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            b.bar(wood, (sx * 1.15, sy * 1.15, .1), (sx * .85, sy * .85, 3.45), .22, .2)
+            b.bar(dwood, (sx * 1.1, sy * 1.1, .45), (sx * .88, sy * .88, 1.7), .1, .12)
+    for z in (.85, 1.75, 2.65):
+        w = 2.18 - (z - .85) * .13
+        for s in (-1, 1):
+            b.bar(dwood, (-w, s * w, z), (w, s * w, z + .16), .12, .12)
+            b.bar(dwood, (s * w, -w, z + .16), (s * w, w, z), .12, .12)
+            b.bar(dwood, (-w, s * w, z), (-w * .15, s * w * .45, z + .9), .09, .1)
+    # plank lookout deck
+    b.box(dwood, (0, 0, 3.42), (3.1, 3.1, .22), bevel=.05)
+    for k in range(7): b.box(plank if k % 2 == 0 else wood, (-1.22 + k * .41, 0, 3.56), (.36, 3.0, .09), bevel=.02)
+    for s in (-1, 1):
+        b.bar(dwood, (-1.42, s * 1.42, 4.25), (1.42, s * 1.42, 4.25), .11, .11)
+        b.bar(dwood, (s * 1.42, -1.42, 4.25), (s * 1.42, 1.42, 4.25), .11, .11)
+        for k in range(5):
+            xx = -1.35 + k * .675
+            b.box(wood, (xx, s * 1.4, 3.92), (.11, .11, .68), bevel=.02)
+            b.box(wood, (s * 1.4, xx, 3.92), (.11, .11, .68), bevel=.02)
+    # striped awning roof (pyramid + canvas sails)
+    for k in range(4):
+        a = math.pi / 4 + k * math.pi / 2
+        b.bar(canvas if k % 2 == 0 else canvas2, (3.2 * math.cos(a), 3.2 * math.sin(a), 3.95), (0, 0, 5.55), .45 if False else 1.55, .13)
+    b.cyl(dwood, (0, 0, 5.45), (0, 0, 6.1), .07, .04, sides=6)
+    b.box(gold, (.35, 0, 5.95), (.72, .05, .4), bevel=.02)
+    # ladder on the approach side
+    for s in (-1, 1): b.bar(wood, (s * .32, -1.6, .1), (s * .32, -.98, 3.55), .08, .08)
+    for k in range(6):
+        t = (k + .5) / 6; y = -1.6 + .62 * t; z = .2 + 3.3 * t
+        b.bar(plank, (-.34, y, z), (.34, y, z), .07, .07)
+    # hanging lanterns and star sign
+    for sx, sy in [(-1.25, -1.25), (1.25, -1.25), (0, 1.25)]:
+        b.cyl(metal, (sx, sy, 4.3), (sx, sy, 3.95), .035, sides=5)
+        b.box(metal, (sx, sy, 3.78), (.34, .34, .1), bevel=.02); b.box(lantern, (sx, sy, 3.6), (.26, .26, .28), bevel=.02)
+    b.box(turq, (0, -1.48, 4.0), (.5, .07, .5), rot=(0, 0, math.pi / 4), bevel=.03)
+    b.box(gold, (0, -1.52, 4.0), (.26, .05, .26), rot=(0, 0, math.pi / 4), bevel=.02)
+    # water barrel + crate on the deck
+    b.cyl(wood, (-.85, .55, 3.62), (-.85, .55, 4.18), .3, .3, sides=9); b.cyl(metal, (-.85, .55, 3.78), (-.85, .55, 3.87), .31, sides=9); b.cyl(metal, (-.85, .55, 4.02), (-.85, .55, 4.11), .31, sides=9)
+    b.box(plank, (.78, .65, 3.86), (.55, .55, .55), rot=(0, .2, 0), bevel=.04)
+    # drift of sand and dry brush at the base
+    for x, y, r in [(1.25, -1.05, .55), (-1.15, 1.1, .5), (-1.2, -1.2, .38)]:
+        b.ico(sand, (x, y, .2), r, sc=(1.3, 1, .42), sub=1)
+        for k in range(4): b.pyramid(mat('#9aa35a', .9), (x + .1 * math.sin(k * 2), y, .25), .08, .34, sides=4, twist=k * 1.1)
+    return b.build(coll)
+
+def build_desertarch(coll):
+    b = Mesh('desertarch'); rnd = random.Random(59)
+    rock, rock2, rock3 = mat('#8c4a35', .95), mat('#6e382c', .95), mat('#59302a', .95)
+    sand, sand2 = mat('#e9bd72', .95), mat('#d39a5a', .95)
+    s1, s2, s3, s4 = mat('#d38a52', .94), mat('#c07045', .94), mat('#e3a460', .93), mat('#a85234', .94)
+    dry, glow = mat('#9aa35a', .9), mat('#ffd27a', .5, 0, .2, 'suncloud')
+    # floating mesa island with strata layers
+    b.cyl(rock, (0, 0, -3.1), (0, 0, -.65), 3.6, 6.2, sides=13, twist=.15)
+    b.cyl(rock2, (.3, .2, -4.8), (.2, .1, -3.1), 2.2, 3.6, sides=11, twist=.3)
+    b.cyl(rock3, (-.2, .2, -6.0), (0, 0, -4.8), .7, 2.2, sides=9, twist=.2)
+    b.cyl(sand2, (0, 0, -.7), (0, 0, -.35), 6.42, 6.5, sides=13, twist=.15)
+    b.cyl(sand, (0, 0, -.35), (0, 0, 0), 6.2, 6.0, sides=13, twist=.15)
+    for a, r, zz, rad in [(.5, 5.1, -1.9, .9), (2.3, 4.8, -1.7, .8), (4.1, 5.0, -2.1, 1.0), (5.4, 4.6, -1.6, .7)]:
+        b.ico(rock2 if int(a * 10) % 2 else s4, (r * math.cos(a), r * math.sin(a), zz), rad, sc=(1.15, 1, .9), sub=1, rot=(0, 0, a))
+    # secondary rock spires and boulders
+    for x, y, w, d, h in [(-4.5, 1.6, 1.2, 1.2, 3.0), (4.4, 1.9, 1.0, 1.1, 2.4), (3.9, -2.6, .9, .9, 1.7)]:
+        b.box(s2, (x, y, h * .5), (w * 1.2, d * 1.2, .7), bevel=.16); b.box(s1, (x + .1, y, h * .55 + .4), (w, d, h * .62), bevel=.2); b.box(s3, (x - .08, y, h * .9 + .5), (w * .72, d * .78, h * .32), bevel=.16)
+    # great arch: two layered pillars + curved crown of sandstone blocks
+    for sx in (-1, 1):
+        for k, (w, d, h, m) in enumerate([(3.0, 2.6, 1.35, s2), (3.1, 2.65, .6, s4), (2.7, 2.4, 1.55, s1), (2.75, 2.45, .55, s3), (2.35, 2.15, 1.6, s2), (2.45, 2.2, .55, s4), (2.0, 1.95, 1.35, s1)]):
+            z = .68 + sum([1.35, .6, 1.55, .55, 1.6, .55, 1.35][:k]) + h * .5
+            b.box(m, (sx * 3.25 - sx * k * .045, 0, z), (w, d, h), rot=(0, 0, .02 * k * sx), bevel=.2)
+    b.box(s1, (0, 0, 6.15), (8.4, 2.3, 1.2), bevel=.25)
+    b.box(s2, (0, 0, 7.15), (7.1, 2.1, .95), bevel=.22)
+    a0, a1, rx, rz, zc = math.pi, 0, 3.05, 2.75, 6.35
+    for k in range(9):
+        a = math.pi * (k + .5) / 9; x = rx * math.cos(a); z = zc + rz * math.sin(a)
+        th = -math.atan2(rz * math.cos(a), -rx * math.sin(a))
+        b.box([s3, s1, s2][k % 3], (x, 0, z), (1.42, 2.55, 1.34), rot=(0, th, 0), bevel=.22)
+        b.box(s4 if k % 2 == 0 else s2, (x * .99, 0, z + .35), (1.5, 2.75, .28), rot=(0, th, 0), bevel=.12)
+    # crown boulders and spires on top of the arch
+    for x, z, rad in [(-1.8, 9.1, .9), (.2, 9.55, .8), (1.7, 9.0, .75)]:
+        b.box(s2 if x < 0 else s3, (x, 0, z), (rad * 2.2, 2.0, rad * 1.2), rot=(0, .12 * (x / 2), 0), bevel=.18)
+        b.box(s1, (x + .1, 0, z + rad * .7), (rad * 1.4, 1.6, rad * .8), bevel=.16)
+    # glowing seams, sand drifts and desert scrub
+    for x, y, z, w, d, r in [(2.7, -1.26, 2.6, .32, .1, .018), (-3.4, -1.5, 4.3, .26, .1, -.1), (.6, -1.26, 8.5, 1.9, .12, .02)]:
+        b.box(glow, (x, y, z), (w, d, .22), rot=(0, r, 0), bevel=.05)
+    for x, y, rad in [(-3.8, -2.9, .75), (1.5, 3.6, .65), (3.0, -3.0, .5)]:
+        b.ico(dry, (x, y, .3), rad, sc=(1.2, 1, .5), sub=1)
+    return b.build(coll)
+
 # ---------------------------------------------------------------- orchestration
 ASSETS = [('cart', build_cart), ('wheel', build_wheel), ('character', build_character), ('ramp', build_ramp), ('crate', build_crate),
           ('cart_gold', build_cart_gold), ('cart_racing', build_cart_racing), ('cart_wood', build_cart_wood), ('cart_neon', build_cart_neon),
@@ -1623,7 +1906,9 @@ ASSETS = [('cart', build_cart), ('wheel', build_wheel), ('character', build_char
           ('bigtree', build_bigtree), ('rock', build_rock), ('grass', build_grass), ('bridgepost', build_bridgepost),
           ('tunnel', build_tunnel), ('boostpad', build_boostpad), ('cone', build_cone), ('sign', build_sign),
           ('tower', build_tower), ('rampwood', build_rampwood),
-          ('pinegreen', build_pinegreen), ('castle', build_castle), ('waterfall', build_waterfall)]
+          ('pinegreen', build_pinegreen), ('castle', build_castle), ('waterfall', build_waterfall),
+          ('cactus', build_cactus), ('desertrock', build_desertrock), ('desertisland', build_desertisland), ('mesaruins', build_mesaruins),
+          ('sandcloud', build_sandcloud), ('tumbleweed', build_tumbleweed), ('sandcrate', build_sandcrate), ('deserttower', build_deserttower), ('desertarch', build_desertarch)]
 
 def export_glb(ob, path):
     for o in bpy.context.view_layer.objects: o.select_set(False)

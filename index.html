@@ -564,7 +564,7 @@ body[data-mode="play"] #help{animation:helpFade 9s ease forwards}
   <div class="levels-wrap">
     <div class="levels-head">
       <button class="icon-btn" data-go="menu" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-      <div class="levels-title"><h2>Choose a Level</h2><p>Three worlds · 27 sections · beat your best time</p></div>
+      <div class="levels-title"><h2>Choose a Level</h2><p>Four worlds · 36 sections · beat your best time</p></div>
       <div class="coin-panel" title="Your coins"><span class="coin-ico"></span><div><small>COINS</small><b id="levelsCoins">0</b></div></div>
     </div>
     <div id="levelList" class="level-grid"></div>
@@ -838,6 +838,43 @@ const LEVELS=[
   [-1,0.8,-288],[-0.5,0.8,-297],[0,0.8,-306],[0.3,0.8,-314],[0.5,0.8,-322],[0.3,0.8,-330],[0,0.8,-338],[0,0.8,-346],[0,0.8,-353],[0.3,0.8,-360],[0.5,0.8,-366],
   [0,0.8,-394],[-1.5,0.8,-401],[3.4,0.8,-409],[3.4,0.8,-415],[0,0.8,-422],[0,0.8,-428],[0,0.8,-434]],
  airCoins:[[0,-24.9,-143],[0,-24.6,-145],[0,-24.4,-147.5],[0,-24.7,-150],[0,-25.6,-152.5],[0,-26.9,-155.5]]},
+{id:'desert',name:'Desert Rush',diff:2,blurb:'Sunset dunes · ancient ruins · tumbleweeds',preview:'img/desert.jpg',
+ theme:{sky:'#f29b60',fog:'#f7c690',fogNear:58,fogFar:235,hemi:['#ffe8cf','#8f4b2e'],sun:'#ffd6a3',road:'#d9a35f',stripe:'#ffe9b8',skirt:'#c98a4a',rock:'#a85a3d',rim:'#e3a35c',wood:['#c78b52','#a86a3d'],woodDark:'#734526',ramp:'#e0602a',snow:false,desert:true,island:'desertisland',tree:'cactus',cloud:'sandcloud',tower:'deserttower',rockKind:'desertrock'},
+ start:{z:19},finishZ:-440,islands:16,skyline:true,
+ track:[
+  {z:26,x:0,y:0,w:18},{z:12,x:0,y:0,w:17},{z:0,x:-1.5,y:-0.5,w:15},
+  {z:-15,x:-6,y:-4,w:14},{z:-32,x:-10,y:-9,w:13},{z:-50,x:-6,y:-15,w:12},{z:-66,x:2,y:-20,w:11.5},
+  {z:-78,x:2.5,y:-22,w:11},{z:-90,x:0,y:-23.5,w:11},{z:-102,x:-1.5,y:-24.5,w:11},{z:-113,x:0,y:-25,w:11.2},{z:-124,x:2,y:-25,w:11.2},{z:-136,x:2,y:-25,w:11.2},
+  {z:-157,x:2,y:-31,w:13,brk:1},{z:-170,x:2,y:-33,w:11},
+  {z:-180,x:1,y:-34,w:6.8,style:'wood'},{z:-192,x:-0.8,y:-34.9,w:5.6,style:'wood'},{z:-204,x:0.6,y:-35.8,w:5.6,style:'wood'},{z:-214,x:2.6,y:-36.5,w:5.8,style:'wood'},{z:-224,x:4,y:-37.1,w:10.5,style:'road'},
+  {z:-238,x:7,y:-38,w:12},{z:-252,x:4,y:-39.5,w:12.5},{z:-266,x:-3,y:-42,w:12},{z:-280,x:-6,y:-44.5,w:12},
+  {z:-294,x:-4,y:-48.5,w:12},{z:-308,x:2,y:-53,w:12},{z:-322,x:5,y:-57,w:11.5},{z:-336,x:2,y:-60.5,w:11.5},
+  {z:-350,x:-1,y:-62.5,w:11},{z:-360,x:-2,y:-63.5,w:10.5},
+  {z:-370,x:-1.5,y:-64,w:7.4,style:'wood'},{z:-381,x:0,y:-64.6,w:7.4,style:'wood'},{z:-392,x:1.5,y:-65,w:7.4,style:'wood'},{z:-401,x:3,y:-65.2,w:10,style:'road'},
+  {z:-412,x:3.5,y:-65.4,w:11},{z:-424,x:1,y:-65.6,w:12},{z:-440,x:0,y:-65.8,w:14},{z:-460,x:0,y:-65.8,w:14}
+ ],
+ ramps:[{z:-142,off:0,kind:'rampwood'}],
+ collapse:[{z0:-372,z1:-390}],
+ tunnels:[],
+ boostPads:[{z:-226,off:0,w:4,d:6},{z:-242,off:.5,w:3.8,d:6},{z:-256,off:-.5,w:3.8,d:6},{z:-268,off:0,w:3.6,d:6},{z:-296,off:0,w:4,d:6},{z:-314,off:1,w:3.6,d:6},{z:-338,off:0,w:3.8,d:6},{z:-398,off:0,w:4,d:5}],
+ barriers:[[1.8,-78],[-1.8,-90],[1.8,-102],[-2.0,-244],[2.2,-330],[-2.0,-418]],
+ crates:[[-4.2,0.6,-236],[-4.2,1.8,-236],[-4.3,0.6,-436],[4.3,0.6,-436]],
+ cones:[[-3.6,-72],[-3.4,-74],[-3.6,-76],[3.5,-82],[3.3,-84],[3.5,-86],[-3.5,-92],[-3.3,-94],[-3.5,-96],[-2.5,-448],[2.5,-448]],
+ men:[],
+ movers:[{z:-232,off:-.6,range:1.6,speed:1.4,phase:0},{z:-246,off:-.4,range:1.5,speed:1.65,phase:1.2},{z:-264,off:-.8,range:1.4,speed:1.8,phase:2.2},{z:-324,off:-.4,range:1.2,speed:1.9,phase:.5},{z:-414,off:-.5,range:1.5,speed:1.95,phase:.6}],
+ roll:[{kind:'tumbleweed',offs:[-2.8,0],startZ:-278,endZ:-228,speed:6.5,spin:9.3,spread:5},{kind:'tumbleweed',offs:[-2.6,2.4],startZ:-434,endZ:-400,speed:8,spin:11,spread:4}],
+ patches:[{off:0,z:-62,w:10,d:10,color:'#e6bd76',grip:1.35,drag:.4,max:1},{off:-3,z:-300,w:6,d:10,color:'#d9a45e',grip:10,drag:2.6,max:.5,slow:18}],
+ flags:[-68,-112,-174,-226,-288,-344,-406],
+ signs:[{z:4,off:6.2},{z:-64,off:-5.0},{z:-116,off:5.0},{z:-168,off:5.0},{z:-222,off:-5.0},{z:-300,off:5.0},{z:-398,off:4.8},{z:-414,off:-4.8}],
+ towers:[{z:-6,off:-20,y:-3},{z:-54,off:19,y:-12},{z:-148,off:-22,y:-27},{z:-218,off:21,y:-34},{z:-316,off:21,y:-52},{z:-374,off:-19,y:-64},{z:-448,off:22,y:-65}],
+ crateKind:'sandcrate',crateColor:'#c98b4e',
+ coins:[[0,0.8,14],[0,0.8,9],[0,0.8,4],[-0.8,0.8,-2],[-2,0.8,-8],[-4,0.8,-14],[-1,0.8,-22],[0,0.8,-28],[0,0.8,-36],[0,0.8,-44],[0,0.8,-52],[-1,0.8,-60],[-1.6,0.8,-68],[-1.6,0.8,-74],[1.6,0.8,-80],[1.6,0.8,-86],[-1.6,0.8,-92],[-1.6,0.8,-98],[-1,0.8,-106],[0,0.8,-114],[0,0.8,-122],[0,0.8,-128],
+  [0,0.8,-161],[0,0.8,-168],[0,0.8,-174],[0,0.8,-181],[0,0.8,-187],[0,0.8,-193],[0,0.8,-199],[0,0.8,-205],[0,0.8,-211],[0,0.8,-218],
+  [-1.8,0.8,-226],[1.2,0.8,-232],[3.8,0.8,-238],[3.8,0.8,-245],[3.8,0.8,-252],[3.8,0.8,-259],[3.8,0.8,-266],[3.2,0.8,-273],[1.5,0.8,-279],
+  [-1,0.8,-288],[-0.5,0.8,-297],[0,0.8,-306],[0.3,0.8,-314],[0.5,0.8,-322],[1.5,0.8,-330],[3,0.8,-337],[3,0.8,-343],[1.5,0.8,-349],
+  [0,0.8,-356],[0,0.8,-363],[0,0.8,-370],[0,0.8,-375],[0,0.8,-381],[0,0.8,-386],[0,0.8,-392],[0,0.8,-398],
+  [-1.5,0.8,-405],[2.8,0.8,-411],[3.4,0.8,-417],[2,0.8,-423],[0,0.8,-430],[0,0.8,-436]],
+ airCoins:[[0,-23.6,-143],[0,-23.2,-145.2],[0,-23.0,-147.6],[0,-23.3,-150.2],[0,-24.2,-152.8],[0,-25.8,-155.2]]},
 {id:'frost',name:'Frosty Peaks',diff:2,blurb:'Snow peaks · narrow bridges',preview:'img/frost.jpg',
  theme:{sky:'#86bde9',fog:'#e3f0fa',fogNear:45,fogFar:165,hemi:['#eef7ff','#8aa4bd'],sun:'#fff2dd',road:'#eef4fa',stripe:'#5fa8de',skirt:'#cfe9f8',rock:'#5d6b85',rim:'#d8eefb',wood:['#cfae86','#b9956a'],woodDark:'#6c4b33',ramp:'#3d9bf0',snow:true,island:'snowisland',tree:'pine',cloud:'cloud'},
  start:{z:19},finishZ:-384,islands:15,
@@ -1034,7 +1071,8 @@ const trackSide=(z,off=0,dy=0)=>{const p=trackPose(z);return {x:p.x+p.rx*off,y:p
 function trackQuat(z){const p=trackPose(z),f=new THREE.Vector3(p.tx,p.ty,p.tz).normalize(),r=new THREE.Vector3(p.rx,0,p.rz).normalize(),u=new THREE.Vector3().crossVectors(r,f).normalize();return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(r,u,f.negate()))}
 const ROLL={barrel:{r:0.7,fb:[1.6,1.3,1.3,'#e5322d'],col:()=>RAPIER.ColliderDesc.cylinder(0.8,0.7).setRotation({x:0,y:0,z:Math.SQRT1_2,w:Math.SQRT1_2})},
   snowball:{r:0.8,fb:[1.6,1.6,1.6,'#f4f8fc'],col:()=>RAPIER.ColliderDesc.ball(0.8)},
-  lavaboulder:{r:0.8,fb:[1.7,1.7,1.7,'#3d324d'],col:()=>RAPIER.ColliderDesc.ball(0.8)}};
+  lavaboulder:{r:0.8,fb:[1.7,1.7,1.7,'#3d324d'],col:()=>RAPIER.ColliderDesc.ball(0.8)},
+  tumbleweed:{r:0.8,fb:[1.6,1.6,1.6,'#b9884f'],col:()=>RAPIER.ColliderDesc.ball(0.78)}};
 function GeoBuilder(){
   const pos=[],col=[],idx=[];
   return {pos,col,idx,
@@ -1065,7 +1103,7 @@ function buildLevel(idx){
   scene.background=makeSky(T.sky,T.fog);scene.fog.color.set(T.fog);scene.fog.near=T.fogNear;scene.fog.far=T.fogFar;
   hemi.color.set(T.hemi[0]);hemi.groundColor.set(T.hemi[1]);sun.color.set(T.sun);
   fill.color.set(T.ember?'#ffb98a':'#bfe2ff');
-  weatherPts.visible=!!(T.snow||T.ember)&&opts.quality>0;weatherPts.material.color.set(T.ember?'#ffb347':'#ffffff');weatherPts.material.size=T.ember?0.13:0.24;
+  weatherPts.visible=!!(T.snow||T.ember||T.desert)&&opts.quality>0;weatherPts.material.color.set(T.ember?'#ffb347':T.desert?'#ffe0a8':'#ffffff');weatherPts.material.size=T.ember?0.13:T.desert?0.1:0.24;
   deathY=TRK.minY-14;
   const C=hex=>new THREE.Color(hex);
   const WOOD=T.wood||['#c78b52','#b37640'],W1=C(WOOD[0]),W2=C(WOOD[1]),WD=C(T.woodDark||'#6b4226');
@@ -1234,14 +1272,19 @@ function buildLevel(idx){
     if(tall){const t1=prop(T.tree,x+(rnd()*2-1)*1.4*sc,y,z+(rnd()*2-1)*1.4*sc);t1.rotation.y=rnd()*6.28;t1.scale.setScalar(sc*(.82+rnd()*.35))}
     if(!T.ember&&!T.desert&&!T.cold&&rnd()<.62){const t2=prop(rnd()<.55?'bigtree':'tree',x+(rnd()<.5?-1:1)*(1.7+rnd())*sc,y,z+(rnd()*2-1)*1.6*sc);t2.rotation.y=rnd()*6.28;t2.scale.setScalar(sc*(.56+rnd()*.25))}
     if(T.pine&&rnd()<.68){const pn=prop(T.pine,x+(rnd()*2-1)*2.1*sc,y,z+(rnd()*2-1)*2.1*sc);pn.rotation.y=rnd()*6.28;pn.scale.setScalar(sc*(.7+rnd()*.45))}
-    if(rnd()<.78){const rk=prop(T.ember?'lavaboulder':'rock',x+(rnd()*2-1)*2.0*sc,y,z+(rnd()*2-1)*2.0*sc);rk.rotation.y=rnd()*6.28;rk.scale.setScalar((T.ember?.3:.62)+rnd()*.3)}
+    if(rnd()<.78){const rk=prop(T.rockKind||(T.ember?'lavaboulder':'rock'),x+(rnd()*2-1)*2.0*sc,y,z+(rnd()*2-1)*2.0*sc);rk.rotation.y=rnd()*6.28;rk.scale.setScalar((T.ember?.3:.62)+rnd()*.3)}
+    if(T.desert){
+      for(let k=0;k<2;k++)if(rnd()<.72){const ca=prop('cactus',x+(rnd()*2-1)*2.3*sc,y,z+(rnd()*2-1)*2.3*sc);ca.rotation.y=rnd()*6.28;ca.scale.setScalar(sc*(.55+rnd()*.4))}
+      if(rnd()<.42){const ru=prop('mesaruins',x+(rnd()*2-1)*1.4*sc,y,z+(rnd()*2-1)*1.4*sc);ru.rotation.y=rnd()*6.28;ru.scale.setScalar(.42+rnd()*.22)}
+    }
     if(!T.ember&&!T.desert&&!T.cold&&rnd()<.72){const gr=prop('grass',x+(rnd()*2-1)*1.8*sc,y,z+(rnd()*2-1)*1.8*sc);gr.rotation.y=rnd()*6.28;gr.scale.setScalar(.9+rnd()*.6)}
   };
   for(const tw of L.towers||[]){
     const pos=trackSide(tw.z,tw.off,0),y=tw.y,ig=prop(T.island,pos.x,y,pos.z);ig.rotation.y=rnd()*6.28;ig.scale.setScalar(1.48);
-    const tg=prop('tower',pos.x,y,pos.z);tg.rotation.y=rnd()*6.28;tg.scale.setScalar(.95);
+    const tg=prop(T.tower||'tower',pos.x,y,pos.z);tg.rotation.y=rnd()*6.28;tg.scale.setScalar(.95);
     for(let k=0;k<2;k++){const a=rnd()*6.28,r=3.1+rnd()*1.2,tr=prop(T.tree,pos.x+Math.cos(a)*r,y,pos.z+Math.sin(a)*r);tr.rotation.y=rnd()*6.28;tr.scale.setScalar(.85+rnd()*.3)}
     if(T.pine)for(let k=0;k<2;k++){const a=1.4+k*2.7+rnd()*.5,r=3.0+rnd()*1.3,pn=prop(T.pine,pos.x+Math.cos(a)*r,y,pos.z+Math.sin(a)*r);pn.rotation.y=rnd()*6.28;pn.scale.setScalar(.8+rnd()*.35)}
+    if(T.desert){const ru=prop('mesaruins',pos.x-2.3,y,pos.z+2.0);ru.rotation.y=rnd()*6.28;ru.scale.setScalar(.8+rnd()*.2)}
     deco(pos.x+2.3,y,pos.z-1.9,1.1,false);
     const cl=prop(T.cloud,pos.x+1.4,y-6.2,pos.z-1.1);cl.rotation.y=rnd()*6.28;cl.scale.setScalar(1.1+rnd()*.4);
   }
@@ -1257,8 +1300,10 @@ function buildLevel(idx){
   if(L.skyline)for(let k=0;k<6;k++){
     const z=zTop-20-k*(zTop-zBot-20)/6,side=k%2?1:-1,x=side*(31+rnd()*16),y=roadY(z)-9-rnd()*11;
     const ig=prop(T.island,x,y,z+(rnd()*8-4));ig.rotation.y=rnd()*6.28;ig.scale.setScalar(1.45+rnd()*.8);
-    const tr=prop(T.ember?T.tree:'bigtree',x+(rnd()*3-1.5),y,z+(rnd()*3-1.5));tr.rotation.y=rnd()*6.28;tr.scale.setScalar(1.1+rnd()*.5);
+    const tr=prop(T.ember||T.desert?T.tree:'bigtree',x+(rnd()*3-1.5),y,z+(rnd()*3-1.5));tr.rotation.y=rnd()*6.28;tr.scale.setScalar(1.1+rnd()*.5);
     if(T.pine)for(let k2=0;k2<2;k2++){const pn=prop(T.pine,x+(rnd()*4.5-2.25),y,z+(rnd()*4-2));pn.rotation.y=rnd()*6.28;pn.scale.setScalar(1.15+rnd()*.5)}
+    if(T.desert)for(let k2=0;k2<2;k2++){const ca=prop('cactus',x+(rnd()*5-2.5),y,z+(rnd()*4-2));ca.rotation.y=rnd()*6.28;ca.scale.setScalar(.75+rnd()*.35)}
+    if(T.desert){const ru=prop('mesaruins',x+(rnd()*3-1.5),y,z+(rnd()*3-1.5));ru.rotation.y=rnd()*6.28;ru.scale.setScalar(.72+rnd()*.25)}
     const cl=prop(T.cloud,x+side*4,y-5-rnd()*3,z);cl.rotation.y=rnd()*6.28;cl.scale.setScalar(1.3+rnd()*.8);
   }
   if(T.highlands){
@@ -1275,6 +1320,21 @@ function buildLevel(idx){
       for(let k=0;k<5;k++){const cl=prop('cloud',cp.x+(k-2)*10.5+rnd()*3,cy-14.6+rnd()*2.2,cp.z-12+(k%2?5:-3)+rnd()*3);cl.rotation.y=rnd()*6.28;cl.scale.setScalar(2.5+rnd()*1.3)}
       const c2z=-385,c2=trackSide(c2z,74,0),cg2=prop('castle',c2.x,roadY(c2z)+7.5,c2.z-22);cg2.rotation.y=-.58;cg2.scale.setScalar(1.65);
       for(let k=0;k<3;k++){const cl=prop('cloud',c2.x+(k-1)*8,roadY(c2z)-3.8+rnd(),c2.z-22+k*3);cl.rotation.y=rnd()*6.28;cl.scale.setScalar(1.9+rnd()*.7)}
+    }
+  }
+  if(T.desert){
+    // colossal desert arches floating beyond the canyon
+    for(const [z,side,off,sc,ry] of [[-176,-1,60,2.45,.5],[-354,1,64,2.1,-.55]]){
+      const pos=trackSide(z,side*off,0),cy=roadY(z)+9.8;
+      const ar=prop('desertarch',pos.x,cy,pos.z-11);ar.rotation.y=ry;ar.scale.setScalar(sc);
+      for(let k=0;k<5;k++){const cl=prop('sandcloud',pos.x+(k-2)*11+rnd()*3,cy-15.4+rnd()*2.4,pos.z-11+(k%2?5:-3)+rnd()*3);cl.rotation.y=rnd()*6.28;cl.scale.setScalar(2.6+rnd()*1.3)}
+    }
+    // ancient ruin platforms floating beside the road
+    for(const [z,side] of [[-58,1],[-144,1],[-250,-1],[-330,1],[-408,-1]]){
+      const at=trackAt(TRK,z);if(!at)continue;const off=side*(at.w/2+10.5+rnd()*3.5),pos=trackSide(z,off,0),by=at.y-3.7-rnd()*1.6;
+      const ig=prop('desertisland',pos.x,by,pos.z);ig.scale.setScalar(.82+rnd()*.16);ig.rotation.y=rnd()*6.28;
+      const ru=prop('mesaruins',pos.x,by+.05,pos.z);ru.rotation.y=-(side)*Math.PI*.5+(rnd()-.5)*.5;ru.scale.setScalar(1.05+rnd()*.3);
+      const cl=prop('sandcloud',pos.x+side*2,by-6.8,pos.z+(rnd()*2-1));cl.rotation.y=rnd()*6.28;cl.scale.setScalar(1.15+rnd()*.4);
     }
   }
   const nClouds=15;
@@ -1311,10 +1371,11 @@ function resetWeather(p){
   weatherGeo.attributes.position.needsUpdate=true;
 }
 function updateWeather(dt,p){
-  const a=weatherGeo.attributes.position.array,ember=!!T.ember,t=performance.now();
+  const a=weatherGeo.attributes.position.array,ember=!!T.ember,desert=!!T.desert,t=performance.now();
   for(let i=0;i<SN;i++){
     const j=i*3;
     if(ember){a[j]+=Math.sin(i*1.7+t/700)*0.55*dt;a[j+1]+=(1.1+(i%5)*0.45)*dt;if(a[j+1]>p.y+14)a[j+1]-=25;else if(a[j+1]<p.y-12)a[j+1]+=25}
+    else if(desert){a[j]+=(1.8+(i%4)*0.5)*dt;a[j+1]+=Math.sin(i+i*0.4+t/900)*0.35*dt;a[j+2]+=(0.9+(i%3)*0.4)*dt}
     else{a[j]+=Math.sin(i+t/900)*0.25*dt;a[j+1]-=(2+(i%5)*0.5)*dt;if(a[j+1]<p.y-6)a[j+1]+=25;else if(a[j+1]>p.y+19)a[j+1]-=25}
     if(a[j]-p.x>30)a[j]-=60;else if(a[j]-p.x<-30)a[j]+=60;
     if(a[j+2]-p.z>30)a[j+2]-=60;else if(a[j+2]-p.z<-30)a[j+2]+=60;
@@ -1982,7 +2043,7 @@ function applyQuality(){
     light.castShadow=shadows;light.shadow.mapSize.set(size,size);
     if(light.shadow.map){light.shadow.map.dispose();light.shadow.map=null}
   }
-  if(weatherPts)weatherPts.visible=!!(T&&(T.snow||T.ember))&&q>0;
+  if(weatherPts)weatherPts.visible=!!(T&&(T.snow||T.ember||T.desert))&&q>0;
   renderer.shadowMap.needsUpdate=true;
 }
 $('setMusic').addEventListener('input',e=>{opts.music=+e.target.value/100;$('outMusic').textContent=e.target.value+'%';saveOpts()});

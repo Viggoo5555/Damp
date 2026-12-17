@@ -4,7 +4,7 @@ const ids=[...h.matchAll(/<section id="(\w+)"/g)].map(m=>m[1]).concat('play','ne
 for(const m of h.matchAll(/data-go="(\w+)"/g)) assert(ids.includes(m[1]),'button leads nowhere: '+m[1]);
 for(const m of h.matchAll(/\$\('(\w+)'\)/g)) assert(h.includes('id="'+m[1]+'"'),'missing element '+m[1]);
 for(const id of ['levelList','cartList','outfitList','pantsList','shoeList','hairList','hairColorList','hatList','accList','wheelDesignList','wheelColorList','wheelMatList','trailList','cartInfo','trailInfo','upgradeList','keyList','setMusic','setSfx','setQuality','setCam','setSteer','finish','finNext','finRetry','finLevels','finReward','hudRoot','speedo','progressTrack','boostBar','dailyList','dailyBadge','dailyTimer','achList','achBadge','achCount','achTotal','statsGrid','statsWorlds','toasts']) assert(h.includes('id="'+id+'"'),'missing UI element '+id);
-for(const f of ['img/sky.jpg','img/frost.jpg','img/magma.jpg']) assert(fs.existsSync(f),'missing level preview '+f);
+for(const f of ['img/sky.jpg','img/desert.jpg','img/frost.jpg','img/magma.jpg']) assert(fs.existsSync(f),'missing level preview '+f);
 console.log('Menu checks passed');
 const {buy,equippedId,resolveLook,CATALOG,UPGRADES}=new Function(h.split('//SHOP')[1].split('//END SHOP')[0]+';return{buy,equippedId,resolveLook,CATALOG,UPGRADES}')();
 const v={coins:70,speed:0,grip:0,stab:0,cart:'steel',outfit:'red',color:'steel',char:'red',owned:['steel','red']};

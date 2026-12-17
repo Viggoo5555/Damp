@@ -798,8 +798,8 @@ const fill=new THREE.DirectionalLight('#bfe2ff',0.5);scene.add(fill,fill.target)
 // Positions of obstacles, pads, signs and coins use an offset from the road centre line.
 const air=(z0,z1,y0,y1,h,off=0,n=5)=>{const a=[];for(let i=0;i<n;i++){const t=(i+.5)/n;a.push([off,+(y0+(y1-y0)*t+4*h*t*(1-t)).toFixed(2),+(z0+(z1-z0)*t).toFixed(2)])}return a};
 const LEVELS=[
-{id:'sky',name:'Sky Run',diff:1,blurb:'Sunny islands · fast sweepers',preview:'img/sky.jpg',
- theme:{sky:'#4aa8f5',fog:'#a9d8fb',fogNear:55,fogFar:175,hemi:['#e8f6ff','#7a5a3a'],sun:'#fff0cf',road:'#d99c5c',stripe:'#fff1cf',skirt:'#56a844',rock:'#7a6a78',rim:'#62b84b',wood:['#c78b52','#b37640'],woodDark:'#734526',ramp:'#e5322d',snow:false,island:'island',tree:'tree',cloud:'cloud'},
+{id:'sky',name:'Green Highlands',diff:1,blurb:'Floating islands · pine forests · castle views',preview:'img/sky.jpg',
+ theme:{sky:'#3f9cf2',fog:'#bfe5fc',fogNear:72,fogFar:255,hemi:['#eef9ff','#6f7d4a'],sun:'#fff2cf',road:'#d99c5c',stripe:'#fff1cf',skirt:'#56a844',rock:'#7a6a78',rim:'#63bd4e',wood:['#c78b52','#b37640'],woodDark:'#734526',ramp:'#e5322d',snow:false,island:'island',tree:'tree',cloud:'cloud',pine:'pinegreen',highlands:true},
  start:{z:19},finishZ:-438,islands:16,skyline:true,
  track:[
   {z:26,x:0,y:0,w:18},{z:12,x:0,y:0,w:18},{z:0,x:1.5,y:-0.4,w:16},
@@ -1232,14 +1232,16 @@ function buildLevel(idx){
   const rnd=()=>{seed=(Math.imul(seed,1664525)+1013904223)|0;return (seed>>>0)/4294967296};let seed=(idx+1)*7919+1337;
   const deco=(x,y,z,sc,tall=true)=>{
     if(tall){const t1=prop(T.tree,x+(rnd()*2-1)*1.4*sc,y,z+(rnd()*2-1)*1.4*sc);t1.rotation.y=rnd()*6.28;t1.scale.setScalar(sc*(.82+rnd()*.35))}
-    if(!T.ember&&rnd()<.62){const t2=prop(rnd()<.55?'bigtree':'tree',x+(rnd()<.5?-1:1)*(1.7+rnd())*sc,y,z+(rnd()*2-1)*1.6*sc);t2.rotation.y=rnd()*6.28;t2.scale.setScalar(sc*(.56+rnd()*.25))}
+    if(!T.ember&&!T.desert&&!T.cold&&rnd()<.62){const t2=prop(rnd()<.55?'bigtree':'tree',x+(rnd()<.5?-1:1)*(1.7+rnd())*sc,y,z+(rnd()*2-1)*1.6*sc);t2.rotation.y=rnd()*6.28;t2.scale.setScalar(sc*(.56+rnd()*.25))}
+    if(T.pine&&rnd()<.68){const pn=prop(T.pine,x+(rnd()*2-1)*2.1*sc,y,z+(rnd()*2-1)*2.1*sc);pn.rotation.y=rnd()*6.28;pn.scale.setScalar(sc*(.7+rnd()*.45))}
     if(rnd()<.78){const rk=prop(T.ember?'lavaboulder':'rock',x+(rnd()*2-1)*2.0*sc,y,z+(rnd()*2-1)*2.0*sc);rk.rotation.y=rnd()*6.28;rk.scale.setScalar((T.ember?.3:.62)+rnd()*.3)}
-    if(!T.ember&&rnd()<.72){const gr=prop('grass',x+(rnd()*2-1)*1.8*sc,y,z+(rnd()*2-1)*1.8*sc);gr.rotation.y=rnd()*6.28;gr.scale.setScalar(.9+rnd()*.6)}
+    if(!T.ember&&!T.desert&&!T.cold&&rnd()<.72){const gr=prop('grass',x+(rnd()*2-1)*1.8*sc,y,z+(rnd()*2-1)*1.8*sc);gr.rotation.y=rnd()*6.28;gr.scale.setScalar(.9+rnd()*.6)}
   };
   for(const tw of L.towers||[]){
     const pos=trackSide(tw.z,tw.off,0),y=tw.y,ig=prop(T.island,pos.x,y,pos.z);ig.rotation.y=rnd()*6.28;ig.scale.setScalar(1.48);
     const tg=prop('tower',pos.x,y,pos.z);tg.rotation.y=rnd()*6.28;tg.scale.setScalar(.95);
     for(let k=0;k<2;k++){const a=rnd()*6.28,r=3.1+rnd()*1.2,tr=prop(T.tree,pos.x+Math.cos(a)*r,y,pos.z+Math.sin(a)*r);tr.rotation.y=rnd()*6.28;tr.scale.setScalar(.85+rnd()*.3)}
+    if(T.pine)for(let k=0;k<2;k++){const a=1.4+k*2.7+rnd()*.5,r=3.0+rnd()*1.3,pn=prop(T.pine,pos.x+Math.cos(a)*r,y,pos.z+Math.sin(a)*r);pn.rotation.y=rnd()*6.28;pn.scale.setScalar(.8+rnd()*.35)}
     deco(pos.x+2.3,y,pos.z-1.9,1.1,false);
     const cl=prop(T.cloud,pos.x+1.4,y-6.2,pos.z-1.1);cl.rotation.y=rnd()*6.28;cl.scale.setScalar(1.1+rnd()*.4);
   }
@@ -1256,7 +1258,24 @@ function buildLevel(idx){
     const z=zTop-20-k*(zTop-zBot-20)/6,side=k%2?1:-1,x=side*(31+rnd()*16),y=roadY(z)-9-rnd()*11;
     const ig=prop(T.island,x,y,z+(rnd()*8-4));ig.rotation.y=rnd()*6.28;ig.scale.setScalar(1.45+rnd()*.8);
     const tr=prop(T.ember?T.tree:'bigtree',x+(rnd()*3-1.5),y,z+(rnd()*3-1.5));tr.rotation.y=rnd()*6.28;tr.scale.setScalar(1.1+rnd()*.5);
+    if(T.pine)for(let k2=0;k2<2;k2++){const pn=prop(T.pine,x+(rnd()*4.5-2.25),y,z+(rnd()*4-2));pn.rotation.y=rnd()*6.28;pn.scale.setScalar(1.15+rnd()*.5)}
     const cl=prop(T.cloud,x+side*4,y-5-rnd()*3,z);cl.rotation.y=rnd()*6.28;cl.scale.setScalar(1.3+rnd()*.8);
+  }
+  if(T.highlands){
+    // floating waterfall gardens beside the course
+    for(const [z,side,sc] of [[-36,1,1.0],[-72,-1,1.1],[-128,1,.95],[-178,-1,1.05],[-246,1,1.15],[-318,-1,.95],[-396,1,1.0]]){
+      const at=trackAt(TRK,z);if(!at)continue;const off=side*(at.w/2+14+rnd()*4),pos=trackSide(z,off,0),wy=at.y-2.4-rnd()*2.6;
+      const wf=prop('waterfall',pos.x,wy,pos.z);wf.rotation.y=(side>0?-1:1)*Math.PI*.5+(rnd()-.5)*.5;wf.scale.setScalar(sc*(.95+rnd()*.2));
+      const cl=prop('cloud',pos.x+side*1.5,wy-7.4,pos.z+1);cl.rotation.y=rnd()*6.28;cl.scale.setScalar(1.25+rnd()*.5);
+      const rb=prop('rock',pos.x-side*2.2+rnd()*2,wy-1.4,pos.z+(rnd()*2-1));rb.rotation.y=rnd()*6.28;rb.scale.setScalar(.85+rnd()*.4);
+    }
+    // the royal castle floats far beyond the valley
+    {const cz=-215,cp=trackSide(cz,-62,0),cy=roadY(cz)+12.5;
+      const cg=prop('castle',cp.x,cy,cp.z-12);cg.rotation.y=.42;cg.scale.setScalar(2.2);
+      for(let k=0;k<5;k++){const cl=prop('cloud',cp.x+(k-2)*10.5+rnd()*3,cy-14.6+rnd()*2.2,cp.z-12+(k%2?5:-3)+rnd()*3);cl.rotation.y=rnd()*6.28;cl.scale.setScalar(2.5+rnd()*1.3)}
+      const c2z=-385,c2=trackSide(c2z,74,0),cg2=prop('castle',c2.x,roadY(c2z)+7.5,c2.z-22);cg2.rotation.y=-.58;cg2.scale.setScalar(1.65);
+      for(let k=0;k<3;k++){const cl=prop('cloud',c2.x+(k-1)*8,roadY(c2z)-3.8+rnd(),c2.z-22+k*3);cl.rotation.y=rnd()*6.28;cl.scale.setScalar(1.9+rnd()*.7)}
+    }
   }
   const nClouds=15;
   for(let k=0;k<nClouds;k++){
@@ -1270,7 +1289,8 @@ function buildLevel(idx){
   // remember starting poses for gentle wind / sway animation
   let phi=0;
   for(const k of ['cloud','smokecloud'])for(const g of props[k]||[]){g.userData.bx=g.position.x;g.userData.by=g.position.y;g.userData.ph=phi++*1.7}
-  for(const k of ['flag','tree','pine','embertree','bigtree'])for(const g of props[k]||[]){g.userData.baseQ=g.quaternion.clone();g.userData.ph=phi++*.83}
+  for(const k of ['flag','tree','pine','pinegreen','embertree','bigtree'])for(const g of props[k]||[]){g.userData.baseQ=g.quaternion.clone();g.userData.ph=phi++*.83}
+  if(T.highlands)for(const g of [...(props.waterfall||[]),...(props.castle||[])]){g.userData.by=g.position.y;g.userData.ph=phi++*.61}
   surface=ROAD;
   const sz=L.start.z,sp=trackAt(TRK,sz)||trackRef(TRK,sz);
   body=world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(sp.x,sp.y+RIDE+.06,sz).setLinearDamping(.04).setAngularDamping(1.0).setCcdEnabled(true).setCanSleep(false));

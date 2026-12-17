@@ -92,7 +92,8 @@ console.log('Stage 2 checks passed');
   const tf=new Function(h.split('//TRACK')[1].split('//END TRACK')[0]+';return {compileTrack,trackAt,trackRef,lateralAt}')();
   assert(lv.length>=3,'three levels'); assert(new Set(lv.map(l=>l.id)).size===lv.length,'unique level ids');
   const models=fs.readFileSync('models.js','utf8');
-  for(const kind of ['bigtree','rock','grass','bridgepost','tunnel','boostpad','cone','sign','tower','rampwood','wheel','cart']) assert(models.includes('"'+kind+'":"'),'GLB for '+kind+' is in models.js');
+  for(const kind of ['bigtree','rock','grass','bridgepost','tunnel','boostpad','cone','sign','tower','rampwood','wheel','cart','pinegreen','castle','waterfall']) assert(models.includes('"'+kind+'":"'),'GLB for '+kind+' is in models.js');
+  assert(lv[0].theme.highlands&&lv[0].theme.pine==='pinegreen'&&lv[0].name==='Green Highlands','Green Highlands world theme');
   for(const l of lv){
     for(const kind of [l.crateKind,l.theme.island,l.theme.tree,l.theme.cloud,l.menKind||'snowman',...l.roll.map(r=>r.kind),...l.ramps.map(r=>r.kind)]) assert(models.includes('"'+kind+'":"'),l.id+': GLB for '+kind+' is in models.js');
     assert(l.theme.sky&&l.theme.fog&&l.theme.road&&l.theme.ramp&&l.theme.wood,l.id+': theme colours set');

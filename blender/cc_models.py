@@ -1483,6 +1483,129 @@ def build_wheel_star(coll):
     b.ico(hub, (-W / 2 - .055, 0, 0), .032, sub=1); b.ico(hub, (W / 2 + .055, 0, 0), .032, sub=1)
     return b.build(coll)
 
+# ================================================================ WORLD LANDMARKS & THEME ASSETS
+# ---------------------------------------------------------------- GREEN HIGHLANDS PINE (origin on the ground)
+def build_pinegreen(coll):
+    b = Mesh('pinegreen'); rnd = random.Random(12)
+    trunk, bark = mat('#6f4a30', .95), mat('#805738', .92)
+    g = [mat('#1f6f46', .86), mat('#27824f', .86), mat('#32965a', .86), mat('#43aa66', .84)]
+    b.cyl(trunk, (0, 0, 0), (.03, .02, 1.25), .18, .11, sides=7)
+    for a in (.4, 2.5, 4.6): b.bar(trunk, (.02, .02, .2), (.36 * math.cos(a), .36 * math.sin(a), .02), .09, .07)
+    for i, (z, r, h) in enumerate([(.82, 1.15, 1.3), (1.52, .94, 1.22), (2.22, .7, 1.14), (2.9, .45, 1.02)]):
+        b.pyramid(g[i], (0, 0, z), r, h, sides=7, twist=i * .6 + (i % 2) * .3, jit=.07, rnd=rnd)
+    for i in range(4):
+        a = i * 1.7 + .4; z = .95 + (i % 3) * .55
+        b.ico(bark, (.42 * math.cos(a), .42 * math.sin(a), z), .1, sc=(1.2, .8, 1.3), sub=1)
+    return b.build(coll)
+
+# ---------------------------------------------------------------- DISTANT FLOATING CASTLE (origin at grass top centre)
+def build_castle(coll):
+    b = Mesh('castle'); rnd = random.Random(17)
+    rock, rock2, rock3 = mat('#8a7f92', .95), mat('#71667e', .95), mat('#5d536c', .95)
+    grass, grass2 = mat('#5fb34c', .9), mat('#4ea344', .9)
+    stone, stone2, stone3 = mat('#e2ded6', .88), mat('#cbc6bd', .9), mat('#aaa59f', .92)
+    red, dred = mat('#e5322d', .75), mat('#b92521', .78)
+    blue, dblue = mat('#3d8be0', .72), mat('#2a64b8', .75)
+    cream, wood, gold = mat('#fff1cf', .85), mat('#8a5a36', .92), mat('#ffc928', .45, .3)
+    glass = mat('#ffe08a', .3, 0, .7, 'castlewindow')
+    b.cyl(rock, (0, 0, -4.2), (0, 0, -1.0), 3.2, 5.7, sides=12, twist=.2)
+    b.cyl(rock2, (-.3, .2, -6.0), (-.2, .1, -4.2), 1.5, 3.2, sides=10, twist=.4)
+    b.cyl(rock3, (.2, .3, -7.0), (0, .2, -6.0), .4, 1.5, sides=8, twist=.2)
+    b.cyl(grass, (0, 0, -1.05), (0, 0, -.55), 5.78, 5.86, sides=12)
+    b.cyl(grass2, (0, 0, -.55), (0, 0, 0), 5.55, 5.3, sides=12)
+    # rocky outcrops hanging under the island
+    for a, r, zz, rad in [(.4, 4.4, -2.4, .85), (2.6, 4.2, -2.1, .7), (4.5, 4.6, -2.8, .9), (5.6, 3.9, -1.9, .6)]:
+        b.ico(rock2, (r * math.cos(a), r * math.sin(a), zz), rad, sc=(1.1, 1, .9), sub=1)
+    # curtain wall (Blender -Y is the approach side in game)
+    for s in (-1, 1):
+        b.box(stone, (0, s * 2.2, 1.45), (6.6, 1.0, 2.9), bevel=.08)
+        b.box(stone2, (s * 3.25, 0, 1.45), (.9, 4.5, 2.9), bevel=.08)
+        for k in range(5):
+            b.box(stone3, (-2.7 + k * 1.35, s * 2.2, 3.0), (.72, 1.06, .34), bevel=.04)
+        for k in range(3):
+            b.box(stone3, (s * 3.25, -1.35 + k * 1.35, 3.0), (.96, .72, .34), bevel=.04)
+    # gatehouse on the front wall (approach side y = -2.75)
+    b.box(stone2, (0, -2.62, 2.0), (2.6, .75, 4.0), bevel=.1)
+    b.box(wood, (0, -3.02, 1.15), (1.35, .12, 2.1), bevel=.08)
+    b.prism(stone3, [(-.85, 2.2), (-.85, 2.75), (0, 3.15), (.85, 2.75), (.85, 2.2)], -3.22, -2.95, axis='y')
+    for s in (-1, 1):
+        b.box(gold, (s * .26, -3.09, 1.8), (.08, .05, .08)); b.box(gold, (0, -3.09, 1.2), (.09, .05, .09))
+    # corner towers
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            x, y = sx * 3.3, sy * 2.28
+            b.cyl(stone, (x, y, 0), (x, y, 5.4), 1.05, .92, sides=8, twist=.2)
+            b.cyl(stone2, (x, y, 5.3), (x, y, 5.85), 1.1, 1.16, sides=8, twist=.2)
+            for k in range(6):
+                a = 2 * math.pi * k / 6
+                b.box(stone3, (x + 1.0 * math.cos(a), y + 1.0 * math.sin(a), 5.95), (.45, .45, .42), rot=(0, 0, a), bevel=.03)
+            b.pyramid(red if (sx + sy) > 0 else blue, (x, y, 5.8), 1.28, 2.35, sides=8, twist=.2)
+            b.cyl(gold, (x, y, 8.0), (x, y, 8.65), .06, .025, sides=5)
+            b.box(cream, (x + .28, y, 8.5), (.62, .045, .34), bevel=.02)
+            for zz in (3.1, 4.45):
+                b.box(wood, (x - sx * .04, y - sy * .93, zz), (.42, .16, .72), bevel=.04)
+                b.box(glass, (x - sx * .04, y - sy * 1.01, zz), (.28, .08, .52), bevel=.02)
+    # central keep
+    b.box(stone, (0, .4, 3.25), (3.1, 2.7, 6.5), bevel=.12)
+    b.box(stone2, (0, .4, 6.35), (3.4, 3.0, .45), bevel=.08)
+    for k in range(4):
+        b.box(stone3, (-1.2 + k * .8, -1.02, 6.8), (.5, .5, .5), bevel=.03)
+    for s in (-1, 1):
+        b.box(stone2, (s * 1.62, .4, 4.6), (.5, .8, 3.8), bevel=.06)
+    b.cyl(stone, (0, .4, 6.5), (0, .4, 9.4), 1.25, 1.05, sides=8, twist=.2)
+    b.cyl(stone2, (0, .4, 9.25), (0, .4, 9.65), 1.34, 1.4, sides=8, twist=.2)
+    b.pyramid(blue, (0, .4, 9.6), 1.55, 2.9, sides=8, twist=.2)
+    b.pyramid(red, (0, .4, 11.4), .66, 1.35, sides=8, twist=.2)
+    b.cyl(gold, (0, .4, 12.65), (0, .4, 13.6), .07, .03, sides=5)
+    b.box(cream, (.4, .4, 13.35), (.86, .05, .45), bevel=.02)
+    b.box(red, (0, -.98, 8.0), (.5, .16, .92), bevel=.05); b.box(glass, (0, -1.08, 8.0), (.32, .08, .66), bevel=.02)
+    for s in (-1, 1):
+        b.box(wood, (s * .95, -1.0, 4.4), (.48, .16, .86), bevel=.05); b.box(glass, (s * .95, -1.09, 4.4), (.32, .08, .62), bevel=.02)
+    # little banners and shrubs on the grass crown
+    for k, (x, y) in enumerate([(2.4, -3.3), (-2.9, 2.9), (3.9, 1.6), (-4.0, -2.1), (1.5, 3.8)]):
+        b.ico(mat('#3f9a4a', .9), (x, y, .35), .55, sc=(1.15, 1, .75), sub=1)
+        b.cyl(stone3, (x + .5, y, 0), (x + .5, y, 1.5), .045, sides=5)
+        b.box(red if k % 2 else gold, (x + .78, y, 1.25), (.56, .04, .34), bevel=.02)
+    return b.build(coll)
+
+# ---------------------------------------------------------------- FLOATING WATERFALL (origin at the top pool lip, water falls down -Z)
+def build_waterfall(coll):
+    b = Mesh('waterfall'); rnd = random.Random(23)
+    rock, rock2, rock3 = mat('#7c8296', .95), mat('#646a7e', .95), mat('#8f95a7', .93)
+    moss, moss2 = mat('#4c9a4c', .92), mat('#68b15d', .9)
+    water, deep, light = mat('#3bb7f2', .25, 0, .15, 'waterfall'), mat('#1f8bd6', .3, 0, .08, 'waterfall'), mat('#c9f2ff', .25, 0, .35, 'waterfall')
+    foam, mist = mat('#f2fbff', .85), mat('#d6f3ff', .9)
+    # cliff body behind the cascade (Blender +Y is game -Z, so the wall sits behind the falling sheet)
+    b.box(rock, (0, 1.15, -2.55), (4.5, 1.7, 5.1), bevel=.3)
+    b.box(rock2, (-1.9, .55, -2.0), (1.3, 1.2, 4.0), rot=(.12, .1, .15), bevel=.2)
+    b.box(rock3, (1.95, .6, -2.25), (1.2, 1.15, 4.5), rot=(-.08, .08, -.12), bevel=.2)
+    b.ico(rock2, (0, .6, -5.15), 2.2, sc=(1.2, 1, .55), sub=1)
+    b.ico(rock, (-1.7, .4, -4.4), 1.05, sc=(1, 1.1, 1.1), sub=1)
+    b.ico(rock3, (1.8, .3, -4.15), .95, sc=(1, 1.05, 1.2), sub=1)
+    # top basin + grassy rim
+    b.box(rock3, (0, .65, .12), (4.9, 2.5, .42), bevel=.16)
+    b.box(rock, (0, 1.5, .38), (4.4, .9, .62), bevel=.2)
+    b.box(water, (0, .45, .35), (3.05, 1.55, .12), bevel=.05)
+    b.box(light, (0, .02, .41), (3.15, .28, .12), bevel=.05)
+    b.ico(moss, (-1.75, 1.1, .62), .55, sc=(1.2, 1, .5), sub=1); b.ico(moss2, (1.65, .7, .58), .42, sc=(1.3, .9, .5), sub=1)
+    for s in (-1, 1):
+        for k in range(3):
+            b.ico(rock if k % 2 else rock2, (s * (2.0 + rnd.uniform(-.15, .2)), 1.0 - k * .55, .35 - k * .15), .48 - k * .07, sc=(1.1, 1, .85), sub=1, rot=(0, 0, a if False else k * .5))
+    # falling ribbon, curved slightly outward
+    for k in range(9):
+        t = k / 8; z = -.15 - t * 4.85; y = -.05 - .28 * t - .45 * t * t
+        w = 2.85 + t * .45
+        b.box(water if k % 2 == 0 else deep, (0, y, z), (w, .16, .62), rot=(-.12 - .2 * t, 0, 0), bevel=.03)
+        b.box(light, (-w * .22, y - .1, z + .02), (.34, .05, .55), rot=(-.12 - .2 * t, 0, 0))
+        b.box(light, (w * .27, y - .1, z - .02), (.2, .05, .5), rot=(-.12 - .2 * t, 0, 0))
+    b.box(foam, (0, -.52, -.2), (3.2, .28, .26), bevel=.1)
+    # splash pool and mist at the bottom
+    b.ico(foam, (0, -1.25, -5.15), 1.95, sc=(1.35, 1.15, .35), sub=1)
+    b.ico(mist, (0, -1.5, -4.75), 1.25, sc=(1.15, 1, .55), sub=1)
+    b.ico(foam, (-1.15, -1.75, -4.9), .7, sc=(1, .9, .6), sub=1); b.ico(foam, (1.2, -1.7, -4.85), .62, sc=(1, .9, .55), sub=1)
+    b.ico(mist, (.5, -1.85, -4.6), .5, sub=1)
+    return b.build(coll)
+
 # ---------------------------------------------------------------- orchestration
 ASSETS = [('cart', build_cart), ('wheel', build_wheel), ('character', build_character), ('ramp', build_ramp), ('crate', build_crate),
           ('cart_gold', build_cart_gold), ('cart_racing', build_cart_racing), ('cart_wood', build_cart_wood), ('cart_neon', build_cart_neon),
@@ -1499,7 +1622,8 @@ ASSETS = [('cart', build_cart), ('wheel', build_wheel), ('character', build_char
           ('magmaisland', build_magmaisland), ('firetotem', build_firetotem), ('smokecloud', build_smokecloud),
           ('bigtree', build_bigtree), ('rock', build_rock), ('grass', build_grass), ('bridgepost', build_bridgepost),
           ('tunnel', build_tunnel), ('boostpad', build_boostpad), ('cone', build_cone), ('sign', build_sign),
-          ('tower', build_tower), ('rampwood', build_rampwood)]
+          ('tower', build_tower), ('rampwood', build_rampwood),
+          ('pinegreen', build_pinegreen), ('castle', build_castle), ('waterfall', build_waterfall)]
 
 def export_glb(ob, path):
     for o in bpy.context.view_layer.objects: o.select_set(False)

@@ -34,7 +34,7 @@ const w=drive({speed:10,yaw:0,lean:0,wobble:1},{...go,steer:1},1/60,true),c=driv
   console.log('Jump edge and coyote checks passed'); }
 
 // --- suspension spring/damper and speed-sensitive steering
-{ const {SUSP,HARD_Y,RIDE,springDamper,steerAngle}=new Function(h.split('//SUSP')[1].split('//END SUSP')[0]+';return{SUSP,HARD_Y,RIDE,springDamper,steerAngle}')();
+{ const {SUSP,HARD_Y,RIDE,springDamper,steerAngle,steerGain,steerUpdate,yawTargetRate,STEER}=new Function(h.split('//DRIVE')[1].split('//END SUSP')[0]+';return{SUSP,HARD_Y,RIDE,springDamper,steerAngle,steerGain,steerUpdate,yawTargetRate,STEER}')();
   assert(RIDE>0.2&&RIDE<0.5,'ride height is sensible: '+RIDE);
   assert(SUSP.spring>0&&SUSP.damping>0&&SUSP.travel>0,'suspension setup is positive');
   const sag=SUSP.mass*SUSP.gravity/(4*SUSP.spring);
@@ -49,6 +49,18 @@ const w=drive({speed:10,yaw:0,lean:0,wobble:1},{...go,steer:1},1/60,true),c=driv
   assert(steerAngle(0,10)===0&&steerAngle(-1,5)<0,'steer sign and neutral');
   assert(steerAngle(1,20)<steerAngle(1,0),'less steering lock at high speed');
   assert(steerAngle(1,20)>0,'steering still works at top speed');
+  assert(Math.abs(STEER.maxSteer-SUSP.maxSteer)<1e-9&&SUSP.maxSteer<=0.36,'steering lock is reduced');
+  assert(Math.abs(steerGain(0)-1)<1e-9&&Math.abs(steerGain(STEER.refSpeed)-STEER.minGain)<1e-9,'steering gain curve runs from 1.0 to the minimum');
+  let lg=1;for(let v=1;v<=STEER.refSpeed+2;v++){const g=steerGain(v);assert(g<=lg+1e-9&&lg-g<0.06,'smooth steering gain at '+v+' m/s');lg=g}
+  assert(Math.abs(steerGain(60)-steerGain(STEER.refSpeed))<1e-9,'gain stays at the minimum above top speed');
+  assert(steerAngle(1,16)<steerAngle(1,0)*0.6,'steering lock drops clearly at medium-high speed');
+  {const st={};let a=3;for(let k=0;k<a;k++)steerUpdate(st,1,1/60);assert(st.steer>0.05&&st.steer<0.32,'steering builds progressively: '+st.steer);
+   for(let k=0;k<60;k++)steerUpdate(st,1,1/60);const full=st.steer;assert(full>0.85&&full<=1,'held steering reaches full lock: '+full);
+   for(let k=0;k<6;k++)steerUpdate(st,0,1/60);assert(st.steer<full*0.45&&st.steer>0,'release returns smoothly toward centre');
+   for(let k=0;k<40;k++)steerUpdate(st,0,1/60);assert(Math.abs(st.steer)<0.01,'released steering centres fully: '+st.steer)
+   const sl={},sr={};for(let k=0;k<30;k++){steerUpdate(sl,1,1/60);steerUpdate(sr,-1,1/60)}assert(Math.abs(sl.steer+sr.steer)<1e-9,'steering builds equally in both directions: '+sl.steer+' vs '+sr.steer);
+   const sl2={steer:0.8,hold:1,dir:1},sr2={steer:-0.8,hold:1,dir:-1};for(let k=0;k<30;k++){steerUpdate(sl2,-1,1/60);steerUpdate(sr2,1,1/60)}assert(Math.abs(sl2.steer+sr2.steer)<1e-9,'counter-steer is symmetric: '+sl2.steer+' vs '+sr2.steer)}
+  {const l=yawTargetRate(1,4),m=yawTargetRate(1,10),hi=yawTargetRate(1,20);assert(l>0.8&&l<1.3&&l/4>0.18,'low speed turns stay responsive and tight: '+l);assert(m>0.9&&hi<1&&yawTargetRate(1,STEER.refSpeed)<0.62&&hi<m&&yawTargetRate(1,14)<m&&l/4>hi/20*2,'yaw authority falls again at high speed and low speed turns tighter: '+[l,m,hi].map(x=>x.toFixed(2)));assert(Math.abs(yawTargetRate(-1,10)+m)<1e-9,'steering is symmetric');assert(yawTargetRate(1,0)===0,'no yaw target at rest')}
   const models=fs.readFileSync('models.js','utf8');
   assert(models.includes('"wheel":"')&&models.includes('"cart":"'),'cart body and suspension wheels are in models.js');
   console.log('Suspension spring, damper and steering checks passed'); }

@@ -7,7 +7,7 @@ const PLANS = {
 };
 const ZONES = {
   0: [[-42, -58, 20], [-58, -106, 10], [-156, -222, 10], [-226, -282, 12], [-280, -331, 26], [-331, -360, 15], [-362, -392, 16], [-398, -430, 9.5]],
-  1: [[-42, -58, 20], [-58, -122, 9.5], [-154, -216, 10], [-220, -272, 12], [-274, -290, 16], [-294, -344, 26], [-346, -384, 10]],
+  1: [[-42, -58, 20], [-58, -122, 6.5], [-154, -216, 10], [-220, -272, 12], [-274, -290, 16], [-294, -344, 26], [-346, -384, 10]],
   2: [[-40, -56, 20], [-56, -114, 9.5], [-151, -214, 10], [-214, -270, 12], [-296, -335, 15], [-360, -378, 16], [-390, -426, 13]],
 };
 module.exports = async ({ page }) => {
@@ -27,40 +27,26 @@ module.exports = async ({ page }) => {
       for (let i = 0; i < 150 * 60; i++) {
         if (cc.done) break;
         const p = cc.p, s = cc.s, speed = Math.abs(s.v || s.speed || 0);
-        const slalZone = lv === 0 ? (p.z > -114 && p.z < -62) : lv === 1 ? (p.z > -116 && p.z < -62) : (p.z > -108 && p.z < -56);
-        const smax = Math.min(1, 0.3 + speed * 0.045);
         let lane, err, steer, yawRate = 0;
-        if (slalZone && lv !== 0) {
-          const rp = cc.trackAt(p.z) || cc.trackRef(p.z);
-          const yawRoad = Math.atan2(-rp.tx, -rp.tz);
-          let hRel = s.yaw - yawRoad; while (hRel > Math.PI) hRel -= 2 * Math.PI; while (hRel < -Math.PI) hRel += 2 * Math.PI;
-          const leadS = 1.2 + speed * 0.2;
-          lane = laneAt(p.z - leadS);
-          const ln2 = laneAt(p.z - leadS - 1);
-          const laneSlope = (ln2 - lane) / 1;
-          const offErr = lane - cc.lateralAt(p.x, p.z);
-          let hD = -Math.atan(laneSlope) - Math.atan(offErr * 0.4);
-          hD = Math.max(-0.42, Math.min(0.42, hD));
-          let hE = hRel - hD; while (hE > Math.PI) hE -= 2 * Math.PI; while (hE < -Math.PI) hE += 2 * Math.PI;
-          yawRate = (s.yaw - prevYaw) * 60; prevYaw = s.yaw;
-          steer = Math.max(-smax, Math.min(smax, -(hE * 1.8 + yawRate * 0.24)));
-          err = hE;
-        } else {
-          const look = slalZone ? 7.5 : Math.max(4.5, Math.min(13, 4.5 + speed * 0.33));
+        {
+          const look = Math.max(3.4, Math.min(12, 2.4 + speed * 0.42));
           const zt = p.z - look, pose = cc.trackAt(zt) || cc.trackRef(zt);
           lane = pose.on === false ? 0 : laneAt(zt);
           const tx = pose.x + pose.rx * lane, tz = pose.z + pose.rz * lane;
           const want = Math.atan2(-(tx - p.x), -(tz - p.z));
           err = want - s.yaw; while (err > Math.PI) err -= 2 * Math.PI; while (err < -Math.PI) err += 2 * Math.PI;
           yawRate = (s.yaw - prevYaw) * 60; prevYaw = s.yaw;
-          steer = Math.max(-smax, Math.min(smax, err * 2.1 - yawRate * 0.16));
+          steer = Math.max(-1, Math.min(1, err * 2.4 - yawRate * 0.08));
         }
         let throttle = 1;
         const inCollapse = (L.collapse || []).some(c => p.z < c.z0 + 4 && p.z > c.z1 - 2);
-        if (Math.abs(err) > 0.22 && speed > 8) throttle = 0.4;
-        if (Math.abs(err) > 0.5 && speed > 10) throttle = -0.3;
-        if (Math.abs(err) > 0.85 && speed > 12) throttle = -1;
-        for (const [z0, z1, lim] of zones) if (p.z <= z0 && p.z >= z1) { if (speed > lim) throttle = speed > lim + 1.2 ? -1 : -0.2; }
+        if (Math.abs(err) > 0.25 && speed > 8) throttle = 0.4;
+        if (Math.abs(err) > 0.55 && speed > 10) throttle = -0.3;
+        if (Math.abs(err) > 0.9 && speed > 12) throttle = -1;
+        for (const [z0, z1, lim] of zones) {
+          if (p.z <= z0 && p.z >= z1) { if (speed > lim) throttle = speed > lim + 0.4 ? -1 : -0.1; }
+          else if (p.z > z0) { const d = p.z - z0, bd = (speed * speed - lim * lim) / 24 + 3; if (speed > lim + 0.3 && d < bd) throttle = -1; }
+        }
         if (inCollapse && Math.abs(err) < 0.5) throttle = 1;
         cc.force({ throttle, steer, boost: 0, jump: 0 });
         cc.step(1);

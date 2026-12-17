@@ -39,6 +39,33 @@ const {GLTFLoader}=await import('https://cdn.jsdelivr.net/npm/three@0.160.0/exam
 const RAPIER=(await import('https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.12.0/rapier.es.js')).default;
 await RAPIER.init();
 //DRIVE
+// Speed-dependent steering curve and progressive steering. All values are tunable.
+const STEER={maxSteer:0.34,minGain:0.40,maxGain:1.0,curve:1.7,refSpeed:28,steerRate:6.2,steerReturn:11,steerStart:0.5,buildTime:0.42,wheelbase:1.12,yawResponse:0.8,yawLow:1.6,yawHigh:0.55,yawCurve:1.2,yawAssist:80,maxYawAccel:160,yawDamp:10,rollDead:0.16,rollAssist:70,rollDamp:5};
+function steerGain(speed,c=STEER){
+  const n=Math.max(0,Math.min(1,Math.abs(speed)/(c.refSpeed||22))); // 0 at rest, 1 at top speed
+  return c.minGain+(c.maxGain-c.minGain)*Math.pow(1-n,c.curve); // smooth fall from 1.0 to 0.40
+}
+// One steering step: builds up smoothly while the key is held, returns to centre when released.
+// st = {steer, hold}; turn is the handling-upgrade factor.
+function steerUpdate(st,input,dt,c=STEER,turn=1){
+  const prev=st.steer||0,t=Math.max(-1,Math.min(1,input||0));
+  if(!t){st.hold=0;st.dir=0;st.steer=prev*Math.exp(-c.steerReturn*dt);return st.steer}
+  if(st.dir&&st.dir*t<0) st.hold=0; // steering direction changed: start a new gentle ramp (same build-up left and right)
+  st.dir=t;
+  st.hold=Math.min(1,(st.hold||0)+dt/c.buildTime);
+  const target=t*(c.steerStart+(1-c.steerStart)*st.hold);
+  const building=target*prev>=0&&Math.abs(target)>Math.abs(prev);
+  const rate=(building?c.steerRate:c.steerReturn)*(1+0.5*Math.max(0,(turn||1)-1));
+  st.steer=prev+(target-prev)*(1-Math.exp(-rate*dt));
+  return st.steer;
+}
+// Desired yaw rate: kinematic turn-in scaled by the steering curve and capped by a speed-dependent limit.
+function yawTargetRate(steer,speed,turn=1,c=STEER){
+  const spd=Math.abs(speed),n=Math.min(1,spd/(c.refSpeed||22));
+  const cap=(c.yawLow-(c.yawLow-c.yawHigh)*Math.pow(n,c.yawCurve))*(turn||1);
+  const kin=Math.tan(Math.abs(steer||0)*c.maxSteer*steerGain(speed,c))*spd/c.wheelbase*c.yawResponse*(turn||1);
+  return Math.sign(steer||0)*Math.sign(speed||1)*Math.min(cap,kin);
+}
 function drive(s,i,dt,grounded,f={drag:0.7,max:1}){
   const max=(i.boost?22:14)*f.max*(s.power||1),acc=(i.boost?18:11)*(s.power||1);
   if(grounded){
@@ -49,9 +76,11 @@ function drive(s,i,dt,grounded,f={drag:0.7,max:1}){
     s.speed=Math.max(-5,s.speed);
   }
   const grip=Math.max(-1,Math.min(1,s.speed/4));
-  s.yaw+=i.steer*2.1*(s.turn||1)*grip*(grounded?1:0.35)*(1-0.7*(s.wobble||0))*dt;
+  s.steer=steerUpdate(s,i.steer,dt,STEER,s.turn||1);
+  s.yaw+=yawTargetRate(s.steer,s.speed,s.turn||1)*grip*(grounded?1:0.35)*(1-0.7*(s.wobble||0))*dt;
   s.wobble=Math.max(0,(s.wobble||0)-0.8*dt);
-  s.lean+=(i.steer*grip*0.22-s.lean)*Math.min(1,8*dt);
+  const leanT=s.steer*steerGain(s.speed)*grip*0.22; // controlled body lean that follows the steering build-up
+  s.lean+=(leanT-s.lean)*Math.min(1,7*dt);
   return s;
 }
 function downhill(s,i,dt,f,sl){
@@ -74,7 +103,7 @@ function jumpState(grounded,coyote,held,latch,dt){
 }
 //END JUMP
 //SUSP
-const SUSP={radius:0.17,rest:0.46,travel:0.17,spring:15500,damping:680,bump:90000,arb:4600,mass:140,maxSteer:0.40,latGrip:12,mu:1.32,engineAccel:18,brakeAccel:26,gravity:24,steerRate:9};
+const SUSP={radius:0.17,rest:0.46,travel:0.17,spring:15000,damping:1000,bump:90000,arb:5000,mass:140,maxSteer:STEER.maxSteer,latGrip:13,mu:1.32,engineAccel:18,brakeAccel:26,gravity:24,steerRate:STEER.steerRate};
 const HARD_Y=0.26,RIDE=SUSP.radius+(SUSP.rest-SUSP.mass*SUSP.gravity/(4*SUSP.spring))-HARD_Y;
 function springDamper(comp,velN,c=SUSP){
   const cc=Math.min(Math.max(comp,0),c.travel+0.12); // velN > 0 means the wheel is extending (separating from the ground)
@@ -82,7 +111,7 @@ function springDamper(comp,velN,c=SUSP){
   if(comp>c.travel) f+=c.bump*Math.min(comp-c.travel,0.12); // bump stop stops hard bottoming
   return Math.max(0,f);
 }
-function steerAngle(steer,speed,c=SUSP){const t=Math.max(0,1-0.62*Math.min(1,Math.abs(speed)/22));return steer*c.maxSteer*t}
+function steerAngle(steer,speed,c=SUSP){return steer*steerGain(speed)*c.maxSteer} // lock shrinks smoothly with speed
 //END SUSP
 const WHEEL_DEFS=[{x:-0.50,z:-0.56,front:true,side:-1},{x:0.50,z:-0.56,front:true,side:1},{x:-0.50,z:0.56,front:false,side:-1},{x:0.50,z:0.56,front:false,side:1}];
 const wheelState=WHEEL_DEFS.map(d=>({...d,hit:false,len:SUSP.rest,comp:0,nx:0,ny:1,nz:0,cx:0,cy:0,cz:0,hx:0,hy:0,hz:0,vn:0,force:0,steer:0,spin:0}));
@@ -576,8 +605,9 @@ function buildLevel(idx){
   for(const k of ['flag','tree','pine','embertree','bigtree'])for(const g of props[k]||[]){g.userData.baseQ=g.quaternion.clone();g.userData.ph=phi++*.83}
   surface=ROAD;
   const sz=L.start.z,sp=trackAt(TRK,sz)||trackRef(TRK,sz);
-  body=world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(sp.x,sp.y+RIDE+.06,sz).setLinearDamping(.04).setAngularDamping(.8).setCcdEnabled(true).setCanSleep(false));
-  chassisCollider=world.createCollider(RAPIER.ColliderDesc.cuboid(.5,.30,.82).setTranslation(0,.22,0).setFriction(.12).setRestitution(.08).setMassProperties(SUSP.mass,{x:0,y:-.06,z:0},{x:24,y:34,z:26},{x:0,y:0,z:0,w:1}),body);
+  body=world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(sp.x,sp.y+RIDE+.06,sz).setLinearDamping(.04).setAngularDamping(1.0).setCcdEnabled(true).setCanSleep(false));
+  // low centre of mass and a heavier yaw/roll inertia keep the cart planted and calm in turns
+  chassisCollider=world.createCollider(RAPIER.ColliderDesc.cuboid(.5,.30,.82).setTranslation(0,.22,0).setFriction(.12).setRestitution(.08).setMassProperties(SUSP.mass,{x:0,y:-.16,z:0},{x:26,y:42,z:28},{x:0,y:0,z:0,w:1}),body);
 }
 const surfaceAt=p=>{if(!PATCHES.length)return ROAD;const at=trackAt(TRK,p.z);if(!at)return ROAD;const lat=lateralAt(TRK,p.z,p.x);return PATCHES.find(f=>Math.abs(p.z-f.z)<(f.d||14)/2&&Math.abs(lat-(f.off||0))<(f.w||9)/2)||ROAD};
 
@@ -692,9 +722,9 @@ function pollPad(){
   }
   padPrev={};for(let n=0;n<(gp.buttons?gp.buttons.length:0);n++)padPrev[n]=p(n);
 }
-let s,squash=0,wasGrounded=true,fall=0,camYaw=0,coyote=0,jumpLatch=false,crashCd=0,upsideT=0,lastImpact=0,steerCur=0;
+let s,squash=0,wasGrounded=true,fall=0,camYaw=0,coyote=0,jumpLatch=false,crashCd=0,upsideT=0,lastImpact=0,steerCur=0,steerSt={steer:0,hold:0,dir:0};
 function reset(){
-  s={speed:0,yaw:0,lean:0,wobble:0,vx:0,vz:0,v:0,power:1+0.08*save.speed,turn:1+0.1*save.grip};camYaw=0;coyote=0;jumpLatch=false;surface=ROAD;crashCd=0;upsideT=0;squash=0;wasGrounded=true;steerCur=0;boostT=0;simT=0;
+  s={speed:0,yaw:0,lean:0,wobble:0,steer:0,hold:0,vx:0,vz:0,v:0,power:1+0.08*save.speed,turn:1+0.1*save.grip,stab:1+0.14*(save.stab||0)};camYaw=0;coyote=0;jumpLatch=false;surface=ROAD;crashCd=0;upsideT=0;squash=0;wasGrounded=true;steerCur=0;steerSt.steer=0;steerSt.hold=0;steerSt.dir=0;boostT=0;simT=0;
   const base=trackPose(spawn.z),rx=spawn.x??base.x,rz=spawn.z,ry=(spawn.y??base.y)+RIDE+0.05;
   body.setTranslation({x:rx,y:ry,z:rz},true);body.setRotation({x:0,y:0,z:0,w:1},true);body.setLinvel({x:0,y:0,z:0},true);body.setAngvel({x:0,y:0,z:0},true);
   for(const w of wheelState){w.hit=false;w.len=SUSP.rest;w.comp=0;w.vn=0;w.force=0;w.steer=0;w.spin=0}
@@ -803,7 +833,7 @@ function finished(n,t){
   return first&&LEVELS[curLevel+1]?LEVELS[curLevel+1].name+' unlocked! ':'';
 }
 render();label();show('menu');
-const _q=new THREE.Quaternion(),_up=new THREE.Vector3(),_down=new THREE.Vector3(),_fwd=new THREE.Vector3(),_hp=new THREE.Vector3(),_r=new THREE.Vector3(),_vp=new THREE.Vector3(),_n=new THREE.Vector3(),_fw=new THREE.Vector3(),_rt=new THREE.Vector3();
+const _q=new THREE.Quaternion(),_up=new THREE.Vector3(),_down=new THREE.Vector3(),_fwd=new THREE.Vector3(),_hp=new THREE.Vector3(),_r=new THREE.Vector3(),_vp=new THREE.Vector3(),_n=new THREE.Vector3(),_fw=new THREE.Vector3(),_rt=new THREE.Vector3(),_rb=new THREE.Vector3(),_fa=new THREE.Vector3();
 function step(dt){
   const i=input();simT+=dt;
   for(const mv of movers){const off=mv.off+mv.amp*Math.sin(simT*mv.speed*1.6+mv.phase);mv.b.setNextKinematicTranslation({x:mv.x0+mv.rx*off,y:mv.y,z:mv.z0+mv.rz*off})}
@@ -851,8 +881,9 @@ function step(dt){
   if(sl) downhill(s,ci,dt,surface,sl);
   s.yaw=actualYaw;
   if(!done){s.vx=-Math.sin(actualYaw)*s.speed;s.vz=-Math.cos(actualYaw)*s.speed}
-  const steerIn=Math.max(-1,Math.min(1,i.steer||0));
-  steerCur+=(steerIn-steerCur)*Math.min(1,SUSP.steerRate*dt);
+  const sens=(forced||!opts.steerSens)?1:opts.steerSens; // steering sensitivity setting; the test autopilot keeps full authority
+  const steerIn=Math.max(-1,Math.min(1,(i.steer||0)*sens));
+  steerCur=steerUpdate(steerSt,steerIn,dt,STEER,s.turn||1);
   const sa=steerAngle(steerCur,vF);
   for(let k=0;k<4;k++) wheelState[k].steer=WHEEL_DEFS[k].front?sa:0;
   const gripFactor=Math.max(0.22,Math.min(1.15,(surface.grip||12)/12));
@@ -885,7 +916,29 @@ function step(dt){
       w.spin+=(vLong/SUSP.radius)*dt;
     }
   }
-  if(!grounded&&!done){const k=Math.min(1,dt/0.2);body.applyTorqueImpulse({x:-ang.x*24*k,y:0,z:-ang.z*26*k},true)} // air pitch/roll damping: big jumps stay upright, spins and crashes still tumble
+  // ---- stability assist: smooth yaw-rate tracking, roll levelling past a small dead zone, controlled damping ----
+  const assistGrip=Math.max(0,Math.min(1,gripFactor));
+  const stab=s.stab||1;
+  if(!done&&grounded&&contactN>=2){
+    const wY=body.angvel().y; // after spring and tyre impulses, so the assist sees the real yaw speed it must correct
+    const want=yawTargetRate(steerCur,vF,s.turn||1)*(1-0.6*(s.wobble||0))*assistGrip;
+    const kp=wY*want<0?STEER.yawAssist+4:STEER.yawAssist; // counter-steer bites a little faster
+    const alpha=Math.max(-STEER.maxYawAccel*stab,Math.min(STEER.maxYawAccel*stab,(want-wY)*kp));
+    body.applyTorqueImpulse({x:0,y:alpha*34*dt,z:0},true);
+    if(Math.abs(steerCur)<.08) body.applyTorqueImpulse({x:0,y:-wY*STEER.yawDamp*assistGrip*34*dt,z:0},true); // self-align when the wheel is centred
+  }
+  if(!done&&_up.y>0.35){
+    _rb.set(1,0,0).applyQuaternion(_q); // body right vector
+    _fa.set(0,0,-1).applyQuaternion(_q); // body forward axis
+    const av=body.angvel(),rollSin=_rb.y,rollRate=av.x*_fa.x+av.y*_fa.y+av.z*_fa.z,excess=Math.abs(rollSin)-Math.sin(STEER.rollDead);
+    if(excess>0||Math.abs(rollRate)>.04){
+      const fade=Math.min(1,(_up.y-0.35)/0.3); // a real rollover (past about 70 degrees) gets no more help
+      const violent=Math.max(0,Math.min(1,1-(Math.abs(rollRate)-4)/6)); // a violent impact bypasses the assist, so big crashes can still flip the cart
+      const alpha=((excess>0?Math.sign(rollSin)*excess*STEER.rollAssist*stab:0)-rollRate*(excess>0?STEER.rollDamp:STEER.rollDamp*0.45))*fade*(grounded?1:0.35)*violent;
+      body.applyTorqueImpulse({x:_fa.x*alpha*26*dt,y:_fa.y*alpha*26*dt,z:_fa.z*alpha*26*dt},true);
+    }
+  }
+  if(!grounded&&!done){const k=Math.min(1,dt/0.2),upright=Math.max(0,Math.min(1,(_up.y-0.4)/0.4));body.applyTorqueImpulse({x:-ang.x*22*k*upright,y:-ang.y*4*k,z:-ang.z*24*k*upright},true)} // air damping only while upright: big jumps stay stable, real tumbles still flip
   if(jumpNow){body.applyImpulse({x:0,y:SUSP.mass*8.5,z:0},true);beep(220,520,0.2,'triangle',0.15)}
   world.step();
   // ---- after the solver: update yaw, obstacles, landings and recovery ----
@@ -930,8 +983,8 @@ renderer.setAnimationLoop(now=>{
   cart.position.set(p.x,p.y,p.z);cart.quaternion.set(br.x,br.y,br.z,br.w);
   for(let k=0;k<4;k++){const w=wheelState[k],v=wheelVisuals[k];v.pivot.position.set(WHEEL_DEFS[k].x,HARD_Y-w.len,WHEEL_DEFS[k].z);v.pivot.rotation.y=w.steer;v.spin.rotation.x=w.spin}
   squash*=Math.exp(-7*dt);
-  tilt.rotation.z=Math.sin(now/55)*s.wobble*0.22;
-  rider.rotation.z=-s.lean*0.25-Math.sin(now/55)*s.wobble*0.12;rider.position.y=squash*0.35;tilt.scale.y=1-squash*Math.cos(now/45);
+  tilt.rotation.z=-s.lean*0.18+Math.sin(now/55)*s.wobble*0.22; // controlled body lean in turns plus crash wobble
+  rider.rotation.z=-s.lean*0.22-Math.sin(now/55)*s.wobble*0.12;rider.position.y=squash*0.35;tilt.scale.y=1-squash*Math.cos(now/45);
   finishT=done?Math.min(1,finishT+dt*1.7):0;const fv=finishT*finishT*(3-2*finishT); // victory camera lifts over the gate and swings to the side
   camYaw+=(s.yaw-camYaw)*(1-Math.exp(-5*dt));
   const spd=Math.abs(s.v??s.speed),pace=Math.min(1,spd/22),dist=5.8+pace*1.8+opts.far*2.5+fv*2,side=fv*2.2;
@@ -957,10 +1010,10 @@ renderer.setAnimationLoop(now=>{
   for(const k of ['tree','pine','embertree','bigtree'])for(const g of props[k]??[])if(g.userData.baseQ)g.quaternion.copy(g.userData.baseQ).multiply(_qs.setFromEuler(_eu.set(Math.sin(now/1300+g.userData.ph)*.022,0,Math.cos(now/1500+g.userData.ph)*.02)));
   renderer.render(scene,camera);
 });
-window.__cc={get s(){return s},get p(){return body.translation()},get rot(){return body.rotation()},get vel(){return body.linvel()},get angvel(){return body.angvel()},get wheels(){return wheelState},get impact(){return lastImpact},get L(){return L},get got(){return got},get done(){return done},get time(){return time},get spawn(){return spawn},get boost(){return boostT},get track(){return TRK},get planks(){return planks},get movers(){return movers},get pads(){return boostPads},
+window.__cc={get s(){return s},get steer(){return steerCur},get p(){return body.translation()},get rot(){return body.rotation()},get vel(){return body.linvel()},get angvel(){return body.angvel()},get wheels(){return wheelState},get impact(){return lastImpact},get L(){return L},get got(){return got},get done(){return done},get time(){return time},get spawn(){return spawn},get boost(){return boostT},get track(){return TRK},get planks(){return planks},get movers(){return movers},get pads(){return boostPads},
   get loose(){return loose},get barrels(){return barrels},get coins(){return coins},get world(){return world},get props(){return props},get stats(){return renderer.info.render},roadY,roadAt:z=>trackPose(z),trackAt:z=>trackAt(TRK,z),trackRef:z=>trackRef(TRK,z),lateralAt:(x,z)=>lateralAt(TRK,z,x),secAt:z=>trackAt(TRK,z),
   teleport(z,off=0){const p=trackAt(TRK,z)||trackRef(TRK,z),yaw=Math.atan2(-p.tx,-p.tz),q=new THREE.Quaternion().setFromAxisAngle(_Y,yaw);body.setTranslation({x:p.x+p.rx*off,y:p.y+RIDE+.35,z:p.z+p.rz*off},true);body.setRotation({x:q.x,y:q.y,z:q.z,w:q.w},true);body.setLinvel({x:0,y:0,z:0},true);body.setAngvel({x:0,y:0,z:0},true);for(const w of wheelState){w.hit=false;w.len=SUSP.rest;w.comp=0;w.vn=0;w.force=0} s.yaw=yaw;camYaw=yaw;boostT=0;camera.position.set(p.x+Math.sin(yaw)*6,p.y+3.5,p.z+Math.cos(yaw)*6)},
-  force(i){forced=i},step(n=1){for(let k=0;k<n;k++)step(1/60)},start(i){startLevel(i)},ready:true}; // test hook
+  force(i){forced=i},push(lin,ang){body.applyImpulse(lin,true);body.applyTorqueImpulse(ang,true)},step(n=1){for(let k=0;k<n;k++)step(1/60)},start(i){startLevel(i)},ready:true}; // test hook
 $('help').textContent='WASD or arrows to drive, Space to jump, Shift to boost, R to restart. Esc to pause. Gamepad: RT go, LT brake, stick steer, A jump, X boost, Start pause, Back restart.'+(window.CC_MODELS?' Blender models on.':' Blender models off: models.js not found.');
 }catch(e){$('help').textContent='Could not start the game: '+e.message}
 </script></body></html>

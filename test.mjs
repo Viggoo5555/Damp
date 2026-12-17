@@ -334,3 +334,58 @@ console.log('Stage 2 checks passed');
   assert(html.includes("if(next==='editor'&&typeof openEditorView==='function')openEditorView()")&&html.includes("if(mode==='editor'){editorKey(e);return}")&&html.includes("if(mode==='editor'){acc=0;updateEditor(dt);renderer.render(editorScene,editorCam)"),'editor has its own mode, camera and key router');
   assert(html.includes("if(L.custom){lastReward=")&&html.includes("custom?'<span>Custom level test · campaign records are unchanged</span>'")&&html.includes("if(!L.custom)for(let k=0;k<3;k++){const sp=boostPads.find(bp=>bp.secret)"),'custom test runs skip campaign rewards and secrets');
   console.log('Level editor checks passed'); }
+
+// --- Ghost racing: recording format, interpolation, delta, personal best and previous attempt
+{ const html=fs.readFileSync('index.html','utf8');
+  const gh=new Function(html.split('//GHOST')[1].split('//END GHOST')[0]+';return {GHOST_DT,GHOST_MAX,ghostNorm,ghostSampleAt,ghostDelta,ghostSaveResult};')();
+  assert(gh.GHOST_DT===0.1&&gh.GHOST_MAX>=1800,'ghost sampling is 10 Hz with a bounded buffer');
+  const raw=[[0,0,0,0,0,0,0,1,12],[0.5,5,0,-10,0,0,0,2,14],[1,10,0,-20,0,0,0,1,16]];
+  const g=gh.ghostNorm(raw);assert(g&&g.s.length===3&&Math.abs(g.dur-1)<1e-9&&Math.abs(g.s[1][4]+Math.abs(g.s[1][4]))<1e-6,'ghost data is normalized with unit quaternions: '+JSON.stringify(g.s[1].slice(4,8)));
+  assert(gh.ghostNorm([])===null&&gh.ghostNorm([[0,0,0,0,0,0,0,1,0]])===null&&gh.ghostNorm([[0,0,0,0,0,0,0,1,0],[0,1,2,3,0,0,0,1,0]])===null,'empty and non-increasing ghosts are rejected');
+  const mixed=gh.ghostNorm([[0,0,0,0,0,0,0,1,1],['x',1,2,3,0,0,0,1,1],[.2,2,1,-4,0,0,0,1,5],[.3,3,1,-6,NaN,0,0,1,5],[.4,4,1,-8,0,0,0,1,6]]);
+  assert(mixed&&mixed.s.length===3,'bad samples inside a ghost are skipped');
+  const a=gh.ghostSampleAt(g,0.25);assert(a&&Math.abs(a[1]-2.5)<1e-9&&Math.abs(a[3]+5)<1e-9&&Math.abs(a[8]-13)<1e-9,'position and speed interpolate between timestamped samples');
+  const qa=gh.ghostSampleAt(g,0.5);assert(Math.abs(Math.hypot(qa[4],qa[5],qa[6],qa[7])-1)<1e-9,'interpolated quaternion is normalized');
+  assert(gh.ghostSampleAt(g,0)[1]===0&&gh.ghostSampleAt(g,99)[3]===-20,'playback clamps at the start and end');
+  assert(Math.abs(gh.ghostDelta(g,-5,0.1)-0.15)<1e-9&&gh.ghostDelta(g,-5,0.5)<0,'positive means player ahead, negative means behind');
+  assert(Math.abs(gh.ghostDelta(g,1,0) - 0)<1e-9&&Math.abs(gh.ghostDelta(g,-30,2)+1)<1e-9,'delta clamps before the start and after the finish');
+  const sb={};const r1=gh.ghostSaveResult(sb,'sky',1,raw);assert(r1&&r1.isPB&&Math.abs(sb.ghosts.sky.best.dur-1)<1e-9&&sb.ghosts.sky.prev===sb.ghosts.sky.best,'first finish records both personal best and previous attempt');
+  const slow=raw.map(s=>[s[0]*2,s[1],s[2],s[3],s[4],s[5],s[6],s[7],s[8]]);const r2=gh.ghostSaveResult(sb,'sky',2,slow);assert(r2&&!r2.isPB&&Math.abs(sb.ghosts.sky.prev.dur-2)<1e-9&&Math.abs(sb.ghosts.sky.best.dur-1)<1e-9,'slower attempt becomes the previous attempt and keeps the best');
+  const fast=raw.map(s=>[s[0]*.5,s[1],s[2],s[3],s[4],s[5],s[6],s[7],s[8]]);const r3=gh.ghostSaveResult(sb,'sky',.5,fast);assert(r3&&r3.isPB&&Math.abs(sb.ghosts.sky.best.dur-.5)<1e-9&&Math.abs(sb.ghosts.sky.prev.dur-.5)<1e-9,'faster attempt replaces personal best and previous attempt');
+  assert(gh.ghostSaveResult(sb,'sky',1,[])===null&&gh.ghostSaveResult(null,'sky',1,raw)===null,'invalid ghost results are ignored');
+  assert(!JSON.stringify(sb).includes('cart')&&Object.keys(sb.ghosts).join()==='sky','ghost records are kept per level');
+  const {normalizeSave}=new Function(html.split('//SAVE')[1].split('//END SAVE')[0]+';return{normalizeSave}')();
+  const fresh=normalizeSave(null);assert(fresh.ghosts&&fresh.ghostMode==='best','fresh saves default to personal best ghosts');
+  const saved=normalizeSave(JSON.parse(JSON.stringify(sb)));assert(saved.ghosts.sky.best&&saved.ghosts.sky.prev,'ghost records survive save normalization');
+  const corrupt=normalizeSave({ghosts:{sky:{best:{s:[[0,0,0,0,0,0,0,1,0],[.1,'x',0,0,0,0,0,1,0]]},prev:{s:'bad'}},desert:{best:{s:raw}}},ghostMode:'weird'});
+  assert(!corrupt.ghosts.sky&&corrupt.ghosts.desert.best&&corrupt.ghostMode==='best','corrupt ghosts and unknown ghost modes are repaired');
+  assert(normalizeSave({ghostMode:'none'}).ghostMode==='none'&&normalizeSave({ghostMode:'prev'}).ghostMode==='prev','ghost choice persists');
+  for(const t of ['id="ghostBar"','data-ghost="none"','data-ghost="best"','data-ghost="prev"','id="ghostHud"','id="ghostDelta"','id="ghostLabel"','id="ghostInfo"'])assert(html.includes(t),'ghost UI token '+t+' exists');
+  assert(html.includes("if(running&&!done&&typeof ghostRecordTick==='function')ghostRecordTick();")&&html.includes("if(typeof ghostCompleteRun==='function')ghostCompleteRun(t);"),'runs record timestamps while moving and save only on finish');
+  assert(html.includes('transparent:true,opacity:.42')&&html.includes("ghostVisual=new THREE.Group();ghostVisual.name='ghostRacer'")&&!/ghostVisual[^\n]*createCollider|createCollider[^\n]*ghost/i.test(html),'ghost is a translucent visual clone without physics');
+  assert(html.includes("if(mode==='play'&&ghostMixer)ghostMixer.update(dt)")&&html.includes('a=ghostSampleAt(g,Math.max(0,time))'),'ghost playback follows the race timer');
+  console.log('Ghost racing checks passed'); }
+
+// --- Cinematic crash replay: significance gating, camera choice, recorded interpolation, slow motion and skip
+{ const html=fs.readFileSync('index.html','utf8');
+  const pure=html.split('//REPLAY PURE')[1].split('//END REPLAY PURE')[0];
+  const frames=[{t:0,x:0,y:0,z:0,qx:0,qy:0,qz:0,qw:1,spd:10},{t:.5,x:5,y:1,z:-4,qx:0,qy:0.7071,qz:0,qw:0.7071,spd:14},{t:1,x:10,y:2,z:-10,qx:0,qy:1,qz:0,qw:0,spd:20}];
+  const rp=new Function('replay','replayClock',pure+';return {replayChooseAngle,replayPoseAt,replayRate};')({frames,type:'crash'},4);
+  assert(rp.replayChooseAngle('flip','',0)==='elevated'&&rp.replayChooseAngle('fall','',0)==='wide','flips and falls pick elevated and wide cameras');
+  assert(rp.replayChooseAngle('crash','barrier',8)==='side'&&rp.replayChooseAngle('crash','barrel',8)==='wide'&&rp.replayChooseAngle('crash','mover',8)==='elevated'&&rp.replayChooseAngle('crash','crate',8)==='close'&&rp.replayChooseAngle('crash','cone',8)==='close','crash types map to different camera angles');
+  const pool=new Set(['side','close','wide','elevated']);for(let k=0;k<12;k++){const a=new Function('replayClock',pure+';return replayChooseAngle("crash","unknown",'+k+');')(k);assert(pool.has(a),'unknown crash still picks a cinematic angle');}
+  const a0=rp.replayPoseAt(-1),am=rp.replayPoseAt(.25),a1=rp.replayPoseAt(5);
+  assert(a0.x===0&&a1.x===10,'replay frames clamp at both ends');
+  assert(Math.abs(am.x-2.5)<1e-9&&Math.abs(am.y-.5)<1e-9&&Math.abs(am.z+2)<1e-9&&Math.abs(am.spd-12)<1e-9,'recorded positions interpolate between frames');
+  const ql=Math.hypot(am.qx,am.qy,am.qz,am.qw);assert(Math.abs(ql-1)<1e-9&&am.qy>0,'replay rotation is interpolated and normalized');
+  assert(rp.replayRate(0)===.72&&rp.replayRate(.4)===.6&&rp.replayRate(.9)===.3,'replay slows down for the crash moment');
+  {const fall=new Function('replay','replayClock',pure+';return {replayRate};')({type:'fall'},0);assert(fall.replayRate(.75)===.6&&fall.replayRate(.9)===.3,'fall replays slow down for the drop');}
+  for(const t of ['id="replay"','id="replaySkip"','id="replayFill"','id="replayAngle"','id="replaySlow"','>Skip ▸<','CRASH REPLAY','SLOW MOTION','WIDE CINEMATIC','CLOSE-UP','ELEVATED'])assert(html.includes(t),'replay UI token '+t+' exists');
+  assert(html.includes("((!soft&&impact>5.5)||(soft&&impact>7.5)))replaySchedule('crash',hitKind,impact)"),'only significant impacts schedule a replay');
+  assert(html.includes('replayBuf.length<8')&&html.includes('replayNextAt=replayClock+3.2')&&html.includes("kind=(tnow.y<roadY(tnow.z)-6.5||tnow.y<deathY)?'fall':'flip'"),'replays need enough recorded frames, have a cooldown and cover flips and falls');
+  assert(html.includes('if(replay.active){acc=0;break}step(1/60);acc-=1/60}'),'physics steps pause during replay');
+  assert(html.includes('if(pend){replayReturn=0;reset();wipe()}')&&html.includes('replayReturn=.9')&&html.includes('replay.pendingReset=replay.type===\'flip\'||replay.type===\'fall\''),'only flip/fall replays defer the auto-reset; other crashes return to the same pose smoothly');
+  assert(html.includes("if(replay.active&&typeof replayUpdateView==='function'){replayUpdateView(dt,now)}"),'replay camera takes over the view without touching the physics body');
+  assert(html.includes("if(typeof replay!=='undefined'&&replay.active){if(b.id==='replaySkip'){e.preventDefault();skipReplay()}")&&html.includes("if(e.code==='Escape'||e.code==='Space'||e.code==='Enter'){e.preventDefault();replayEnd(true)}"),'SKIP button and Space/Esc skip immediately');
+  assert(html.includes('replayRecord(dt);replayTick(dt)')&&html.includes('replayBuf.push({t:replayClock,x:p.x,y:p.y,z:p.z,qx:q.x,qy:q.y,qz:q.z,qw:q.w,spd:'),'replay records actual gameplay poses at 30 Hz');
+  console.log('Crash replay checks passed'); }

@@ -85,7 +85,6 @@ section{position:fixed;inset:0;z-index:5;overflow:auto;overscroll-behavior:conta
 .old-list button:hover:not(:disabled){transform:translateY(-2px);background:linear-gradient(180deg,#355ca8,#1d376a)}
 .old-list button:disabled{opacity:.5;cursor:not-allowed;filter:grayscale(.5)}
 #scores{white-space:pre-line;text-align:center;margin:0;color:var(--muted);font-size:13.5px}
-#bank{text-align:center;margin:0;color:var(--muted);font-size:14px}
 /* help line */
 #help{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:8;max-width:min(760px,92vw);padding:8px 14px;border-radius:14px;background:rgba(6,14,32,.74);border:1px solid var(--line);font:700 11.5px/1.35 var(--body);color:#b9c9e8;text-align:center;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);pointer-events:none}
 #help.error{display:block!important;background:#5a1414;color:#ffd9d9;font-size:15px;z-index:99;animation:none!important;opacity:1!important;visibility:visible!important}
@@ -205,6 +204,77 @@ body[data-mode="play"] #help{animation:helpFade 9s ease forwards}
 @media (max-width:860px){#menu{background:linear-gradient(180deg,rgba(5,11,28,.72) 0%,rgba(5,12,30,.8) 44%,rgba(4,10,24,.86) 100%)}.menu-main{align-items:flex-start;padding-top:2.5vh}.hero{gap:16px}.logo-chaos{margin-left:clamp(26px,8vw,56px)}}
 @media (max-width:560px){.menu-row .btn{font-size:12.5px;padding:11px 8px;gap:7px;min-width:0}.menu-row .btn svg{width:17px;height:17px}.btn-play{width:100%;min-width:0;padding:12px 18px 12px 14px}.menu-btns{width:100%;align-items:stretch}.brand-chip{font-size:10px;padding:6px 10px 6px 6px}.coin-panel{padding:6px 13px 6px 7px;gap:8px}.coin-panel b{font-size:21px}.coin-ico{width:30px;height:30px}.foot-chip{padding:6px 9px;font-size:10px}.logo-stripe{letter-spacing:.12em}}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+/* garage */
+#garage{display:flex;flex-direction:column;gap:14px;padding:clamp(14px,2.4vw,28px) clamp(16px,3vw,40px);overflow:hidden;background:linear-gradient(90deg,rgba(5,11,28,.9) 0%,rgba(6,14,34,.72) 26%,rgba(7,17,40,.22) 48%,rgba(7,17,40,0) 64%),linear-gradient(0deg,rgba(4,9,22,.72) 0%,rgba(4,9,22,0) 26%);animation:screenIn .3s ease both}
+.garage-top{display:flex;align-items:center;justify-content:space-between;gap:14px;position:relative;z-index:2}
+.garage-head-l{display:flex;align-items:center;gap:14px;min-width:0}
+.garage-title h2{font-size:clamp(30px,3.4vw,42px)}
+.garage-title p{margin:4px 0 0;font:800 10.5px/1.2 var(--body);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.garage-panel{position:relative;z-index:2;width:min(404px,36vw);flex:0 1 auto;max-height:calc(100dvh - 118px);display:flex;flex-direction:column;gap:12px;padding:14px;border-radius:24px;overflow:hidden;animation:riseIn .35s .05s ease both}
+.tabs{display:flex;gap:6px;padding:5px;border-radius:16px;background:rgba(4,10,24,.6);border:1px solid var(--line);flex:0 0 auto}
+.tab{flex:1;padding:10px 12px;border:0;border-radius:12px;background:transparent;color:#a9bce0;font:800 13px/1 var(--body);letter-spacing:.1em;text-transform:uppercase;cursor:pointer;transition:background .18s,color .18s,transform .15s,box-shadow .18s}
+.tab:hover{color:#fff}
+.tab.active{background:linear-gradient(180deg,#ffe15a,#ff9a1f);color:#2a1500;box-shadow:0 3px 0 #a64600,0 6px 14px rgba(0,0,0,.3)}
+.tab:active{transform:scale(.97)}
+.tab-body{display:flex;flex-direction:column;gap:10px;overflow:auto;padding:2px 2px 4px;min-height:0}
+.garage-sub{font:800 10px/1 var(--body);letter-spacing:.2em;text-transform:uppercase;color:#9fb3d9;margin-top:2px}
+.item-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.item-card{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 6px 9px;border-radius:16px;border:1px solid var(--line);background:linear-gradient(180deg,rgba(30,54,102,.72),rgba(10,22,48,.86));color:#fff;cursor:pointer;font:800 11px/1.15 var(--body);text-align:center;transition:transform .16s cubic-bezier(.2,.9,.3,1.3),border-color .16s,box-shadow .16s,background .16s;overflow:hidden}
+.item-card:hover:not(:disabled),.item-card:focus-visible{transform:translateY(-3px);border-color:rgba(255,201,40,.55);box-shadow:0 10px 20px rgba(0,0,0,.35)}
+.item-card:active:not(:disabled){transform:translateY(1px) scale(.97)}
+.item-card.active{border-color:var(--yellow);background:linear-gradient(180deg,rgba(64,86,120,.8),rgba(20,34,64,.9));box-shadow:0 0 0 1px rgba(255,201,40,.5),0 8px 18px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.2)}
+.item-card.locked .swatch{filter:saturate(.65) brightness(.8)}
+.item-card.cant{opacity:.62}
+.item-card .swatch{width:40px;height:40px;border-radius:50%;border:3px solid rgba(255,255,255,.35);box-shadow:0 4px 10px rgba(0,0,0,.4),inset 0 -6px 10px rgba(0,0,0,.25),inset 0 4px 6px rgba(255,255,255,.35);background:var(--sw,#aeb4c2)}
+.item-card .nm{font-weight:800;letter-spacing:.02em;line-height:1.15}
+.item-card .tag{font:800 9.5px/1 var(--body);letter-spacing:.1em;text-transform:uppercase;color:#ffd76a}
+.item-card.active .tag{color:var(--green)}
+.item-card .tag.use{color:#cfe0ff;opacity:.85}
+.item-card.bought{animation:cardBought .55s cubic-bezier(.2,1.5,.3,1)}
+@keyframes cardBought{0%{transform:scale(1)}35%{transform:scale(1.08);box-shadow:0 0 0 3px rgba(255,201,40,.8),0 0 28px rgba(255,170,40,.7)}100%{transform:scale(1)}}
+.item-card .badge{position:absolute;top:5px;right:5px;width:16px;height:16px;border-radius:50%;background:var(--green);color:#06301a;display:grid;place-items:center;font:900 10px/1 var(--body)}
+.up-list{display:flex;flex-direction:column;gap:9px}
+.up-card{position:relative;display:flex;flex-direction:column;gap:8px;padding:11px 12px 12px;border-radius:18px;border:1px solid var(--line);background:linear-gradient(180deg,rgba(30,54,102,.72),rgba(10,22,48,.86));color:#fff;cursor:pointer;text-align:left;font-family:var(--body);transition:transform .16s,border-color .16s,box-shadow .16s;overflow:hidden}
+.up-card:hover:not(:disabled),.up-card:focus-visible{transform:translateY(-2px);border-color:rgba(255,201,40,.55);box-shadow:0 10px 20px rgba(0,0,0,.35)}
+.up-card:active:not(:disabled){transform:translateY(1px) scale(.985)}
+.up-card:disabled{cursor:not-allowed;opacity:.85}
+.up-card.cant{opacity:.72}
+.up-card.maxed{border-color:rgba(69,224,138,.4)}
+.up-card.bought{animation:cardBought .55s cubic-bezier(.2,1.5,.3,1)}
+.up-head{display:flex;align-items:center;gap:9px}
+.up-ico{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:linear-gradient(180deg,#ffd23e,#ff8a1f);color:#3a1c00;box-shadow:0 3px 0 #a64600;flex:0 0 auto}
+.up-ico svg{width:18px;height:18px}
+.up-name{font:400 19px/1 var(--disp);letter-spacing:.03em}
+.up-lv{margin-left:auto;font:800 10.5px/1 var(--body);letter-spacing:.12em;color:#ffd76a;text-transform:uppercase}
+.up-desc{font:700 11.5px/1.3 var(--body);color:#b9c9e8}
+.up-bar{position:relative;height:12px;border-radius:999px;background:rgba(4,10,24,.75);border:1px solid rgba(255,255,255,.1);overflow:hidden;box-shadow:inset 0 2px 4px rgba(0,0,0,.5)}
+.up-fill{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:999px;background:linear-gradient(90deg,#ffc928,#ff8a1f);box-shadow:0 0 10px rgba(255,150,30,.55);transition:width .35s cubic-bezier(.2,.9,.3,1)}
+.up-next{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:999px;background:repeating-linear-gradient(115deg,rgba(255,255,255,.6) 0 6px,rgba(255,255,255,.22) 6px 12px);opacity:0;transition:width .25s ease,opacity .2s}
+.up-card:hover:not(:disabled) .up-next,.up-card:focus-visible .up-next{opacity:.85}
+.up-foot{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.up-preview{font:800 10px/1 var(--body);letter-spacing:.08em;text-transform:uppercase;color:#9fb3d9}
+.up-card:hover:not(:disabled) .up-preview,.up-card:focus-visible .up-preview{color:var(--yellow)}
+.up-cost{display:inline-flex;align-items:center;gap:5px;padding:5px 10px 5px 6px;border-radius:999px;background:rgba(4,10,24,.6);border:1px solid rgba(255,201,40,.35);font:800 11.5px/1 var(--body);color:#ffe08a}
+.up-cost .coin-ico{width:16px;height:16px;border-width:2px;box-shadow:0 1px 0 #8a5300}
+.up-cost .coin-ico::after{inset:2px;border-width:1.5px}
+.up-card.maxed .up-cost{border-color:rgba(69,224,138,.45);color:var(--green)}
+.garage-note{padding:8px 12px;border-radius:12px;background:rgba(8,18,42,.85);border:1px solid rgba(255,201,40,.45);font:800 11.5px/1.25 var(--body);color:#ffe08a;text-align:center;flex:0 0 auto}
+.garage-note.bad{border-color:rgba(255,82,82,.6);color:#ffc2c2}
+.garage-note.show{animation:notePop .3s ease both}
+@keyframes notePop{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+.garage-hint{position:absolute;right:clamp(16px,3vw,40px);bottom:clamp(14px,2.4vw,26px);z-index:2;display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;background:rgba(8,18,42,.6);border:1px solid var(--line);font:800 10.5px/1 var(--body);letter-spacing:.12em;text-transform:uppercase;color:#cfe0ff;pointer-events:none}
+.garage-hint svg{width:15px;height:15px;color:var(--yellow)}
+@media (max-width:860px){
+  #garage{padding:12px 12px 12px;gap:8px;background:linear-gradient(180deg,rgba(5,11,28,.84) 0%,rgba(6,14,34,.5) 24%,rgba(7,17,40,.06) 44%,rgba(4,9,22,.86) 70%)}
+  .garage-top{gap:8px}
+  .garage-title p{display:none}
+  .garage-title h2{font-size:28px}
+  .garage-head-l{gap:10px}
+  .garage-panel{width:100%;max-height:48dvh;margin-top:auto;padding:10px;border-radius:20px;gap:9px}
+  .garage-hint{display:none}
+  .item-card{padding:8px 4px}
+  .up-card{padding:9px 10px}
+}
 /* @@MORE@@ */
 </style>
 <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet"></head><body>
@@ -302,12 +372,31 @@ body[data-mode="play"] #help{animation:helpFade 9s ease forwards}
     <p id="scores"></p>
   </div>
 </section>
-<section id="garage" class="screen" hidden>
-  <div class="screen-card glass">
-    <div class="screen-head"><button class="icon-btn" data-go="menu" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><h2>Garage</h2><span class="sp"></span></div>
-    <p id="bank"></p>
-    <div id="shop" class="old-list"></div>
+<section id="garage" hidden>
+  <header class="garage-top">
+    <div class="garage-head-l">
+      <button class="icon-btn" data-go="menu" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <div class="garage-title"><h2>Garage</h2><p>Drag the cart to inspect it</p></div>
+    </div>
+    <div class="coin-panel" title="Your coins"><span class="coin-ico"></span><div><small>COINS</small><b id="bank">0</b></div></div>
+  </header>
+  <div class="garage-panel glass">
+    <div class="tabs" role="tablist">
+      <button class="tab active" data-tab="style" role="tab" aria-selected="true">Style</button>
+      <button class="tab" data-tab="upgrades" role="tab" aria-selected="false">Upgrades</button>
+    </div>
+    <div id="tabStyle" class="tab-body">
+      <div class="garage-sub">Cart paint</div>
+      <div id="paintList" class="item-grid"></div>
+      <div class="garage-sub">Rider</div>
+      <div id="charList" class="item-grid"></div>
+    </div>
+    <div id="tabUpgrades" class="tab-body" hidden>
+      <div id="upgradeList" class="up-list"></div>
+    </div>
+    <div id="garageNote" class="garage-note" hidden></div>
   </div>
+  <div class="garage-hint"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 1 2.3 5.6M4 20v-5h5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Drag to rotate · Double-click to reset</div>
 </section>
 <section id="settings" class="screen" hidden>
   <div class="screen-card glass" style="max-width:640px">
@@ -1031,7 +1120,7 @@ function reset(){
   for(const mv of movers){const off=mv.off+mv.amp*Math.sin(mv.phase),x=mv.x0+mv.rx*off,z=mv.z0+mv.rz*off;mv.b.setTranslation({x,y:mv.y,z},true);if(mv.g){mv.g.position.set(x,mv.y,z);mv.g.quaternion.copy(mv.b.rotation())}}
   for(const pl of planks){pl.state=0;pl.timer=0;pl.b.setBodyType(RAPIER.RigidBodyType.KinematicPositionBased,true);pl.b.setTranslation(pl.home,true);pl.b.setRotation(pl.q,true);pl.b.setLinvel({x:0,y:0,z:0},true);pl.b.setAngvel({x:0,y:0,z:0},true);pl.g.position.copy(pl.home);pl.g.quaternion.copy(pl.q)}
 }
-const save={coins:0,speed:0,grip:0,color:'steel',char:'red',owned:['steel','red'],times:{}};
+const save={coins:0,speed:0,grip:0,stab:0,color:'steel',char:'red',owned:['steel','red'],times:{}};
 try{Object.assign(save,JSON.parse(localStorage.getItem('cc-save')))}catch{}
 if(Array.isArray(save.times)) save.times={sky:save.times}; // saves from before Stage 8 only had one level
 const persist=()=>{try{localStorage.setItem('cc-save',JSON.stringify(save))}catch{}};
@@ -1120,6 +1209,7 @@ function show(next){
   if(next==='play'){if(done&&finishShown)$('finish').hidden=false;else if(done)showFinish();else $('finish').hidden=true}
   else $('finish').hidden=true;
   if(next==='paused')$('pauseSub').textContent=L.name;
+  if(next!=='garage')$('garageNote').hidden=true;else showIdle=0;
   document.body.dataset.mode=next;
   if(next==='menu'||next==='levels'||next==='garage'||next==='settings')render();
   document.activeElement?.blur?.();
@@ -1133,8 +1223,31 @@ function bumpCoins(){
 }
 addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b||b.disabled)return;
+  const tab=b.dataset.tab;
+  if(tab){uiSound('click');for(const t of document.querySelectorAll('#garage .tab')){const on=t.dataset.tab===tab;t.classList.toggle('active',on);t.setAttribute('aria-selected',on?'true':'false')}$('tabStyle').hidden=tab!=='style';$('tabUpgrades').hidden=tab!=='upgrades';return}
   const id=b.dataset.buy;
-  if(id){buy(save,id);persist();render();uiSound('click');$('shop').querySelector('[data-buy="'+id+'"]')?.focus();return}
+  if(id){
+    const isUp=id in UPGRADES,already=!isUp&&(save.color===id||save.char===id);
+    if(already){uiSound('click');return}
+    const wasOwned=save.owned.includes(id),prevLv=save[id]||0;
+    buy(save,id);
+    const bought=isUp?(save[id]||0)>prevLv:(!wasOwned&&save.owned.includes(id));
+    const equipped=isUp?bought:(save.color===id||save.char===id);
+    if(bought||equipped){
+      persist();render();applyLook();paintShow();
+      if(isUp){uiSound('buy');bumpCoins();garageNote(UPGRADES[id]+' upgraded to level '+save[id]+'!')}
+      else if(bought){uiSound('buy');bumpCoins();garageNote(ITEMS[id].name+' unlocked and equipped!')}
+      else{uiSound('click');garageNote(ITEMS[id].name+' equipped')}
+      const nb=document.querySelector('#garage [data-buy="'+id+'"]');
+      if(nb){nb.classList.add('bought');try{nb.focus({preventScroll:true})}catch{}setTimeout(()=>nb.classList.remove('bought'),600)}
+    }else{
+      uiSound('error');
+      const need=isUp?20*((save[id]||0)+1)-save.coins:ITEMS[id].cost-save.coins;
+      garageNote('Need '+need+' more coin'+(need===1?'':'s')+' for '+(UPGRADES[id]||ITEMS[id].name)+'.',true);
+      const nb=document.querySelector('#garage [data-buy="'+id+'"]');if(nb){nb.classList.remove('cant');void nb.offsetWidth;nb.classList.add('cant')}
+    }
+    return;
+  }
   const lv=b.dataset.level;
   if(lv!==undefined){uiSound('click');startLevel(+lv);show('play');say(L.name);return}
   if(b.id==='finRetry'){uiSound('click');restart();say(L.name);return}
@@ -1156,27 +1269,53 @@ addEventListener('pointerout',e=>{const b=e.target.closest('button');if(b&&b===l
 //SHOP
 const ITEMS={steel:{name:'Steel cart',cost:0,cart:'#aeb4c2'},blue:{name:'Blue cart',cost:30,cart:'#3d9bf0'},gold:{name:'Gold cart',cost:60,cart:'#ffc928'},
   red:{name:'Red hoodie',cost:0,kid:['#e5322d','#c4231f','#5a3320']},racer:{name:'Blue racer',cost:50,kid:['#2f6fe0','#2458b8','#23232b']},forest:{name:'Forest kid',cost:50,kid:['#3fae5a','#2f8a46','#e0b04a']}};
-const UPGRADES={speed:'Speed',grip:'Handling'};
+const UPGRADES={speed:'Speed',grip:'Handling',stab:'Stability'};
 function buy(save,id){
-  if(id in UPGRADES){const cost=20*(save[id]+1);if(save[id]<3&&save.coins>=cost){save.coins-=cost;save[id]++}return}
-  const item=ITEMS[id];
+  if(id in UPGRADES){const l=save[id]||0,cost=20*(l+1);if(l<3&&save.coins>=cost){save.coins-=cost;save[id]=l+1}return}
+  const item=ITEMS[id];if(!item)return;
   if(!save.owned.includes(id)){if(save.coins<item.cost)return;save.coins-=item.cost;save.owned.push(id)}
   save[item.cart?'color':'char']=id;
 }
 //END SHOP
 function applyLook(){
-  const k=ITEMS[save.char].kid;
-  for(const [group,map] of [[model,{'#aeb4c2':ITEMS[save.color].cart}],[wheelRoot,{'#aeb4c2':ITEMS[save.color].cart}],[rider,{'#e5322d':k[0],'#c4231f':k[1],'#5a3320':k[2]}]])
+  const k=(ITEMS[save.char]||ITEMS.red).kid,cc=(ITEMS[save.color]||ITEMS.steel).cart;
+  for(const [group,map] of [[model,{'#aeb4c2':cc}],[wheelRoot,{'#aeb4c2':cc}],[rider,{'#e5322d':k[0],'#c4231f':k[1],'#5a3320':k[2]}]])
     group.traverse(o=>{const c=o.isMesh&&map[o.material.name.slice(2,9)];if(c)o.material.color.set(c)});
 }
-function render(){
-  $('bank').textContent='You have '+save.coins+' coins. Finish a run to bank more.';
-  $('shop').innerHTML=[...Object.keys(UPGRADES),...Object.keys(ITEMS)].map(id=>{
-    let text,off;
-    if(id in UPGRADES){const l=save[id];text=UPGRADES[id]+' '+l+'/3'+(l<3?': '+20*(l+1)+' coins':'');off=l>=3||save.coins<20*(l+1)}
-    else{const it=ITEMS[id],has=save.owned.includes(id);text=it.name+': '+(save.color===id||save.char===id?'in use':has?'use':it.cost+' coins');off=!has&&save.coins<it.cost}
-    return '<button data-buy="'+id+'"'+(off?' disabled':'')+'>'+text+'</button>';
+let noteTimer;
+function garageNote(t,bad){
+  const el=$('garageNote');if(!el)return;el.textContent=t;el.hidden=false;el.classList.toggle('bad',!!bad);
+  el.classList.remove('show');void el.offsetWidth;el.classList.add('show');
+  clearTimeout(noteTimer);noteTimer=setTimeout(()=>{el.hidden=true},2200);
+}
+const UP_META={
+  speed:{ico:'<path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z" fill="currentColor"/>',desc:'+8% top speed per level',eff:l=>'+'+Math.round(l*8)+'% top speed'},
+  grip:{ico:'<path d="M12 3a9 9 0 1 0 9 9M12 7v5l3 2" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',desc:'+10% steering response per level',eff:l=>'+'+Math.round(l*10)+'% handling'},
+  stab:{ico:'<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><path d="M8.5 12l2.5 2.5 4.5-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',desc:'+14% roll stability per level',eff:l=>'+'+Math.round(l*14)+'% stability'}
+};
+function renderGarage(){
+  const card=id=>{
+    const it=ITEMS[id],isCart=!!it.cart,cur=isCart?save.color:save.char,has=save.owned.includes(id),active=cur===id,cost=it.cost;
+    const sw=isCart?it.cart:it.kid[0],tag=active?'Equipped':has?'Equip':cost+' coins';
+    const cls='item-card'+(active?' active':'')+(!has?' locked':'')+(!has&&save.coins<cost?' cant':'');
+    return '<button class="'+cls+'" data-buy="'+id+'" title="'+it.name+'">'+(active?'<span class="badge">✓</span>':'')+'<span class="swatch" style="--sw:'+sw+'"></span><span class="nm">'+it.name+'</span><span class="tag'+(has&&!active?' use':'')+'">'+tag+'</span></button>';
+  };
+  $('paintList').innerHTML=Object.keys(ITEMS).filter(id=>ITEMS[id].cart).map(card).join('');
+  $('charList').innerHTML=Object.keys(ITEMS).filter(id=>ITEMS[id].kid).map(card).join('');
+  $('upgradeList').innerHTML=Object.keys(UPGRADES).map(id=>{
+    const l=save[id]||0,max=l>=3,cost=20*(l+1),cant=!max&&save.coins<cost,u=UP_META[id];
+    const cur=Math.round(l/3*100),nxt=max?cur:Math.round((l+1)/3*100);
+    const prev=max?'Fully upgraded':(l>0?u.eff(l)+' → '+u.eff(l+1):'Next: '+u.eff(1));
+    return '<button class="up-card'+(max?' maxed':'')+(cant?' cant':'')+'" data-buy="'+id+'"'+(max?' disabled':'')+'>'+
+      '<div class="up-head"><span class="up-ico"><svg viewBox="0 0 24 24" aria-hidden="true">'+u.ico+'</svg></span><span class="up-name">'+UPGRADES[id]+'</span><span class="up-lv">'+(max?'Max level':'Level '+l+' / 3')+'</span></div>'+
+      '<div class="up-desc">'+u.desc+'</div>'+
+      '<div class="up-bar"><div class="up-next" style="width:'+nxt+'%"></div><div class="up-fill" style="width:'+cur+'%"></div></div>'+
+      '<div class="up-foot"><span class="up-preview">'+prev+'</span>'+(max?'<span class="up-cost">MAX</span>':'<span class="up-cost"><span class="coin-ico"></span>'+cost+'</span>')+'</div></button>';
   }).join('');
+}
+function render(){
+  $('bank').textContent=save.coins;
+  renderGarage();
   $('levelList').innerHTML=LEVELS.map((l,i)=>'<button data-level="'+i+'"'+(open(i)?'':' disabled')+'>'+(i+1)+'. '+l.name+(open(i)?'':' (finish the level before)')+'</button>').join('');
   $('scores').textContent=LEVELS.map(l=>l.name+': '+((save.times[l.id]||[]).map(clock).join(', ')||'no time yet')).join('\n');
   $('menuCoins').textContent=save.coins;
@@ -1212,6 +1351,21 @@ const showCart=new THREE.Group();showCart.position.y=.06;showStage.add(showCart)
 const showWheels=[],showCoins=new THREE.Group();showStage.add(showCoins);
 const showClouds=[];
 let showYaw=.55,showPaintId='',showDragging=false,showDragVel=0,showIdle=0,showReady=false;
+{
+  const g=$('garage');let dragId=null,lastX=0;
+  g.addEventListener('pointerdown',e=>{
+    if(mode!=='garage'||e.target.closest('button,.garage-panel,.garage-top'))return;
+    dragId=e.pointerId;lastX=e.clientX;showDragging=true;showDragVel=0;showIdle=0;
+    try{g.setPointerCapture(dragId)}catch{}
+  });
+  g.addEventListener('pointermove',e=>{
+    if(dragId===null||e.pointerId!==dragId)return;
+    const dx=e.clientX-lastX;lastX=e.clientX;showYaw+=dx*0.011;showDragVel=Math.max(-6,Math.min(6,dx*0.011*60));showIdle=0;
+  });
+  const end=e=>{if(dragId===null||e.pointerId!==dragId)return;dragId=null;showDragging=false;showIdle=0};
+  g.addEventListener('pointerup',end);g.addEventListener('pointercancel',end);
+  g.addEventListener('dblclick',e=>{if(e.target.closest('button,.garage-panel,.garage-top'))return;showYaw=.55;showDragVel=0});
+}
 const showPointer={x:0,y:0};
 addEventListener('pointermove',e=>{showPointer.x=(e.clientX/innerWidth-.5)*2;showPointer.y=-(e.clientY/innerHeight-.5)*2});
 function paintShow(){
@@ -1235,11 +1389,12 @@ Promise.all([modelFor('cart'),modelFor('character'),modelFor('wheel')]).then(([c
 modelFor('coin').then(m=>{if(!m)return;for(let i=0;i<7;i++){const c=m.clone(true);c.traverse(o=>{if(o.isMesh)o.castShadow=true});showCoins.add(c)}});
 modelFor('cloud').then(m=>{if(!m)return;[[5.4,1.4,-15,1.05],[-5.8,.4,-17,1.25],[1.4,3.4,-21,.95]].forEach(([x,y,z,s],i)=>{const c=m.clone(true);c.position.set(x,y,z);c.scale.setScalar(s);c.traverse(o=>{if(o.isMesh){o.material=o.material.clone();o.material.color.set('#ffd3bd')}});c.userData={x,y,z,ph:i*1.7};showStage.add(c);showClouds.push(c)})});
 const _showCamTarget=new THREE.Vector3(),_showLook=new THREE.Vector3();
-let showOff=2.4,showCamZ=9,showCamY=2.1;
+let showOff=2.4,showOffY=0,showCamZ=9,showCamY=2.1;
 function updateShowcase(dt,now){
   const t=now/1000;
+  showCoins.visible=mode!=='garage';
   if(mode==='garage'){
-    if(showDragging){showYaw+=showDragVel*dt;showDragVel*=Math.exp(-6*dt);showIdle=0}
+    if(showDragging){showIdle=0}
     else{showIdle+=dt;showYaw+=dt*(showIdle>2.2?.28:0)+showDragVel*dt;showDragVel*=Math.exp(-3.5*dt)}
   }else showYaw+=dt*(mode==='menu'?.32:.16);
   showCart.rotation.y=showYaw;
@@ -1250,10 +1405,10 @@ function updateShowcase(dt,now){
   showCoins.children.forEach((c,i)=>{const a=i/n*Math.PI*2+t*.32;c.position.set(Math.cos(a)*2.35,1.15+(i%2)*.35+Math.sin(t*1.4+i*1.9)*.16,Math.sin(a)*2.35);c.rotation.y=t*2.2+i;c.scale.setScalar(.6)});
   for(const c of showClouds){c.position.x=c.userData.x+Math.sin(t*.16+c.userData.ph)*.5;c.position.y=c.userData.y+Math.cos(t*.2+c.userData.ph)*.14}
   const narrow=innerWidth<860;
-  const cfg=mode==='garage'?{off:0,z:6.2,y:1.72}:mode==='menu'?{off:narrow?.55:2.35,z:narrow?10.2:8.6,y:2.05}:{off:.4,z:9.6,y:2.15};
+  const cfg=mode==='garage'?{off:narrow?0:1.25,y:narrow?1.55:0,z:narrow?10.6:6.4,cy:narrow?2.2:1.72}:mode==='menu'?{off:narrow?.55:2.35,y:0,z:narrow?10.2:8.6,cy:2.05}:{off:.4,y:0,z:9.6,cy:2.15};
   const k=1-Math.exp(-4.5*dt);
-  showOff+=(cfg.off-showOff)*k;showCamZ+=(cfg.z-showCamZ)*k;showCamY+=(cfg.y-showCamY)*k;
-  showRoot.position.x=showOff;
+  showOff+=(cfg.off-showOff)*k;showOffY+=(cfg.y-showOffY)*k;showCamZ+=(cfg.z-showCamZ)*k;showCamY+=(cfg.cy-showCamY)*k;
+  showRoot.position.x=showOff;showRoot.position.y=showOffY;
   _showCamTarget.set(showPointer.x*.3,showCamY+showPointer.y*.1,showCamZ);
   showCam.position.lerp(_showCamTarget,1-Math.exp(-5*dt));
   _showLook.set(showPointer.x*.12,1.0,0);showCam.lookAt(_showLook);

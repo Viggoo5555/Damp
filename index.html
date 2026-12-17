@@ -94,6 +94,8 @@ body[data-mode="play"] #help{animation:helpFade 9s ease forwards}
 #wipe{position:fixed;inset:0;z-index:30;pointer-events:none;opacity:0;background:radial-gradient(circle at 50% 58%,#fff1c9 0%,#ffb02e 15%,#16336b 32%,#081430 68%)}
 #wipe.go{animation:wipeIn .62s cubic-bezier(.5,0,.3,1) both}
 @keyframes wipeIn{0%{opacity:1;clip-path:circle(0% at 50% 58%)}42%{opacity:1;clip-path:circle(85% at 50% 58%)}56%{opacity:1;clip-path:circle(85% at 50% 58%)}100%{opacity:0;clip-path:circle(150% at 50% 58%)}}
+#perfHud{position:fixed;left:10px;bottom:10px;z-index:70;padding:9px 12px;border-radius:10px;background:rgba(4,9,22,.88);border:1px solid rgba(255,255,255,.18);color:#d8f6ff;font:600 11px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre;pointer-events:none;letter-spacing:.02em;box-shadow:0 8px 22px rgba(0,0,0,.4)}
+#perfHud b{color:#ffc928;font-weight:800}
 #hudRoot{position:fixed;inset:0;z-index:4;pointer-events:none;font-family:var(--body)}
 #hudRoot button{pointer-events:auto}
 .hud-pill{background:linear-gradient(180deg,rgba(22,42,82,.82),rgba(8,19,44,.86));border:1px solid var(--line);box-shadow:0 10px 24px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.12);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-radius:18px}
@@ -485,6 +487,7 @@ body[data-mode="play"] #help{animation:helpFade 9s ease forwards}
 <div id="help">Loading…</div>
 <div id="fx" aria-hidden="true"></div>
 <div id="wipe" aria-hidden="true"></div>
+<div id="perfHud" hidden aria-hidden="true"></div>
 <div id="toasts" aria-live="polite" aria-atomic="false"></div>
 <div id="hudRoot" hidden>
   <div id="coins" class="hud-pill" title="Coins collected"><span class="coin-ico"></span><span class="coin-num"><b id="coinNow">0</b><small>/<span id="coinMax">0</span></small></span><span id="coinPop" class="coin-pop" aria-hidden="true">+1</span></div>
@@ -683,7 +686,7 @@ body[data-mode="play"] #help{animation:helpFade 9s ease forwards}
         <div class="set-group">
           <div class="set-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v12H4zM8 10h8M8 14h5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Graphics</div>
           <div class="seg" id="setQuality" role="radiogroup" aria-label="Graphics quality">
-            <button data-q="0" role="radio" aria-checked="false">Low</button><button data-q="1" role="radio" aria-checked="true">Medium</button><button data-q="2" role="radio" aria-checked="false">High</button>
+            <button data-q="0" role="radio" aria-checked="false">Low</button><button data-q="1" role="radio" aria-checked="true">Medium</button><button data-q="2" role="radio" aria-checked="false">High</button><button data-q="3" role="radio" aria-checked="false">Ultra</button>
           </div>
           <p class="set-hint" id="qualityHint">Balanced resolution and shadows.</p>
         </div>
@@ -808,6 +811,33 @@ const scene=new THREE.Scene();scene.background=new THREE.Color('#4aa8f5');scene.
 const camera=new THREE.PerspectiveCamera(65,1,0.1,400);
 const resize=()=>{renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()};
 addEventListener('resize',resize);resize();
+// ---------- performance monitor (developer overlay, F3) ----------
+const perf={fps:0,ms:0,draws:0,tris:0,visible:0,culled:0,bodies:0,sections:0,sectionsTotal:0,sectionTxt:'-',fpsAcc:0,fpsN:0,lastNow:0,hudT:0,lastHud:''};
+// graphics profiles: view distance, shadow size, LOD range, particle and decoration density
+const QUALITY_NAMES=['Low','Medium','High','Ultra'];
+const QUALITY_PROFILES=[
+  {pixel:1,   shadowSize:0,    distMul:.55, lodMul:.55, particles:.45, decor:.45, grass:.28},
+  {pixel:1.5, shadowSize:1024, distMul:.78, lodMul:.78, particles:.7,  decor:.72, grass:.62},
+  {pixel:2,   shadowSize:2048, distMul:1,   lodMul:1,   particles:1,   decor:1,   grass:1},
+  {pixel:2,   shadowSize:4096, distMul:1.35,lodMul:1.35,particles:1.25,decor:1.25,grass:1.25},
+];
+let qualityIdx=1;
+const qProfile=()=>QUALITY_PROFILES[Math.max(0,Math.min(3,qualityIdx))];
+function perfTick(now){
+  if(perf.lastNow){const d=now-perf.lastNow;if(d>0&&d<2000){perf.fpsAcc+=d;perf.fpsN++;if(perf.fpsAcc>=350){perf.fps=perf.fpsN/(perf.fpsAcc/1000);perf.ms=perf.fpsAcc/perf.fpsN;perf.fpsAcc=0;perf.fpsN=0}}}
+  perf.lastNow=now;
+}
+function perfUpdateHud(now,force){
+  const el=$('perfHud');if(!el)return;
+  const nowMs=performance.now();
+  if(!force&&nowMs-(perf.hudT||0)<220)return;perf.hudT=nowMs;
+  if(world&&world.bodies){let n=0;world.bodies.forEach(b=>{if(!b.isEnabled||b.isEnabled())n++});perf.bodies=n}
+  if(el.hidden){perf.lastHud='';return}
+  const q=Math.max(0,Math.min(3,opts.quality|0));
+  const txt='FPS <b>'+perf.fps.toFixed(0).padStart(3)+'</b>   frame <b>'+perf.ms.toFixed(1)+' ms</b>\n'+'draw calls <b>'+perf.draws+'</b>   triangles <b>'+perf.tris.toLocaleString('en-US')+'</b>\n'+'visible objects <b>'+perf.visible+'</b>   culled objects <b>'+perf.culled+'</b>\n'+'physics bodies <b>'+perf.bodies+'</b>\n'+'sections <b>'+perf.sectionTxt+'</b>\n'+'quality <b>'+QUALITY_NAMES[Math.max(0,Math.min(3,qualityIdx))]+'</b>'
+  ;if(txt!==perf.lastHud){perf.lastHud=txt;el.innerHTML=txt}
+}
+function perfToggle(){const el=$('perfHud');if(!el)return;el.hidden=!el.hidden;perf.hudT=0;perf.lastHud='';if(!el.hidden)perfUpdateHud(0,true)}
 const hemi=new THREE.HemisphereLight('#dff1ff','#7a5a3a',1.5);scene.add(hemi);
 const sun=new THREE.DirectionalLight('#fff3d6',2.25);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-24;sun.shadow.camera.right=24;sun.shadow.camera.top=24;sun.shadow.camera.bottom=-24;sun.shadow.camera.near=1;sun.shadow.camera.far=95;sun.shadow.bias=-0.0006;sun.shadow.normalBias=0.03;scene.add(sun,sun.target);
 const fill=new THREE.DirectionalLight('#bfe2ff',0.5);scene.add(fill,fill.target);
@@ -1090,12 +1120,66 @@ const gltf=new GLTFLoader(),loader={load(file,done,_,fail){
   else gltf.load(file,done,undefined,fail);
 }};
 const SOFT=['tree','island','cloud','pine','snowisland','embertree','magmaisland','smokecloud','grass','coin'],modelCache={},rawCache={};
+// scenery visibility: every decorative prop gets a world-space bounding sphere for group frustum culling
+const sceneryProps=[];
+const GAMEPLAY_PROP_KINDS=new Set(['finish','flag','sign','boostpad','tunnel','barrier','cone','snowman','crate','snowcrate','sandcrate','embercrate','rampwood','ramp','bridgepost','coin','duck','barrel','snowball','lavaboulder','tumbleweed']);
+function sceneryCategory(kind){
+  if(kind==='grass')return 'grass';
+  if(['tree','bigtree','pine','pinegreen','snowpine','embertree','cactus'].includes(kind))return 'tree';
+  if(['rock','desertrock','frostrock','volcanorock','lavaboulder'].includes(kind))return 'rock';
+  if(['cloud','sandcloud','smokecloud','island','desertisland','snowisland','magmaisland'].includes(kind))return 'background';
+  if(['castle','tower','deserttower','frosttower','magmatower','waterfall','frozenwaterfall','lavafall','icepeak','volcano','desertarch','mesaruins','lavariver'].includes(kind))return 'large';
+  return 'small';
+}
+const _visFrustum=new THREE.Frustum(),_visProj=new THREE.Matrix4(),_visSphere=new THREE.Sphere();
+// base draw distances in metres, before the graphics profile multiplier
+const DIST_BASE={grass:52,small:82,rock:128,tree:168,background:245,large:330};
+const DIST_SHADOW_BASE=46;
+function finishPropBounds(g){
+  const info=g&&g.userData.cc;if(!info||!g.parent)return;
+  g.updateWorldMatrix(true,true);
+  const box=new THREE.Box3().setFromObject(g);if(box.isEmpty())return;
+  const s=box.getBoundingSphere(_visSphere);
+  info.bound={x:s.center.x,y:s.center.y,z:s.center.z,r:s.radius+1.5};
+  info.casters=[];g.traverse(o=>{if(o.isMesh&&o.castShadow)info.casters.push(o)});
+  info.castOn=true;info.on=true;
+}
+function updateSceneryVisibility(cam){
+  cam.updateMatrixWorld();
+  _visProj.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);_visFrustum.setFromProjectionMatrix(_visProj);
+  const prof=qProfile(),cx=cam.position.x,cy=cam.position.y,cz=cam.position.z,shadowR=DIST_SHADOW_BASE*prof.lodMul;
+  let vis=0,cul=0;
+  for(const g of sceneryProps){
+    const info=g.userData.cc;if(!info)continue;const b=info.bound;
+    if(!b){if(g.visible)vis++;continue}
+    _visSphere.center.set(b.x,b.y,b.z);_visSphere.radius=b.r;
+    let show=_visFrustum.intersectsSphere(_visSphere);
+    const dx=b.x-cx,dy=b.y-cy,dz=b.z-cz,dist=Math.sqrt(dx*dx+dy*dy+dz*dz);
+    if(show&&info.cat==='grass'&&prof.grass<1&&((info.rank*37+info.kind.length*13)%100)>=prof.grass*100)show=false;
+    if(show&&info.cat==='small'&&prof.decor<1&&((info.rank*53+7)%100)>=prof.decor*100)show=false;
+    if(show){
+      const edge=(DIST_BASE[info.cat]||DIST_BASE.small)*prof.distMul+b.r;
+      show=info.on?dist<=edge:dist<=edge*0.9;
+    }
+    info.on=show;
+    if(g.visible!==show)g.visible=show;
+    if(show){
+      const cast=dist<=shadowR+b.r*0.35;
+      if(info.castOn!==cast){info.castOn=cast;for(const m of info.casters)m.castShadow=cast}
+      vis++;
+    }else cul++;
+  }
+  perf.visible=vis;perf.culled=cul;
+}
 const modelFor=kind=>modelCache[kind]??=new Promise(ok=>loader.load(kind+'.glb',g=>{rawCache[kind]=g;g.scene.traverse(o=>o.castShadow=o.receiveShadow=!SOFT.includes(kind));ok(g.scene)},undefined,()=>ok(null)));
 const animFor=async kind=>{const m=await modelFor(kind);return m?rawCache[kind]:null};
 function prop(kind,x,y,z,w,h,d,c){
   const g=new THREE.Group();g.position.set(x,y,z);levelRoot.add(g);(props[kind]??=[]).push(g);
+  const gp=GAMEPLAY_PROP_KINDS.has(kind);
+  g.userData.cc={kind,cat:gp?'gameplay':sceneryCategory(kind),gameplay:gp,bound:null,rank:(props[kind].length-1)};
+  if(!gp)sceneryProps.push(g);
   if(w) box(w,h,d,c,0,0,0,g);
-  modelFor(kind).then(m=>{if(m){g.clear();g.add(m.clone())}});
+  modelFor(kind).then(m=>{if(m){g.clear();const c=m.clone(true);c.traverse(o=>{if(o.isMesh){o.frustumCulled=true}});g.add(c)}finishPropBounds(g)});
   return g;
 }
 const trackPose=z=>trackAt(TRK,z)||trackRef(TRK,z);
@@ -1130,7 +1214,7 @@ function ribbonGeo(S,segCheck,latL,latR,colorFn,yOff=0){
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.setIndex(idx);g.computeVertexNormals();return g;
 }
 function buildLevel(idx){
-  curLevel=idx;L=LEVELS[idx];T=L.theme;TRK=compileTrack(L);eggPos=null;musicStep=0;
+  curLevel=idx;L=LEVELS[idx];T=L.theme;TRK=compileTrack(L);eggPos=null;musicStep=0;sceneryProps.length=0;
   for(const f of flocks)scene.remove(f.g);flocks.length=0;
   if(levelRoot)scene.remove(levelRoot);
   world?.free();
@@ -1140,8 +1224,8 @@ function buildLevel(idx){
   scene.background=makeSky(T.sky,T.fog);scene.fog.color.set(T.fog);scene.fog.near=T.fogNear;scene.fog.far=T.fogFar;
   hemi.color.set(T.hemi[0]);hemi.groundColor.set(T.hemi[1]);sun.color.set(T.sun);
   fill.color.set(T.ember?'#ffb98a':'#bfe2ff');
-  weatherPts.visible=!!(T.snow||T.ember||T.desert)&&opts.quality>0;weatherPts.material.color.set(T.ember?'#ffb347':T.desert?'#ffe0a8':'#ffffff');weatherPts.material.size=T.ember?0.13:T.desert?0.1:0.24;
-  ashPts.visible=!!T.magma&&opts.quality>0;ashPts.material.size=T.magma?0.12:0.11;
+  weatherPts.material.color.set(T.ember?'#ffb347':T.desert?'#ffe0a8':'#ffffff');weatherPts.material.size=T.ember?0.13:T.desert?0.1:0.24;
+  ashPts.material.size=T.magma?0.12:0.11;
   deathY=TRK.minY-14;
   const C=hex=>new THREE.Color(hex);
   const WOOD=T.wood||['#c78b52','#b37640'],W1=C(WOOD[0]),W2=C(WOOD[1]),WD=C(T.woodDark||'#6b4226');
@@ -1448,6 +1532,7 @@ function buildLevel(idx){
   // rubber duck mascot tucked beside the finish straight
   {let at=null;const tz0=L.finishZ+27;for(let d=0;d<=18&&!at;d+=2)for(const zz of [tz0-d,tz0+d]){const c=trackAt(TRK,zz);if(c&&c.style!=='wood'&&c.w>=10.5&&zz>L.finishZ+13){at=trackAt(TRK,zz);break}}
    if(at){const side=idx%2?1:-1,off=side*(at.w/2-1.25),pos=trackSide(at.z,off,0),dk=prop('duck',pos.x,at.y+.04,pos.z);dk.rotation.y=side>0?-.7:.7;dk.scale.setScalar(1.35);eggPos={x:pos.x,z:pos.z}}}
+  applyWorldQuality();
   const sz=L.start.z,sp=trackAt(TRK,sz)||trackRef(TRK,sz);
   body=world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(sp.x,sp.y+RIDE+.06,sz).setLinearDamping(.04).setAngularDamping(1.0).setCcdEnabled(true).setCanSleep(false));
   // low centre of mass and a heavier yaw/roll inertia keep the cart planted and calm in turns
@@ -1468,7 +1553,8 @@ function resetWeather(p){
 }
 function updateWeather(dt,p){
   const a=weatherGeo.attributes.position.array,ember=!!T.ember,desert=!!T.desert,t=performance.now();
-  for(let i=0;i<SN;i++){
+  const cnt=Math.min(SN,weatherGeo.drawRange.count||SN);
+  for(let i=0;i<cnt;i++){
     const j=i*3;
     if(ember){a[j]+=Math.sin(i*1.7+t/700)*0.55*dt;a[j+1]+=(1.1+(i%5)*0.45)*dt;if(a[j+1]>p.y+14)a[j+1]-=25;else if(a[j+1]<p.y-12)a[j+1]+=25}
     else if(desert){a[j]+=(1.8+(i%4)*0.5)*dt;a[j+1]+=Math.sin(i+i*0.4+t/900)*0.35*dt;a[j+2]+=(0.9+(i%3)*0.4)*dt}
@@ -1490,7 +1576,8 @@ function resetAsh(p){
 }
 function updateAsh(dt,p){
   const a=ashGeo.attributes.position.array,t=performance.now();
-  for(let i=0;i<ASHN;i++){
+  const cnt=Math.min(ASHN,ashGeo.drawRange.count||ASHN);
+  for(let i=0;i<cnt;i++){
     const j=i*3;
     a[j]+=(1.5+(i%4)*.35+Math.sin(i*1.3+t/1100)*.6)*dt;a[j+1]-=(.7+(i%5)*.24)*dt;a[j+2]+=(.55+(i%3)*.25)*dt;
     if(a[j+1]<p.y-5)a[j+1]+=24;else if(a[j+1]>p.y+19)a[j+1]-=24;
@@ -1543,6 +1630,7 @@ const keys={};
 addEventListener('keydown',e=>{
   if(captureKey){e.preventDefault();e.stopPropagation();if(e.code==='Escape'){captureKey=null;renderKeys();return}setKey(captureKey,e.code);captureKey=null;renderKeys();uiSound('click');return}
   const K=opts.keys,finOpen=mode==='play'&&$('finish')&&!$('finish').hidden;
+  if(e.code==='F3'){e.preventDefault();perfToggle();return}
   if(finOpen&&(e.code==='Escape'||e.code===K.pause)){e.preventDefault();return}
   if(e.code==='Escape'||(e.code===K.pause&&(mode==='play'||mode==='paused'))){if(mode==='play')show('paused');else if(mode==='paused')show('play');return}
   if(mode!=='play'){
@@ -2221,22 +2309,37 @@ function renderSettings(){
   $('setCam').value=Math.round(opts.camSens*100);$('outCam').textContent=Math.round(opts.camSens*100)+'%';
   $('setSteer').value=Math.round(opts.steerSens*100);$('outSteer').textContent=Math.round(opts.steerSens*100)+'%';
   for(const b of document.querySelectorAll('#setQuality button')){const on=+b.dataset.q===opts.quality;b.classList.toggle('active',on);b.setAttribute('aria-checked',on?'true':'false')}
-  $('qualityHint').textContent=opts.quality>=2?'High resolution, sharper shadows and weather.':opts.quality===1?'Balanced resolution and shadows.':'Fastest: lower resolution, no shadows or weather.';
+  $('qualityHint').textContent=[
+    'Low: short view distance, no shadows, sparse grass and particles.',
+    'Medium: balanced view, 1024 shadows, reduced grass and particles.',
+    'High: full view, sharp 2048 shadows, full grass and particles.',
+    'Ultra: farthest view, 4096 shadows, extra grass, particles and longer LODs.'
+  ][Math.max(0,Math.min(3,opts.quality|0))];
   $('setShake').textContent='Camera shake: '+(opts.shake?'On':'Off');$('setShake').classList.toggle('on',!!opts.shake);
   $('setFar').textContent='Camera: '+(opts.far?'Far':'Close');$('setFar').classList.toggle('on',!!opts.far);
   renderKeys();
 }
+function applyWorldQuality(){
+  const prof=qProfile();
+  if(L&&T){scene.fog.near=T.fogNear*prof.distMul;scene.fog.far=T.fogFar*prof.distMul;camera.far=Math.max(280,scene.fog.far*1.3);camera.updateProjectionMatrix()}
+  if(weatherPts){weatherPts.visible=!!(T&&(T.snow||T.ember||T.desert));weatherGeo.setDrawRange(0,Math.max(20,Math.round(SN*prof.particles)))}
+  if(ashPts){ashPts.visible=!!(T&&T.magma);ashGeo.setDrawRange(0,Math.max(10,Math.round(ASHN*prof.particles)))}
+}
 function applyQuality(){
-  const q=opts.quality|0;
-  renderer.setPixelRatio(q>=2?Math.min(devicePixelRatio,2):q===1?Math.min(devicePixelRatio,1.5):1);
+  qualityIdx=Math.max(0,Math.min(3,opts.quality|0));opts.quality=qualityIdx;
+  const prof=qProfile();
+  renderer.setPixelRatio(Math.min(devicePixelRatio||1,prof.pixel));
   renderer.setSize(innerWidth,innerHeight);
-  const shadows=q>0;renderer.shadowMap.enabled=shadows;
-  for(const [light,size] of [[sun,q>=2?2048:1024],[showSun,q>=2?2048:1024]]){
-    light.castShadow=shadows;light.shadow.mapSize.set(size,size);
-    if(light.shadow.map){light.shadow.map.dispose();light.shadow.map=null}
+  const shadows=prof.shadowSize>0;renderer.shadowMap.enabled=shadows;
+  for(const light of [sun,showSun]){
+    light.castShadow=shadows;const size=prof.shadowSize||1024;
+    if(light.shadow.mapSize.x!==size||light.shadow.mapSize.y!==size){
+      light.shadow.mapSize.set(size,size);
+      if(light.shadow.map){light.shadow.map.dispose();light.shadow.map=null}
+    }
   }
-  if(weatherPts)weatherPts.visible=!!(T&&(T.snow||T.ember||T.desert))&&q>0;
-  if(ashPts)ashPts.visible=!!(T&&T.magma)&&q>0;
+  applyWorldQuality();
+  sun.shadow.camera.far=95+prof.lodMul*35;sun.shadow.camera.updateProjectionMatrix();
   renderer.shadowMap.needsUpdate=true;
 }
 $('setMusic').addEventListener('input',e=>{opts.music=+e.target.value/100;$('outMusic').textContent=e.target.value+'%';saveOpts()});
@@ -2790,14 +2893,14 @@ function cartPersonalitySfx(dt,spd,p){
   }
 }
 renderer.setAnimationLoop(now=>{
-  pollPad();
+  pollPad();perfTick(now);
   const dt=Math.max(0,Math.min(0.1,(now-last)/1000));last=now;if(mode==='play')acc+=dt;
   while(acc>=1/60){step(1/60);acc-=1/60}
-  if(mode!=='play'&&mode!=='paused'){acc=0;updateShowcase(dt,now);renderer.render(showScene,showCam);return}
+  if(mode!=='play'&&mode!=='paused'){acc=0;updateShowcase(dt,now);renderer.render(showScene,showCam);perf.draws=renderer.info.render.calls;perf.tris=renderer.info.render.triangles;perf.visible=0;perf.culled=0;perfUpdateHud(now);return}
   const p=body.translation(),br=body.rotation();
   cart.position.set(p.x,p.y,p.z);cart.quaternion.set(br.x,br.y,br.z,br.w);
   setTrailSystemMode(playTrail,lastLook&&lastLook.trail,lastLook&&lastLook.trailPalette);
-  {_trA.set(0,.22,.86).applyQuaternion(cart.quaternion).add(cart.position);_trB.set(0,0,1).applyQuaternion(cart.quaternion);_trB.y=0;if(_trB.lengthSq()<1e-4)_trB.set(0,0,1);_trB.normalize();const tspd=Math.abs(s.v||s.speed||0);emitTrail(playTrail,_trA.x,_trA.y,_trA.z,_trB.x,_trB.z,tspd,dt,mode==='play'&&tspd>1.2?Math.min(72,10+tspd*2.6):0);updateTrailSystem(playTrail,dt)}
+  {_trA.set(0,.22,.86).applyQuaternion(cart.quaternion).add(cart.position);_trB.set(0,0,1).applyQuaternion(cart.quaternion);_trB.y=0;if(_trB.lengthSq()<1e-4)_trB.set(0,0,1);_trB.normalize();const tspd=Math.abs(s.v||s.speed||0);emitTrail(playTrail,_trA.x,_trA.y,_trA.z,_trB.x,_trB.z,tspd,dt,mode==='play'&&tspd>1.2?Math.min(72,10+tspd*2.6)*qProfile().particles:0);updateTrailSystem(playTrail,dt)}
   if(mode==='play'&&!done){
     nextBirdT-=dt;if(nextBirdT<=0){spawnFlock(p);nextBirdT=19+Math.random()*20}
     if(eggPos&&!run.egg&&p.z<eggPos.z+1.8&&Math.hypot(p.x-eggPos.x,p.z-eggPos.z)<11){run.egg=true;say('Quack! Secret duck found!');uiSound('toast')}
@@ -2806,7 +2909,7 @@ renderer.setAnimationLoop(now=>{
   {const bfx=mode==='play'&&!done&&(boostT>0||boostHeld>0);
    if(bfx&&!boostFxOn){boostFxOn=true;boostWhoosh()}
    if(!bfx)boostFxOn=false;
-   if(bfx){setTrailSystemMode(boostTrail,'blue',['#3ee0ff','#ffb02e','#fff3a0']);const q=cart.quaternion;for(const sx of [-.32,.32]){_trA.set(sx,.24,.92).applyQuaternion(q).add(cart.position);_trB.set(0,0,1).applyQuaternion(q);emitTrail(boostTrail,_trA.x,_trA.y,_trA.z,_trB.x,_trB.z,10,dt,44)}}
+   if(bfx){setTrailSystemMode(boostTrail,'blue',['#3ee0ff','#ffb02e','#fff3a0']);const q=cart.quaternion;for(const sx of [-.32,.32]){_trA.set(sx,.24,.92).applyQuaternion(q).add(cart.position);_trB.set(0,0,1).applyQuaternion(q);emitTrail(boostTrail,_trA.x,_trA.y,_trA.z,_trB.x,_trB.z,10,dt,44*qProfile().particles)}}
    updateTrailSystem(boostTrail,dt);}
   for(let k=0;k<4;k++){const w=wheelState[k],v=wheelVisuals[k];v.pivot.position.set(WHEEL_DEFS[k].x,HARD_Y-w.len,WHEEL_DEFS[k].z);v.pivot.rotation.y=w.steer;v.spin.rotation.x=w.spin}
   squash*=Math.exp(-7*dt);
@@ -2822,6 +2925,7 @@ renderer.setAnimationLoop(now=>{
   const ahead=3*(1-fv)+0.5*fv;
   camera.lookAt(p.x-Math.sin(camYaw)*ahead+Math.sin(now/19)*kick*.22,p.y+0.8+0.2*fv+Math.sin(now/30)*s.wobble*0.12*opts.shake+Math.cos(now/23)*kick*.18,p.z-Math.cos(camYaw)*ahead);
   camera.fov=65+pace*12+kick*3.5;camera.updateProjectionMatrix();
+  updateSceneryVisibility(camera);
   sun.position.set(p.x+10,p.y+20,p.z+8);sun.target.position.copy(cart.position);
   fill.position.set(p.x-14,p.y+9,p.z-7);fill.target.position.copy(cart.position);
   updateHud(dt,now,spd);
@@ -2841,9 +2945,10 @@ renderer.setAnimationLoop(now=>{
   for(const k of ['cloud','smokecloud'])for(const g of props[k]??[])if(g.userData.bx!==undefined){g.position.x=g.userData.bx+Math.sin(now/4200+g.userData.ph)*1.4;g.position.y=g.userData.by+Math.cos(now/5300+g.userData.ph)*.22}
   for(const k of ['tree','pine','embertree','bigtree'])for(const g of props[k]??[])if(g.userData.baseQ)g.quaternion.copy(g.userData.baseQ).multiply(_qs.setFromEuler(_eu.set(Math.sin(now/1300+g.userData.ph)*.022,0,Math.cos(now/1500+g.userData.ph)*.02)));
   renderer.render(scene,camera);
+  perf.draws=renderer.info.render.calls;perf.tris=renderer.info.render.triangles;perfUpdateHud(now);
 });
 window.__cc={get s(){return s},get steer(){return steerCur},get p(){return body.translation()},get rot(){return body.rotation()},get vel(){return body.linvel()},get angvel(){return body.angvel()},get wheels(){return wheelState},get impact(){return lastImpact},get L(){return L},get got(){return got},get done(){return done},get time(){return time},get spawn(){return spawn},get boost(){return boostT},get track(){return TRK},get planks(){return planks},get movers(){return movers},get pads(){return boostPads},
-  get loose(){return loose},get barrels(){return barrels},get coins(){return coins},get world(){return world},get props(){return props},get stats(){return renderer.info.render},get baseline(){let meshes=0,shadows=0;scene.traverse(o=>{if(o.isMesh){meshes++;if(o.castShadow)shadows++}});return {calls:renderer.info.render.calls,tris:renderer.info.render.triangles,meshes,shadows,bodies:world?world.bodies.len():0,colliders:world?world.colliders.len():0}},roadY,roadAt:z=>trackPose(z),trackAt:z=>trackAt(TRK,z),trackRef:z=>trackRef(TRK,z),lateralAt:(x,z)=>lateralAt(TRK,z,x),secAt:z=>trackAt(TRK,z),
+  get loose(){return loose},get barrels(){return barrels},get coins(){return coins},get world(){return world},get props(){return props},get stats(){return renderer.info.render},get perf(){return ()=>({...perf,quality:opts.quality})},get baseline(){let meshes=0,shadows=0;scene.traverse(o=>{if(o.isMesh){meshes++;if(o.castShadow)shadows++}});return {calls:renderer.info.render.calls,tris:renderer.info.render.triangles,meshes,shadows,bodies:world?world.bodies.len():0,colliders:world?world.colliders.len():0}},roadY,roadAt:z=>trackPose(z),trackAt:z=>trackAt(TRK,z),trackRef:z=>trackRef(TRK,z),lateralAt:(x,z)=>lateralAt(TRK,z,x),secAt:z=>trackAt(TRK,z),
   teleport(z,off=0){const p=trackAt(TRK,z)||trackRef(TRK,z),yaw=Math.atan2(-p.tx,-p.tz),q=new THREE.Quaternion().setFromAxisAngle(_Y,yaw);body.setTranslation({x:p.x+p.rx*off,y:p.y+RIDE+.35,z:p.z+p.rz*off},true);body.setRotation({x:q.x,y:q.y,z:q.z,w:q.w},true);body.setLinvel({x:0,y:0,z:0},true);body.setAngvel({x:0,y:0,z:0},true);for(const w of wheelState){w.hit=false;w.len=SUSP.rest;w.comp=0;w.vn=0;w.force=0} s.yaw=yaw;camYaw=yaw;boostT=0;camera.position.set(p.x+Math.sin(yaw)*6,p.y+3.5,p.z+Math.cos(yaw)*6)},
   get rider(){return riderSlots.game},get flocks(){return flocks},get egg(){return eggPos},spawnFlock(){spawnFlock(body.translation())},honkTest(){honk()},
   get showInfo(){return {mode,cart:showCart.children.length,stage:showStage.children.length,root:showRoot.children.length,slot:showRiderSlot&&{built:showRiderSlot.built,anim:showRiderSlot.anim,cos:showRiderSlot.cos.length},off:showOff,cam:showCam.position.toArray(),sceneKids:showScene.children.length,canvas:[renderer.domElement.width,renderer.domElement.height]}},

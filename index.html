@@ -83,7 +83,7 @@ section{position:fixed;inset:0;z-index:5;overflow:auto;overscroll-behavior:conta
 /* help line */
 #help{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:8;max-width:min(760px,92vw);padding:8px 14px;border-radius:14px;background:rgba(6,14,32,.74);border:1px solid var(--line);font:700 11.5px/1.35 var(--body);color:#b9c9e8;text-align:center;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);pointer-events:none}
 #help.error{display:block!important;background:#5a1414;color:#ffd9d9;font-size:15px;z-index:99;animation:none!important;opacity:1!important;visibility:visible!important}
-body[data-mode="menu"] #help,body[data-mode="levels"] #help,body[data-mode="garage"] #help,body[data-mode="settings"] #help,body[data-mode="paused"] #help,body[data-mode="daily"] #help,body[data-mode="achievements"] #help,body[data-mode="stats"] #help{display:none}
+body[data-mode="menu"] #help,body[data-mode="levels"] #help,body[data-mode="garage"] #help,body[data-mode="settings"] #help,body[data-mode="paused"] #help,body[data-mode="daily"] #help,body[data-mode="achievements"] #help,body[data-mode="stats"] #help,body[data-mode="leaderboard"] #help{display:none}
 body[data-mode="play"] #help{animation:helpFade 9s ease forwards}
 @keyframes helpFade{0%,78%{opacity:1}100%{opacity:0;visibility:hidden}}
 /* gameplay HUD */
@@ -484,6 +484,8 @@ body[data-mode="play"] #help{animation:helpFade 9s ease forwards}
 @media (prefers-reduced-motion:reduce){.toast,.daily-card,.ach-card{animation:none!important}}
 /* ---------- Level editor, ghost racing, crash replay and online leaderboard ---------- */
 body[data-mode="editor"] #help{display:none}
+body.replaying #help{display:none}
+body.replaying #hudRoot{opacity:.22;transition:opacity .25s ease}
 #editor{background:transparent;pointer-events:none;overflow:hidden}
 #editor .glass{background:rgba(8,18,42,.86);border:1px solid var(--line);border-radius:16px;box-shadow:0 14px 40px rgba(0,0,0,.35);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
 #editor>*{pointer-events:auto}
@@ -565,6 +567,88 @@ body[data-mode="editor"] #help{display:none}
 #replaySkip{padding:10px 18px;font-size:13px;border-radius:999px;flex:none}
 .replay-hint{position:absolute;left:50%;bottom:calc(8.5vh * .5 + 36px);transform:translateX(-50%);font:800 10px/1 var(--body);letter-spacing:.12em;text-transform:uppercase;color:rgba(255,255,255,.55);white-space:nowrap}
 @media(max-width:720px){.replay-bar{height:6vh}.replay-badge{top:calc(6vh + 10px)}.replay-slow{top:calc(6vh + 10px);right:12px}.replay-hint{display:none}}
+/* Online leaderboard */
+#leaderboard{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:clamp(14px,2.6vw,32px);background:radial-gradient(90% 90% at 50% 35%,rgba(11,26,62,.9),rgba(4,10,26,.98));animation:screenIn .3s ease both}
+.lb-wrap{width:min(1140px,100%);margin:auto 0;display:flex;flex-direction:column;gap:clamp(12px,1.8vh,18px)}
+.lb-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.lb-title{flex:1;min-width:170px}
+.lb-title h2{font-size:clamp(32px,4vw,50px);line-height:.95;margin:0;text-shadow:0 4px 0 rgba(0,0,0,.35)}
+.lb-title p{margin:5px 0 0;font:800 10.5px/1.2 var(--body);letter-spacing:.16em;color:#9fb8e6;text-transform:uppercase}
+.lb-auth{display:flex;align-items:center;gap:8px;padding:8px 13px;border-radius:999px;background:rgba(8,18,42,.8);border:1px solid var(--line);font:800 11px/1 var(--body);color:#d9e6ff;max-width:min(300px,60vw);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lb-auth i{width:8px;height:8px;border-radius:50%;background:#ffc928;box-shadow:0 0 8px rgba(255,201,40,.7);flex:none}
+.lb-auth.user i{background:#49e06b;box-shadow:0 0 8px rgba(73,224,107,.7)}
+.lb-auth.guest i{background:#8fa6c9}
+.lb-auth.error i{background:#ff5d5d;box-shadow:0 0 8px rgba(255,93,93,.7)}
+.lb-refresh{padding:10px 16px;font-size:12px;border-radius:999px;gap:7px}
+.lb-refresh svg{width:15px;height:15px;transition:transform .5s}
+.lb-refresh.loading svg{animation:lbSpin .8s linear infinite}
+@keyframes lbSpin{to{transform:rotate(360deg)}}
+.lb-tabs{display:flex;gap:7px;flex-wrap:wrap}
+.lb-tabs button{font:800 11.5px/1.1 var(--body);letter-spacing:.03em;color:#cfdcf6;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:12px;padding:10px 14px;cursor:pointer;transition:background .16s,border-color .16s,color .16s,transform .1s;display:flex;align-items:center;gap:6px}
+.lb-tabs button:hover{background:rgba(255,255,255,.13)}
+.lb-tabs button.on{background:linear-gradient(180deg,rgba(255,201,40,.96),rgba(255,150,28,.92));border-color:rgba(255,255,255,.45);color:#231200;box-shadow:0 6px 16px rgba(0,0,0,.28)}
+.lb-grid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:clamp(12px,1.6vw,18px);align-items:start}
+.lb-board,.lb-side{border-radius:22px;border:1px solid var(--line);background:linear-gradient(180deg,rgba(22,46,92,.96),rgba(8,18,40,.98));box-shadow:0 18px 38px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.1);overflow:hidden}
+.lb-board{min-height:420px;display:flex;flex-direction:column}
+.lb-board-head{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;padding:16px 18px 12px;border-bottom:1px solid rgba(255,255,255,.08)}
+.lb-board-head h3{margin:0;font:400 26px/1 var(--disp);letter-spacing:.03em}
+.lb-board-head p{margin:5px 0 0;font:800 10px/1.2 var(--body);letter-spacing:.12em;text-transform:uppercase;color:#93aad8}
+.lb-count{font:800 10.5px/1 var(--body);color:#9fb8e6;white-space:nowrap}
+.lb-list{padding:8px 10px 12px;display:flex;flex-direction:column;gap:6px;flex:1}
+.lb-row{position:relative;display:flex;align-items:center;gap:11px;padding:9px 12px;border-radius:14px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.07);animation:lbRowIn .34s ease both;min-height:52px}
+@keyframes lbRowIn{from{opacity:.68;transform:translateY(6px)}to{opacity:1;transform:none}}
+.lb-row .lb-rank{width:34px;height:34px;border-radius:11px;display:flex;align-items:center;justify-content:center;flex:none;font:400 18px/1 var(--disp);color:#cfe0ff;background:rgba(255,255,255,.07);font-variant-numeric:tabular-nums}
+.lb-row .lb-ava{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none;font:400 15px/1 var(--disp);color:#0b1734;background:hsl(var(--h,205) 82% 68%);box-shadow:inset 0 -2px 0 rgba(0,0,0,.18)}
+.lb-who{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.lb-who b{font:400 18px/1.1 var(--disp);letter-spacing:.02em;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:6px}
+.lb-who b em{font:800 8px/1 var(--body);font-style:normal;letter-spacing:.1em;color:#062033;background:#7ce9ff;border-radius:99px;padding:3px 6px}
+.lb-who small{font:800 9.5px/1.1 var(--body);color:#93aad8;letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lb-time{font:400 22px/1 var(--disp);letter-spacing:.03em;color:#ffe9a8;font-variant-numeric:tabular-nums;white-space:nowrap}
+.lb-lvl{font:800 9px/1.15 var(--body);letter-spacing:.04em;color:#d6e4ff;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:99px;padding:5px 8px;white-space:nowrap;max-width:130px;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:760px){.lb-lvl{display:none}}
+.lb-who{min-width:0}
+.lb-row.rank-1{background:linear-gradient(90deg,rgba(255,201,40,.28),rgba(255,201,40,.08) 55%,rgba(255,255,255,.04));border-color:rgba(255,210,80,.6);box-shadow:0 0 0 1px rgba(255,201,40,.18) inset,0 6px 18px rgba(0,0,0,.18)}
+.lb-row.rank-1 .lb-rank{background:linear-gradient(180deg,#ffe27a,#ffb41f);color:#3a2100;box-shadow:0 0 14px rgba(255,201,40,.5)}
+.lb-row.rank-1 .lb-time{color:#fff6cf}
+.lb-row.rank-2{background:linear-gradient(90deg,rgba(203,220,245,.22),rgba(203,220,245,.06) 55%,rgba(255,255,255,.03));border-color:rgba(214,228,250,.5)}
+.lb-row.rank-2 .lb-rank{background:linear-gradient(180deg,#f2f7ff,#b6c6de);color:#1a2942}
+.lb-row.rank-2 .lb-time{color:#eef5ff}
+.lb-row.rank-3{background:linear-gradient(90deg,rgba(224,147,86,.24),rgba(224,147,86,.07) 55%,rgba(255,255,255,.03));border-color:rgba(230,162,104,.55)}
+.lb-row.rank-3 .lb-rank{background:linear-gradient(180deg,#f0b17c,#c8743f);color:#35180a}
+.lb-row.rank-3 .lb-time{color:#ffe3ca}
+.lb-row.me{border-color:rgba(110,236,255,.78);box-shadow:0 0 0 1px rgba(110,236,255,.25),0 0 18px rgba(62,224,255,.16)}
+.lb-row.me::after{content:'YOUR ENTRY';position:absolute;right:12px;top:-7px;font:800 7.5px/1 var(--body);letter-spacing:.12em;padding:3px 6px;border-radius:99px;background:#6eeaff;color:#052235}
+.lb-me-pin{padding:10px 12px 2px;display:flex;flex-direction:column;gap:6px}
+.lb-me-pin small{font:800 9px/1 var(--body);letter-spacing:.14em;color:#7ce9ff;text-transform:uppercase}
+.lb-state{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:34px 20px;text-align:center;flex:1}
+.lb-state b{font:400 24px/1.05 var(--disp);color:#fff}
+.lb-state p{margin:0;font:700 12px/1.45 var(--body);color:#b9c9e8;max-width:420px}
+.lb-state .btn{padding:10px 18px;font-size:13px}
+.lb-spinner{width:34px;height:34px;border-radius:50%;border:4px solid rgba(255,255,255,.15);border-top-color:#ffc928;animation:lbSpin .8s linear infinite}
+.lb-skel{height:52px;border-radius:14px;background:linear-gradient(90deg,rgba(255,255,255,.04),rgba(255,255,255,.1),rgba(255,255,255,.04));background-size:200% 100%;animation:lbShimmer 1.1s linear infinite}
+@keyframes lbShimmer{to{background-position:-200% 0}}
+.lb-inline-err{margin:0 10px 8px;padding:9px 12px;border-radius:11px;background:rgba(255,82,82,.12);border:1px solid rgba(255,82,82,.35);color:#ffd0d0;font:800 11px/1.35 var(--body)}
+.lb-side{padding:14px;display:flex;flex-direction:column;gap:10px}
+.lb-side-title{font:400 20px/1 var(--disp);letter-spacing:.03em;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.lb-side-title small{font:800 9px/1 var(--body);letter-spacing:.12em;color:#93aad8}
+.lb-records{display:flex;flex-direction:column;gap:8px}
+.lb-rec{padding:9px 10px;border-radius:13px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.07);display:flex;flex-direction:column;gap:5px;transition:border-color .16s,background .16s}
+.lb-rec.on{border-color:rgba(255,201,40,.45);background:rgba(255,201,40,.07)}
+.lb-rec-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.lb-rec-top b{font:800 11px/1.1 var(--body);letter-spacing:.02em;color:#eef4ff}
+.lb-rec-top span{font:400 17px/1 var(--disp);color:#ffe9a8;font-variant-numeric:tabular-nums}
+.lb-rec-sub{display:flex;align-items:center;justify-content:space-between;gap:8px;font:800 9.5px/1.2 var(--body);color:#93aad8}
+.lb-rec-sub .gain{color:#6cf2a4}
+.lb-rec-sub .posted{color:#7ce9ff}
+.lb-rec-sub .local{color:#ffcf85}
+.lb-note{font:700 10.5px/1.45 var(--body);color:#9fb8e6;border-top:1px solid rgba(255,255,255,.08);padding-top:9px}
+.fin-record{width:100%;display:flex;flex-direction:column;align-items:center;gap:5px;padding:9px 12px;border-radius:14px;background:rgba(255,201,40,.08);border:1px solid rgba(255,201,40,.28);font:800 11.5px/1.35 var(--body);color:#ffe9a8;text-align:center}
+.fin-record[hidden]{display:none}
+.fin-record span{color:#ffe9a8}
+.fin-record b{font:800 10.5px/1.25 var(--body);color:#a9c2eb;letter-spacing:.02em}
+.fin-record b.ok{color:#7ff0b0}.fin-record b.bad{color:#ffcb99}
+@media(max-width:980px){.lb-grid{grid-template-columns:1fr}.lb-side{order:-1}.lb-records{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.lb-side .lb-note{display:none}}
+@media(max-width:640px){.lb-head{gap:9px}.lb-auth{order:4;max-width:100%;width:100%}.lb-refresh{order:3;margin-left:auto}.lb-row{gap:8px;padding:8px 9px}.lb-who b{font-size:16px}.lb-time{font-size:18px}.lb-rank{width:30px;height:30px;font-size:16px}.lb-list{padding:6px}.lb-board{min-height:0}}
 </style>
 <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet"></head><body>
 <div id="help">Loading…</div>
@@ -634,6 +718,7 @@ body[data-mode="editor"] #help{display:none}
       <div class="fin-stat"><small>COINS</small><b id="finCoins">0</b></div>
     </div>
     <div id="finBadge" class="finish-badge" hidden>NEW BEST!</div>
+    <div id="finRecord" class="fin-record" hidden></div>
     <div id="finReward" class="finish-reward" hidden></div>
     <div class="finish-btns">
       <button id="finEditor" class="btn btn-primary" hidden>Back to Editor</button>
@@ -669,6 +754,7 @@ body[data-mode="editor"] #help{display:none}
           <button class="btn btn-ghost" data-go="daily"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M3.5 10h17M8 3v4M16 3v4M9 15l2 2 4-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Challenges <span id="dailyBadge" class="nav-badge" hidden>0/3</span></button>
           <button class="btn btn-ghost" data-go="achievements"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v4a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 12v4M8.5 20h7M10 16h4v4h-4z" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>Awards <span id="achBadge" class="nav-badge quiet">0/12</span></button>
           <button class="btn btn-ghost" data-go="stats"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-7" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/><path d="M3 20h18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>Stats</button>
+          <button class="btn btn-ghost" data-go="leaderboard"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V9h4v12M10 21V4h4v17M15 21v-8h4v8M3 21h18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Leaderboard</button>
           <button class="btn btn-ghost" data-go="editor"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4l10.5-10.5-4-4L4 16v4zM13.5 6.5l4 4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Editor</button>
         </div>
       </nav>
@@ -695,6 +781,28 @@ body[data-mode="editor"] #help{display:none}
       </div>
     </div>
     <div id="levelList" class="level-grid"></div>
+  </div>
+</section>
+<section id="leaderboard" class="screen" hidden>
+  <div class="lb-wrap">
+    <div class="lb-head">
+      <button class="icon-btn" data-go="menu" aria-label="Back to menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <div class="lb-title"><h2>Leaderboard</h2><p>Online race times · DampGames.dk</p></div>
+      <div id="lbAuth" class="lb-auth"><i aria-hidden="true"></i><span id="lbAuthText">Connecting…</span></div>
+      <button id="lbRefresh" class="btn btn-ghost lb-refresh" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9M4 4v4h4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Refresh</button>
+    </div>
+    <div id="lbTabs" class="lb-tabs" role="tablist" aria-label="Leaderboard views"></div>
+    <div class="lb-grid">
+      <div class="lb-board glass">
+        <div id="lbBoardHead" class="lb-board-head"></div>
+        <div id="lbList" class="lb-list" aria-live="polite"></div>
+      </div>
+      <aside class="lb-side glass">
+        <div class="lb-side-title">Your records<small>PERSONAL</small></div>
+        <div id="lbRecords" class="lb-records"></div>
+        <div id="lbNote" class="lb-note"></div>
+      </aside>
+    </div>
   </div>
 </section>
 <section id="daily" class="screen" hidden>
@@ -2176,12 +2284,17 @@ function ghostSaveResult(saveObj,levelId,time,samples){
 }
 //END GHOST
 //SAVE
-const SAVE_DEFAULTS=()=>({coins:0,speed:0,grip:0,stab:0,color:'steel',char:'red',owned:['steel','red'],times:{},stars:{},cart:'steel',outfit:'red',pants:'pants_jeans',shoes:'shoe_sneakers',hair:'hair_short',hairColor:'hc_chestnut',hat:'hat_none',accessory:'acc_none',wheels:{color:'wc_steel',design:'wd_standard',material:'wm_rubber'},trail:'trail_none',ach:{},ghosts:{},ghostMode:'best',stats:{runs:0,finishes:0,distance:0,crashes:0,bestRunCoins:0,topSpeed:0,coinsCollected:0,coinsEarned:0,perfectRuns:0,shortcuts:0},daily:null});
+const SAVE_DEFAULTS=()=>({coins:0,speed:0,grip:0,stab:0,color:'steel',char:'red',owned:['steel','red'],times:{},stars:{},cart:'steel',outfit:'red',pants:'pants_jeans',shoes:'shoe_sneakers',hair:'hair_short',hairColor:'hc_chestnut',hat:'hat_none',accessory:'acc_none',wheels:{color:'wc_steel',design:'wd_standard',material:'wm_rubber'},trail:'trail_none',ach:{},ghosts:{},ghostMode:'best',records:{},lbSent:{},stats:{runs:0,finishes:0,distance:0,crashes:0,bestRunCoins:0,topSpeed:0,coinsCollected:0,coinsEarned:0,perfectRuns:0,shortcuts:0},daily:null});
 function ghostCleanSaved(g){
   if(!g||typeof g!=='object'||!Array.isArray(g.s)||g.s.length<2||g.s.length>3600)return null;
   const S=[];let last=-Infinity;
   for(const a of g.s){if(!Array.isArray(a)||a.length<8)continue;const v=a.slice(0,9).map(Number);if(v.length<9)v.push(0);if(!v.every(Number.isFinite)||!(v[0]>last))continue;const ql=Math.hypot(v[4],v[5],v[6],v[7]);if(ql<1e-6)continue;last=v[0];S.push([v[0],v[1],v[2],v[3],v[4]/ql,v[5]/ql,v[6]/ql,v[7]/ql,v[8]])}
   return S.length>=2?{v:1,dur:last,s:S}:null;
+}
+function recordClean(r){
+  if(!r||typeof r!=='object'||Array.isArray(r))return null;const best=Math.round(Number(r.best));if(!Number.isFinite(best)||best<=0||best>86400000)return null;
+  const prev=Math.round(Number(r.prev)),delta=Math.round(Number(r.delta)),at=Number(r.at);
+  return {best,prev:Number.isFinite(prev)&&prev>=0?prev:0,delta:Number.isFinite(delta)&&delta>=0?delta:0,at:Number.isFinite(at)&&at>0?at:0};
 }
 function normalizeSave(raw){
   const d=SAVE_DEFAULTS(),r=raw&&typeof raw==='object'&&!Array.isArray(raw)?raw:{},s={...r};
@@ -2206,6 +2319,11 @@ function normalizeSave(raw){
   if(!s.ghosts||typeof s.ghosts!=='object'||Array.isArray(s.ghosts))s.ghosts={};
   for(const id of Object.keys(s.ghosts)){const g=s.ghosts[id],out={};if(g&&typeof g==='object')for(const k of ['best','prev']){const c=ghostCleanSaved(g[k]);if(c)out[k]=c}if(out.best||out.prev)s.ghosts[id]=out;else delete s.ghosts[id]}
   s.ghostMode=['none','best','prev'].includes(r.ghostMode)?r.ghostMode:'best';
+  if(!s.records||typeof s.records!=='object'||Array.isArray(s.records))s.records={};
+  for(const id of Object.keys(s.records)){if(!['sky','desert','frost','magma'].includes(id)){delete s.records[id];continue}const c=recordClean(s.records[id]);if(c)s.records[id]=c;else delete s.records[id]}
+  for(const l of ['sky','desert','frost','magma'])if(!s.records[l]&&Array.isArray(s.times[l])&&s.times[l].length){const best=Math.round(s.times[l][0]*1000),prev=s.times[l][1]?Math.round(s.times[l][1]*1000):0;if(best>0)s.records[l]={best,prev,delta:prev>best?prev-best:0,at:0}}
+  if(!s.lbSent||typeof s.lbSent!=='object'||Array.isArray(s.lbSent))s.lbSent={};
+  for(const uid of Object.keys(s.lbSent)){const m=s.lbSent[uid],out={};if(m&&typeof m==='object'&&!Array.isArray(m))for(const id of ['sky','desert','frost','magma']){const v=Math.round(Number(m[id]));if(Number.isFinite(v)&&v>0)out[id]=v}if(Object.keys(out).length)s.lbSent[uid]=out;else delete s.lbSent[uid]}
   for(const id of [s.cart,s.outfit,...d.owned,'steel','red'])if(!s.owned.includes(id))s.owned.push(id);
   return s;
 }
@@ -2338,6 +2456,7 @@ function replayRecord(dt){
 }
 function replayCanTrigger(){return mode==='play'&&!done&&!replay.active&&!replayPending&&replayClock>=replayNextAt}
 function replaySchedule(type,kind,impact){
+  if(type==='crash'&&!(Number(impact)>5.5))return false;
   if(!replayCanTrigger()||replayBuf.length<8)return false;
   replayPending={type:type||'crash',kind:kind||'',impact:impact||0,at:replayClock+(type==='crash'?.28:0)};replayNextAt=replayClock+3.2;return true;
 }
@@ -2361,6 +2480,7 @@ function replayStart(type,kind,impact){
   replay.active=true;replay.type=type||'crash';replay.kind=kind||'';replay.impact=impact||0;
   replay.angle=replayChooseAngle(replay.type,replay.kind,replay.impact);replay.pendingReset=replay.type==='flip'||replay.type==='fall';
   replayNextAt=nowT+3.2;replayPending=null;replayReturn=0;replayCamInit=false;
+  document.body.classList.add('replaying');
   const el=$('replay');if(el){el.hidden=false;el.dataset.angle=replay.angle;const an=$('replayAngle');if(an)an.textContent=REPLAY_ANGLES[replay.angle]||'SIDE VIEW';const fill=$('replayFill');if(fill)fill.style.width='0%';const slow=$('replaySlow');if(slow)slow.classList.remove('on')}
   if(ghostVisual)ghostVisual.visible=false;const hud=$('ghostHud');if(hud)hud.hidden=true;
   if(typeof beep==='function'){beep(520,140,.42,'sawtooth',.05);beep(180,70,.5,'triangle',.07)}
@@ -2384,7 +2504,7 @@ function replayRate(u){const crashAt=replay.type==='fall'?.78:.7;if(u<.2)return 
 function replaySetPose(f){if(!f)return;replayPose=f;cart.position.set(f.x,f.y,f.z);cart.quaternion.set(f.qx,f.qy,f.qz,f.qw)}
 function replayEnd(skipped){
   if(!replay.active)return;
-  replay.active=false;const el=$('replay');if(el)el.hidden=true;
+  replay.active=false;document.body.classList.remove('replaying');const el=$('replay');if(el)el.hidden=true;
   const pend=replay.pendingReset;replay.pendingReset=false;replayPending=null;replayReturn=.9;
   if(pend){replayReturn=0;reset();wipe()}
   else if(typeof updateGhost==='function')updateGhost(0,performance.now());
@@ -2510,6 +2630,7 @@ function show(next){
   if(!inGame){const fx=$('fx');if(fx){fx.style.opacity='0';fx.classList.remove('boost')}}
   document.body.dataset.mode=next;
   if(next==='menu'||next==='levels'||next==='garage'||next==='settings'||next==='daily'||next==='achievements'||next==='stats'||next==='leaderboard')render();
+  if(next==='leaderboard'&&typeof openLeaderboard==='function')openLeaderboard();
   if(!(next==='play'&&!$('finish').hidden))document.activeElement?.blur?.();
   const first=document.querySelector('section:not([hidden]) button:not(:disabled)');
   if(first&&next!=='play'){try{first.focus({preventScroll:true})}catch{}}
@@ -3146,7 +3267,9 @@ function finished(n,t){
   const dres=applyDaily(ev);if(dres.coins){lastReward.dailyBonus=dres.coins;lastReward.total+=dres.coins}
   grantAchievements({...ev,now:Date.now()});
   if(typeof ghostCompleteRun==='function')ghostCompleteRun(t);
+  if(typeof lbRecordUpdate==='function'){const rec=lbRecordUpdate(save,L.id,t,prevBest);if(rec)lastReward.record=rec}
   persist();render();bumpCoins();
+  if(typeof lbOnFinish==='function')lbOnFinish(L.id,Math.round(t*1000));
   return first&&LEVELS[curLevel+1]?LEVELS[curLevel+1].name+' unlocked! ':'';
 }
 // ---------- in-game level editor (local custom levels) ----------
@@ -3562,6 +3685,276 @@ function editorWire(){
   editorSaved=editorSavedLevels();
 }
 editorWire();
+// ---------- online leaderboard (DampGames.dk Firebase: auth + Firestore) ----------
+//LEADERBOARD PURE
+const LB_LEVELS=['sky','desert','frost','magma'],LB_MIN_MS=10000,LB_MAX_MS=1800000,LB_PUBLIC_LIMIT=40;
+function lbCleanName(n){return String(n==null?'':n).replace(/\s+/g,' ').trim().slice(0,24)}
+function lbValidLevel(id){return LB_LEVELS.indexOf(id)>=0}
+function lbValidScore(levelId,ms,name){return lbValidLevel(levelId)&&Number.isInteger(ms)&&ms>=LB_MIN_MS&&ms<=LB_MAX_MS&&typeof name==='string'&&name.trim().length>=1&&name.length<=24}
+function lbMs(t){const n=Number(t);return Number.isFinite(n)&&n>0?Math.round(n*1000):0}
+function lbClock(ms){const n=Math.max(0,Math.round(Number(ms)||0)),m=Math.floor(n/60000),s=Math.floor((n%60000)/1000),r=n%1000;return String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')+'.'+String(r).padStart(3,'0')}
+function lbWithRanks(rows){let last=null,rank=0;return rows.map((r,i)=>{if(last===null||r.ms!==last){rank=i+1;last=r.ms}return {...r,rank}})}
+function lbMergeGlobal(byLevel,limit=50){const rows=[];for(const id of LB_LEVELS){const list=byLevel[id]||[];for(const r of list)rows.push({...r,level:id})}rows.sort((a,b)=>a.ms-b.ms||String(a.name).localeCompare(String(b.name)));return lbWithRanks(rows.slice(0,limit))}
+function lbLevelName(id){const l=LEVELS.find(x=>x.id===id);return l?l.name:String(id)}
+function lbRecordUpdate(saveObj,levelId,timeSec,prevBestSec){
+  const ms=lbMs(timeSec);if(!saveObj||typeof saveObj!=='object'||!lbValidLevel(levelId)||!(ms>0))return null;
+  if(!saveObj.records||typeof saveObj.records!=='object'||Array.isArray(saveObj.records))saveObj.records={};
+  const cur=saveObj.records[levelId]&&Number(saveObj.records[levelId].best)>0?saveObj.records[levelId]:null;
+  if(cur&&ms>=cur.best)return cur;
+  const prevMs=cur?cur.best:(prevBestSec>0?lbMs(prevBestSec):0);
+  const rec={best:ms,prev:prevMs>0?prevMs:0,delta:prevMs>ms?prevMs-ms:0,at:Date.now()};
+  saveObj.records[levelId]=rec;return rec;
+}
+function lbAggregateOwn(rows,uid,levelId){const mine=(rows||[]).filter(r=>r&&r.uid===uid&&Number.isInteger(r.ms));if(!mine.length)return null;mine.sort((a,b)=>a.ms-b.ms);const best=mine[0],rank=lbWithRanks([...rows].filter(r=>r&&Number.isInteger(r.ms)).sort((a,b)=>a.ms-b.ms)).find(r=>r.uid===uid);return {...best,level:best.level||levelId||'',rank:rank?rank.rank:null}}
+//END LEADERBOARD PURE
+const LB_CONFIG={apiKey:'AIzaSyDJhWSi7QZKXtOPYwKHPF7zPg_klh1If7w',authDomain:'damp-2406a.firebaseapp.com',projectId:'damp-2406a',appId:'1:940989851976:web:f8fd07c258afa71fd22b7d'};
+const LB_SDK_CDN='https://www.gstatic.com/firebasejs/10.14.1/';
+const lbState={initPromise:null,ready:false,loading:false,error:'',tab:'global',auth:'connecting',user:null,uid:'',name:'',cache:{},req:0,finishStatus:'',finishStatusOk:false,submitting:false,syncing:false,syncTried:{}};
+let lbF=null,lbDb=null,lbAuthObj=null;
+const lbEsc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function lbFinishText(){return lbState.finishStatus||'…'}
+function lbFinishClass(){const s=lbState.finishStatus;if(!s||/…|Posting|Checking/.test(s))return '';return lbState.finishStatusOk?'ok':'bad'}
+function lbSetFinishStatus(text,ok){lbState.finishStatus=text;lbState.finishStatusOk=!!ok;const el=document.getElementById('finPost');if(el){el.textContent=text;el.className=ok?'ok':(/…|Posting|Checking/.test(text)?'':'bad')}}
+function lbInit(){
+  if(lbState.initPromise)return lbState.initPromise;
+  lbState.initPromise=(async()=>{
+    try{
+      let parts;
+      try{parts=await Promise.all([import('/vendor/firebase/firebase-app.js'),import('/vendor/firebase/firebase-auth.js'),import('/vendor/firebase/firebase-firestore.js')])}
+      catch(e){parts=await Promise.all([import(LB_SDK_CDN+'firebase-app.js'),import(LB_SDK_CDN+'firebase-auth.js'),import(LB_SDK_CDN+'firebase-firestore.js')])}
+      const [appApi,authApi,fsApi]=parts;
+      const app=appApi.getApps().length?appApi.getApp():appApi.initializeApp(LB_CONFIG);
+      const auth=authApi.getAuth(app);lbAuthObj=auth;lbF=fsApi;lbDb=fsApi.getFirestore(app);
+      lbState.ready=true;lbState.auth='connecting';lbState.error='';
+      authApi.onAuthStateChanged(auth,who=>{lbApplyUser(who).catch(()=>{})});
+    }catch(e){
+      lbState.ready=false;lbState.auth='error';lbState.error='Online leaderboard unavailable. Check your connection and try again.';
+      console.debug('Cart Chaos board unavailable:',e&&e.message?e.message:e);if(mode==='leaderboard')renderLeaderboard();
+    }
+  })();
+  return lbState.initPromise;
+}
+async function lbApplyUser(who){
+  lbState.user=who||null;lbState.uid=who?who.uid:'';lbState.name='';lbState.cache={};
+  if(!who){lbState.auth='guest';if(mode==='leaderboard'){renderLeaderboard();lbFetchBoard(lbState.tab)}return}
+  lbState.auth='user';let nm='';
+  try{const r=await lbF.getDoc(lbF.doc(lbDb,'people',who.uid));if(r.exists())nm=String(r.data().name||'')}catch(e){}
+  if(!nm){try{nm=String(localStorage.getItem('damp-name')||'')}catch(e){}}
+  if(!nm)nm=String(who.email||'').split('@')[0];
+  lbState.name=lbCleanName(nm)||'player';
+  if(mode==='leaderboard'){renderLeaderboard();lbFetchBoard(lbState.tab)}
+  lbSyncLocal(false);
+}
+function lbErrorText(e){
+  const code=String(e&&e.code||''),msg=String(e&&e.message||'');
+  if(/permission-denied|insufficient permissions/i.test(code+' '+msg))return 'The online board is not readable yet. Publish the Cart Chaos Firestore rules on the DampGames.dk project.';
+  if(/unavailable|offline|network|failed to fetch|timeout|import/i.test(code+' '+msg))return 'Online leaderboard unavailable. Check your connection and try again.';
+  return 'Could not load the leaderboard. Please try again.';
+}
+function lbBestLocal(id){const rec=save.records&&save.records[id];if(rec&&rec.best>0)return rec.best;const t=bestOf(id);return t>0?lbMs(t):0}
+function lbMarkSent(uid,levelId,ms){
+  if(!uid||!lbValidLevel(levelId)||!Number.isFinite(ms))return;
+  if(!save.lbSent||typeof save.lbSent!=='object')save.lbSent={};
+  const mine=save.lbSent[uid]||(save.lbSent[uid]={}),prev=Number(mine[levelId])||0;
+  if(!prev||ms<prev)mine[levelId]=ms;
+  persist();if(mode==='leaderboard')renderLeaderboard();
+}
+async function lbSubmit(levelId,ms){
+  if(!lbState.ready||!lbDb||!lbF||!lbState.user)throw new Error('Not signed in.');
+  const nm=lbCleanName(lbState.name)||'player';
+  if(!lbValidScore(levelId,ms,nm))throw new Error('Score did not pass validation.');
+  if(lbState.submitting)throw new Error('Another score is being posted.');
+  lbState.submitting=true;
+  try{
+    const F=lbF,uid=lbState.uid,ref=F.doc(lbDb,'cartchaos_times',levelId,'scores',uid);
+    let existing=null;try{existing=await F.getDoc(ref)}catch(e){if(/permission-denied/i.test(String(e&&e.code||'')))throw e}
+    if(existing&&existing.exists()){const cur=existing.data();if(cur&&Number.isInteger(cur.ms)&&cur.ms<=ms){lbMarkSent(uid,levelId,cur.ms);return {skipped:true,ms:cur.ms}}}
+    await F.setDoc(ref,{name:nm,ms,at:F.serverTimestamp()});
+    lbMarkSent(uid,levelId,ms);
+    delete lbState.cache[levelId];delete lbState.cache.global;
+    if(mode==='leaderboard')lbFetchBoard(lbState.tab);
+    return {posted:true,ms};
+  }finally{lbState.submitting=false}
+}
+async function lbSyncLocal(force){
+  if(!lbState.ready||!lbState.user||lbState.syncing||!lbF||!lbDb)return;
+  lbState.syncing=true;
+  try{
+    for(const id of LB_LEVELS){
+      const best=lbBestLocal(id);if(!best||!lbValidScore(id,best,lbState.name))continue;
+      const sent=save.lbSent&&save.lbSent[lbState.uid]&&save.lbSent[lbState.uid][id];
+      if(sent&&sent<=best)continue;
+      const key=lbState.uid+':'+id+':'+best;if(!force&&lbState.syncTried[key])continue;
+      try{await lbSubmit(id,best)}catch(e){lbState.syncTried[key]=true;console.debug('Cart Chaos board:',e&&e.message?e.message:e)}
+    }
+  }finally{lbState.syncing=false}
+  if(mode==='leaderboard')renderLeaderboard();
+}
+function lbOnFinish(levelId,ms){
+  if(!lbValidLevel(levelId))return;
+  lbSetFinishStatus('Checking player…',false);
+  (async()=>{
+    try{
+      await lbInit();
+      if(!lbState.ready){lbSetFinishStatus('Online leaderboard unavailable',false);return}
+      let waited=0;while(lbState.auth==='connecting'&&waited<3000){await new Promise(r=>setTimeout(r,100));waited+=100}
+      if(!lbState.user){lbSetFinishStatus('Sign in on DampGames.dk to post your time',false);return}
+      if(!Number.isInteger(ms)||ms<LB_MIN_MS){lbSetFinishStatus('Run too short to post to the online board',false);return}
+      if(ms>LB_MAX_MS){lbSetFinishStatus('Run too long to post to the online board',false);return}
+      if(!lbValidScore(levelId,ms,lbState.name)){lbSetFinishStatus('Score did not pass validation',false);return}
+      const sent=save.lbSent&&save.lbSent[lbState.uid]&&save.lbSent[lbState.uid][levelId];
+      if(sent&&sent<=ms){lbSetFinishStatus('Already posted '+lbClock(sent)+' ✓',true);return}
+      lbSetFinishStatus('Posting to online leaderboard…',false);
+      try{
+        const r=await lbSubmit(levelId,ms);
+        lbSetFinishStatus((r&&r.skipped?'Online best is already '+lbClock(r.ms):'Posted to online leaderboard')+' ✓',true);
+      }catch(e){
+        let stored=null;try{const sn=await lbF.getDoc(lbF.doc(lbDb,'cartchaos_times',levelId,'scores',lbState.uid));if(sn.exists())stored=Number(sn.data().ms)||null}catch(_){}
+        if(stored&&stored<=ms){lbMarkSent(lbState.uid,levelId,stored);lbSetFinishStatus('Online best is already '+lbClock(stored)+' ✓',true)}
+        else{
+          const denied=/permission/i.test(String(e&&e.code||'')+' '+String(e&&e.message||''));
+          lbSetFinishStatus(denied?'Not posted: Firestore rules for cartchaos_times are not published yet':'Not posted: online leaderboard unavailable',false);
+          console.debug('Cart Chaos board:',e&&e.message?e.message:e);
+        }
+      }
+    }catch(e){lbSetFinishStatus('Online leaderboard unavailable',false)}
+  })();
+}
+async function lbCountLess(levelId,ms){
+  try{const F=lbF,q=F.query(F.collection(lbDb,'cartchaos_times',levelId,'scores'),F.where('ms','<',ms));const sn=await F.getCountFromServer(q);return Number(sn.data().count)||0}
+  catch(e){return null}
+}
+async function lbFetchBoard(tab){
+  if(tab!=='global'&&!lbValidLevel(tab))tab='global';
+  const token=++lbState.req;lbState.loading=true;lbState.error='';
+  if(mode==='leaderboard')renderLeaderboard();
+  try{
+    await lbInit();
+    if(!lbState.ready||!lbDb||!lbF)throw new Error('Leaderboard service is unavailable');
+    const F=lbF,db=lbDb,uid=lbState.uid;
+    const fetchLevel=async id=>{
+      const q=F.query(F.collection(db,'cartchaos_times',id,'scores'),F.orderBy('ms','asc'),F.limit(LB_PUBLIC_LIMIT));
+      const snap=await F.getDocs(q),out=[];
+      snap.forEach(d=>{const v=d.data()||{},row={uid:d.id,name:lbCleanName(v.name),ms:Number(v.ms),at:v.at&&v.at.toMillis?v.at.toMillis():Number(v.at)||0};if(lbValidScore(id,row.ms,row.name))out.push(row)});
+      return out;
+    };
+    let rows=[],own=null;
+    if(tab==='global'){
+      const lists=await Promise.all(LB_LEVELS.map(async id=>({id,rows:await fetchLevel(id)})));
+      const by={};for(const e of lists)by[e.id]=e.rows;
+      rows=lbMergeGlobal(by,50);
+      if(uid){
+        own=rows.find(r=>r.uid===uid)||null;
+        if(!own){
+          const mine=await Promise.all(LB_LEVELS.map(async id=>{try{const sn=await F.getDoc(F.doc(db,'cartchaos_times',id,'scores',uid));if(!sn.exists())return null;const v=sn.data()||{},ms=Number(v.ms),nm=lbCleanName(v.name);if(!lbValidScore(id,ms,nm))return null;return {uid,name:nm,ms,level:id}}catch(e){return null}}));
+          const valid=mine.filter(Boolean).sort((a,b)=>a.ms-b.ms)[0];
+          if(valid){const counts=await Promise.all(LB_LEVELS.map(id=>lbCountLess(id,valid.ms)));if(counts.every(c=>c!==null))valid.rank=counts.reduce((a,b)=>a+b,0)+1;else valid.rank=null;own=valid}
+        }
+      }
+    }else{
+      const list=await fetchLevel(tab);rows=lbWithRanks(list.slice(0,LB_PUBLIC_LIMIT));
+      if(uid){
+        own=rows.find(r=>r.uid===uid)||null;
+        if(!own){try{const sn=await F.getDoc(F.doc(db,'cartchaos_times',tab,'scores',uid));if(sn.exists()){const v=sn.data()||{},ms=Number(v.ms),nm=lbCleanName(v.name);if(lbValidScore(tab,ms,nm)){const c=await lbCountLess(tab,ms);own={uid,name:nm,ms,level:tab,rank:c===null?null:c+1}}}}catch(e){}}
+      }
+    }
+    if(token!==lbState.req)return;
+    lbState.cache[tab]={rows,own,at:Date.now()};lbState.loading=false;lbState.error='';
+  }catch(e){if(token!==lbState.req)return;lbState.loading=false;lbState.error=lbErrorText(e);console.debug('Cart Chaos board:',e&&e.message?e.message:e)}
+  if(mode==='leaderboard')renderLeaderboard();
+}
+function lbRowHtml(r,tab,isMe,index){
+  const rankCls=r.rank&&r.rank<=3?' rank-'+r.rank:'',nm=String(r.name||'?'),initial=lbEsc(nm.trim().charAt(0).toUpperCase()||'?');
+  let hue=0;for(let i=0;i<nm.length;i++)hue=(hue*31+nm.charCodeAt(i))%360;
+  const lvl=tab==='global'?'<span class="lb-lvl">'+lbEsc(lbLevelName(r.level))+'</span>':'';
+  const sub=tab==='global'?'Global top times':'Same-level ranking';
+  return '<div class="lb-row'+rankCls+(isMe?' me':'')+'" style="animation-delay:'+Math.min(index,10)*26+'ms">'+
+    '<span class="lb-rank">'+(r.rank||'–')+'</span>'+
+    '<span class="lb-ava" style="--h:'+hue+'" aria-hidden="true">'+initial+'</span>'+
+    '<span class="lb-who"><b>'+lbEsc(nm)+(isMe?'<em>YOU</em>':'')+'</b><small>'+sub+'</small></span>'+lvl+
+    '<b class="lb-time">'+lbClock(r.ms)+'</b></div>';
+}
+function lbRecordsHtml(){
+  let html='';
+  for(const id of LB_LEVELS){
+    const l=LEVELS.find(x=>x.id===id)||{name:id},rec=save.records&&save.records[id],t=(save.times[id]||[])[0]||0;
+    const best=rec&&rec.best>0?rec.best:(t>0?lbMs(t):0),prev=rec?Number(rec.prev)||0:0,delta=rec?Math.max(0,Number(rec.delta)||0):0;
+    const sent=lbState.uid&&save.lbSent&&save.lbSent[lbState.uid]&&save.lbSent[lbState.uid][id];
+    const posted=sent&&best&&sent<=best,isOn=lbState.tab===id;
+    const status=posted?'<span class="posted">✓ Posted online</span>':(lbState.user&&best&&lbState.ready?'<span class="local">Not posted yet</span>':'');
+    let sub=!best?'Complete this world to set a record':(prev>0?'Previous best '+lbClock(prev)+(delta>0?' <b class="gain">−'+(delta/1000).toFixed(2)+'s</b>':''):'First recorded time');
+    html+='<div class="lb-rec'+(isOn?' on':'')+'"><div class="lb-rec-top"><b>'+lbEsc(l.name)+'</b><span>'+(best?lbClock(best):'--:--.---')+'</span></div><div class="lb-rec-sub"><span>'+sub+'</span>'+status+'</div></div>';
+  }
+  return html;
+}
+function renderLeaderboard(){
+  if(!$('leaderboard'))return;
+  const tab=lbState.tab||'global';
+  const tabs=$('lbTabs');
+  if(tabs)tabs.innerHTML='<button type="button" role="tab" aria-selected="'+(tab==='global')+'" class="'+(tab==='global'?'on':'')+'" data-lb-tab="global">Global</button>'+LB_LEVELS.map((id,i)=>'<button type="button" role="tab" aria-selected="'+(tab===id)+'" class="'+(tab===id?'on':'')+'" data-lb-tab="'+id+'">'+lbEsc(lbLevelName(id))+'</button>').join('');
+  const auth=$('lbAuth'),authTxt=$('lbAuthText');
+  if(auth&&authTxt){const st=lbState.auth;auth.classList.toggle('user',st==='user');auth.classList.toggle('guest',st==='guest');auth.classList.toggle('error',st==='error');authTxt.textContent=st==='user'?'Signed in as '+lbState.name:st==='guest'?'Guest · view only':st==='error'?'Online offline':'Checking DampGames.dk account…'}
+  const rf=$('lbRefresh');if(rf){rf.classList.toggle('loading',!!lbState.loading);rf.disabled=!!lbState.loading}
+  const head=$('lbBoardHead');
+  if(head){
+    const title=tab==='global'?'Global Top Times':lbLevelName(tab);
+    const sub=tab==='global'?'All worlds · quickest runs first':'Same-level ranking · quickest time per player';
+    const c=lbState.cache[tab];
+    head.innerHTML='<div><h3>'+lbEsc(title)+'</h3><p>'+lbEsc(sub)+'</p></div><span class="lb-count">'+(c?c.rows.length+(c.rows.length===1?' entry':' entries'):lbState.loading?'Loading…':'')+'</span>';
+  }
+  const list=$('lbList'),c=lbState.cache[tab];
+  if(list){
+    let html='';
+    if(!c){
+      if(lbState.error)html='<div class="lb-state"><b>Leaderboard unavailable</b><p>'+lbEsc(lbState.error)+'</p><button type="button" class="btn btn-primary" data-lb-action="retry">Try Again</button></div>';
+      else html='<div class="lb-state" style="padding-bottom:14px"><div class="lb-spinner"></div><p>Loading online times…</p></div>'+Array.from({length:5},()=>'<div class="lb-skel"></div>').join('');
+    }else{
+      if(lbState.error)html+='<div class="lb-inline-err">'+lbEsc(lbState.error)+'</div>';
+      if(!c.rows.length&&!lbState.loading){
+        html+='<div class="lb-state"><b>No times posted yet</b><p>'+(tab==='global'?'Be the first to put a time on the global board.':'Nobody has posted a time on '+lbEsc(lbLevelName(tab))+' yet.')+(lbState.user?' Finish a run to claim first place.':' Sign in on DampGames.dk to post a time.')+'</p></div>';
+      }else{
+        c.rows.forEach((r,i)=>{html+=lbRowHtml(r,tab,r.uid&&r.uid===lbState.uid,i)});
+        if(c.own&&!c.rows.some(r=>r.uid===lbState.uid))html+='<div class="lb-me-pin"><small>Your position</small>'+lbRowHtml(c.own,tab,true,0)+'</div>';
+        if(lbState.loading)html+='<div class="lb-state" style="padding:8px"><div class="lb-spinner" style="width:20px;height:20px;border-width:3px"></div></div>';
+      }
+    }
+    list.innerHTML=html;
+  }
+  const rec=$('lbRecords');if(rec)rec.innerHTML=lbRecordsHtml();
+  const note=$('lbNote');
+  if(note){
+    let txt;
+    if(!lbState.ready&&lbState.error)txt=lbState.error;
+    else if(lbState.user)txt='Posting as '+lbEsc(lbState.name)+'. One row per player per world; only a faster time replaces it.';
+    else if(lbState.auth==='guest')txt='Guests can view every board. Sign in on DampGames.dk to post your times.';
+    else txt='Checking your DampGames.dk account…';
+    note.innerHTML=txt;
+  }
+}
+async function lbRefresh(forceSync){
+  if(lbState.loading)return;
+  if(!lbState.ready){lbState.initPromise=null;await lbInit()}
+  await lbFetchBoard(lbState.tab);
+  if(forceSync)lbSyncLocal(true);
+}
+function openLeaderboard(){
+  if(!lbState.tab)lbState.tab='global';renderLeaderboard();
+  lbInit().then(()=>{
+    if(!lbState.ready){renderLeaderboard();return}
+    const c=lbState.cache[lbState.tab];if(!c||Date.now()-c.at>20000)lbFetchBoard(lbState.tab);else renderLeaderboard();
+    lbSyncLocal(false);
+  });
+}
+{
+  const sec=$('leaderboard');
+  if(sec)sec.addEventListener('click',e=>{
+    const b=e.target.closest('button');if(!b||b.disabled)return;
+    if(b.dataset.lbTab){e.stopPropagation();uiSound('click');lbState.tab=b.dataset.lbTab;renderLeaderboard();lbFetchBoard(lbState.tab);return}
+    if(b.dataset.lbAction==='retry'){e.stopPropagation();uiSound('click');lbRefresh(false);return}
+    if(b.id==='lbRefresh'){e.stopPropagation();uiSound('click');lbRefresh(true);return}
+  });
+}
+setTimeout(()=>{if(location.protocol!=='file:')lbInit()},1400);
 // ---------- animated 3D showcase: main-menu background and interactive garage ----------
 const showScene=new THREE.Scene();
 showScene.background=makeSky('#122a66','#ff9a55');
@@ -3774,6 +4167,18 @@ function showFinish(){
   const record=rw.prevBest>0&&time<rw.prevBest;
   const badge=$('finBadge');if(badge){const txt=custom?'TEST RUN':record?'NEW BEST!':rw.first?'FIRST CLEAR!':rw.clean?'CLEAN RUN!':'';badge.hidden=!txt;if(txt)badge.textContent=txt}
   const rEl=$('finReward');if(rEl){if(custom){rEl.hidden=false;rEl.innerHTML='<b>Test run</b><span>'+got+' coins collected · no campaign rewards paid</span>'}else{const dailyBonus=rw.dailyBonus||0;rEl.hidden=false;rEl.innerHTML='<b>+'+rw.total+' coins</b><span>'+rw.got+' collected · +'+rw.base+' finish · +'+rw.starBonus+' stars · +'+rw.fastBonus+' fast'+(rw.firstBonus?' · +'+rw.firstBonus+' first clear':'')+(rw.cleanBonus?' · +'+rw.cleanBonus+' clean run':'')+(dailyBonus?' · +'+dailyBonus+' daily bonus':'')+'</span>'}}
+  const frec=$('finRecord');
+  if(frec){
+    if(custom)frec.hidden=true;
+    else{
+      const prev=rw.prevBest||0,isPB=!prev||time<prev,imp=prev>0?Math.max(0,prev-time):0;let txt='';
+      if(isPB&&prev>0)txt='★ New personal best · '+imp.toFixed(2)+'s faster than your previous '+clock(prev);
+      else if(isPB)txt='★ First personal best recorded';
+      else if(prev>0)txt='Personal best '+clock(prev)+' · '+Math.max(0,time-prev).toFixed(2)+'s off the pace';
+      frec.innerHTML='<span>'+txt+'</span><b id="finPost" class="'+(typeof lbFinishClass==='function'?lbFinishClass():'')+'">'+(edEsc(typeof lbFinishText==='function'?lbFinishText():'…'))+'</b>';
+      frec.hidden=!txt;
+    }
+  }
   const fe=$('finEditor');if(fe)fe.hidden=!custom;
   const fn=$('finNext');if(fn){fn.hidden=!hasNext;fn.textContent='Next Level';fn.title=hasNext?LEVELS[nextI].name:''}
   const fr=$('finRetry');if(fr){fr.textContent='Play Again';fr.classList.toggle('btn-primary',!hasNext&&!custom);fr.classList.toggle('btn-ghost',hasNext||custom)}
@@ -4023,9 +4428,10 @@ window.__cc={get s(){return s},get scene(){return scene},get renderer(){return r
   teleport(z,off=0){const p=trackAt(TRK,z)||trackRef(TRK,z),yaw=Math.atan2(-p.tx,-p.tz),q=new THREE.Quaternion().setFromAxisAngle(_Y,yaw);body.setTranslation({x:p.x+p.rx*off,y:p.y+RIDE+.35,z:p.z+p.rz*off},true);body.setRotation({x:q.x,y:q.y,z:q.z,w:q.w},true);body.setLinvel({x:0,y:0,z:0},true);body.setAngvel({x:0,y:0,z:0},true);for(const w of wheelState){w.hit=false;w.len=SUSP.rest;w.comp=0;w.vn=0;w.force=0} s.yaw=yaw;camYaw=yaw;boostT=0;camera.position.set(p.x+Math.sin(yaw)*6,p.y+3.5,p.z+Math.cos(yaw)*6)},
   get rider(){return riderSlots.game},get flocks(){return flocks},get egg(){return eggPos},spawnFlock(){spawnFlock(body.translation())},honkTest(){honk()},
   get showInfo(){return {mode,cart:showCart.children.length,stage:showStage.children.length,root:showRoot.children.length,slot:showRiderSlot&&{built:showRiderSlot.built,anim:showRiderSlot.anim,cos:showRiderSlot.cos.length},off:showOff,cam:showCam.position.toArray(),sceneKids:showScene.children.length,canvas:[renderer.domElement.width,renderer.domElement.height]}},
-  force(i){forced=i},push(lin,ang){body.applyImpulse(lin,true);body.applyTorqueImpulse(ang,true)},step(n=1){for(let k=0;k<n;k++)step(1/60)},start(i){startLevel(i)},  get save(){return save},get run(){return run},get reward(){return lastReward},get mode(){return mode},get daily(){return save.daily},get ach(){return save.ach},ready:true}; // test hook
-if(window.__cc)window.__cc.replay={get active(){return replay.active},get t(){return replay.t},get dur(){return replay.dur},get angle(){return replay.angle},get angles(){return REPLAY_ANGLES},get type(){return replay.type},get kind(){return replay.kind},get pendingReset(){return replay.pendingReset},get frames(){return replay.frames.length},get buf(){return replayBuf.length},get clock(){return replayClock},get overlayHidden(){return document.querySelector('#replay').hidden},get slowOn(){return document.querySelector('#replaySlow').classList.contains('on')},get fillWidth(){return document.querySelector('#replayFill').style.width},chooseAngle:replayChooseAngle,rateAt(u){return replayRate(u)},sampleAt(t){return replay.frames.length?replayPoseAt(t):null},trigger(type,kind,impact){replayNextAt=0;return replayStart(type||'crash',kind||'barrier',impact||9)},schedule(type,kind,impact){replayNextAt=0;return replaySchedule(type||'crash',kind||'barrier',impact||9)},skip:skipReplay};
+  force(i){forced=i},push(lin,ang){body.applyImpulse(lin,true);body.applyTorqueImpulse(ang,true)},step(n=1){for(let k=0;k<n;k++){if(replay.active)break;step(1/60)}},start(i){startLevel(i)},  get save(){return save},get run(){return run},get reward(){return lastReward},get mode(){return mode},get daily(){return save.daily},get ach(){return save.ach},ready:true}; // test hook
+if(window.__cc)window.__cc.replay={get active(){return replay.active},get t(){return replay.t},get dur(){return replay.dur},get angle(){return replay.angle},get angles(){return REPLAY_ANGLES},get type(){return replay.type},get kind(){return replay.kind},get pendingReset(){return replay.pendingReset},get frames(){return replay.frames.length},get buf(){return replayBuf.length},get clock(){return replayClock},get nextAt(){return replayNextAt},get pending(){return replayPending?replayPending.type:''},get overlayHidden(){return document.querySelector('#replay').hidden},get slowOn(){return document.querySelector('#replaySlow').classList.contains('on')},get fillWidth(){return document.querySelector('#replayFill').style.width},chooseAngle:replayChooseAngle,rateAt(u){return replayRate(u)},sampleAt(t){return replay.frames.length?replayPoseAt(t):null},advance(sec=1){const n=Math.min(900,Math.max(1,Math.round(sec*60)));for(let i=0;i<n&&replay.active;i++)replayUpdateView(1/60,performance.now()+i*16);return replay.active},trigger(type,kind,impact){replayNextAt=0;return replayStart(type||'crash',kind||'barrier',impact||9)},schedule(type,kind,impact){replayNextAt=0;return replaySchedule(type||'crash',kind||'barrier',impact||9)},skip:skipReplay};
 if(window.__cc)window.__cc.ghost={get rec(){return ghostRec},get play(){return ghostPlay},get active(){return !!ghostPlay},get info(){return lastGhostInfo},get mode(){return save.ghostMode},setMode(m){save.ghostMode=['none','best','prev'].includes(m)?m:'best';persist();if(typeof render==='function')render();if(typeof ghostPrepare==='function'&&mode==='play')ghostPrepare()},sampleAt:ghostSampleAt,delta:ghostDelta,norm:ghostNorm,saveResult:ghostSaveResult,get visual(){return ghostVisual},get hudHidden(){const h=document.querySelector('#ghostHud');return h?h.hidden:true},get hudText(){const h=document.querySelector('#ghostDelta');return h?h.textContent:''}};
+if(window.__cc)window.__cc.lb={get state(){return {ready:lbState.ready,loading:lbState.loading,error:lbState.error,tab:lbState.tab,auth:lbState.auth,uid:lbState.uid,name:lbState.name,finishStatus:lbState.finishStatus,finishStatusOk:lbState.finishStatusOk,submitting:lbState.submitting,cache:Object.fromEntries(Object.entries(lbState.cache).map(([k,v])=>[k,{rows:v.rows.length,own:v.own,at:v.at}]))}},setTab(t){if(t==='global'||lbValidLevel(t)){lbState.tab=t;renderLeaderboard()}},refresh:lbRefresh,fetch:lbFetchBoard,open:openLeaderboard,pure:{lbCleanName,lbValidLevel,lbValidScore,lbMs,lbClock,lbWithRanks,lbMergeGlobal,lbRecordUpdate,lbAggregateOwn,lbLevelName}};
 if(window.__cc)window.__cc.editor={get def(){return editorDef},get sel(){return editorSel},get snap(){return editorSnap},get testActive(){return editorTestActive},get saved(){return editorSavedLevels()},get undoDepth(){return editorUndoStack.length},get redoDepth(){return editorRedoStack.length},open:openEditorFromMenu,newLevel:editorNewLevel,add:editorAdd,select:editorSelect,deleteSel:editorDelete,duplicate:editorDuplicate,nudge:editorNudge,setProp:editorPropInput,undo:editorUndoStep,redo:editorRedoStep,toggleSnap(){editorSnap=!editorSnap;editorRenderUI()},save:editorSave,load(id){editorLoadSelected(id)},deleteSaved:editorDeleteSaved,validate:validateEditorDef,chain:edChain,runtime:editorToRuntimeLevel,test:startEditorTest,exit:exitEditorTest,placeZ(z){editorStation=edNum(z,-4000,20,editorStation);const pz=$('edPlaceZ');if(pz)pz.value=editorStation},get cam(){return {x:edCam.pos.x,y:edCam.pos.y,z:edCam.pos.z,yaw:edCam.yaw,pitch:edCam.pitch}},setCam(o){if(Number.isFinite(o.x))edCam.pos.x=o.x;if(Number.isFinite(o.y))edCam.pos.y=o.y;if(Number.isFinite(o.z))edCam.pos.z=o.z;if(Number.isFinite(o.yaw))edCam.yaw=o.yaw;if(Number.isFinite(o.pitch))edCam.pitch=o.pitch},pickAt:editorPickAt};
 $('help').textContent='WASD or arrows to drive, Space to jump, H to honk, R to restart. Boost pads give a burst of speed. Esc or P to pause. Gamepad: RT go, LT brake, stick steer, A jump, Y horn, Start pause, Back restart.'+(window.CC_MODELS?' Blender models on.':' Blender models off: models.js not found.');
 }catch(e){$('help').textContent='Could not start the game: '+e.message}

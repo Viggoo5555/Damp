@@ -32,7 +32,7 @@ Worlds and details:
 Controls: WASD or arrows drive, Space jumps, H honks the horn, R restarts, Esc or P pauses. Boost pads give a burst of speed. F3 toggles the developer performance overlay. Gamepad: RT go, LT brake, left stick steer, A jump, Y horn, Start pause, Back restart. Menus work with mouse, keyboard or gamepad. Keys can be rebound in Settings.
 
 Interface:
-- Main menu with animated 3D cart showcase, logo, Play, Garage, Levels, Settings, Challenges, Awards, Stats and coin balance.
+- Main menu with animated 3D cart showcase, logo, Play, Garage, Levels, Settings, Challenges, Awards, Stats, Leaderboard, Editor and coin balance.
 - Gameplay HUD: speedometer, coin counter, progress bar with checkpoints, timer, best time, boost meter, speed effect, toasts and pause.
 - Finish screen: stars, time, best time, coins, world progress, rewards (any daily bonus is added into the shown total and listed on its own line so the total matches the coins paid), confetti and Play Again / Next Level / Main Menu buttons. Escape, pause and the horn are ignored while this screen is open.
 - Level select cards show preview images (img/sky.jpg, img/desert.jpg, img/frost.jpg, img/magma.jpg), difficulty, best time, earned stars, star times, coin count, cleared badge and lock state.
@@ -52,6 +52,38 @@ Performance and graphics:
 - Repeated prop kinds (trees, rocks, clouds, islands, coins, bridge posts, flags, signs, barriers and more) render with InstancedMesh, one batch per model primitive per kind, keeping original materials so glowing lamps, boost pads and coins stay bright. Scenery batches compact by section, LOD and frustum; coins and hazards stay rendered in view. Soft scenery such as trees, clouds and islands never casts shadows, including single-instance fallback props.
 - Geometry and materials are shared through caches (materials by colour, box geometry by size, one rope cylinder, shared LOD materials). Level-only geometry, materials and the sky texture are disposed when a level is rebuilt; shared model assets stay cached. Trails, weather and ash reuse fixed particle buffers, so no objects are created per frame.
 - Physics: decorative scenery has no physics bodies. Obstacles use simple box, cylinder and convex colliders, the road uses trimesh colliders, and static colliders never move or update. Distant dynamic and kinematic bodies and their colliders are disabled while inactive, and kinematic motion updates are skipped for disabled movers and rolling hazards. A full Green Highlands autopilot run finished with all nine sections streamed and no enabled body with a disabled collider.
+
+Level editor:
+- Open Editor from the main menu. Build tracks in a 3D editing view with a free camera: drag on the scene to orbit, use the mouse wheel to move forward or back, WASD moves sideways and forward/back, Q/E moves down/up and Shift moves faster. A mouse click selects an object.
+- Object palette: straight track, curved track, bridge, ramp, platform, checkpoint, finish line, coin, barrel, barrier, crate, cone, moving barrier, boost pad, tree, rock and decoration. Track pieces snap end to end on the placement grid.
+- Click to select. Move, rotate and scale with the on-screen controls, nudge keys or the properties panel. Duplicate (Ctrl+D), delete (Del), undo and redo (Ctrl+Z / Ctrl+Y), grid snap toggle. These keys are ignored while typing in a field.
+- Save custom levels locally with a name, load, rename and delete saved levels. Levels must have a start, a finish and a valid route before saving.
+- Test Level launches real CART CHAOS gameplay on the edited track. Pause and choose Back to Editor, or finish and press Back to Editor, to return with the draft intact.
+- Level data is versioned plain JSON (id, name, theme, grid, objects with kind, position, rotation and scale) so online sharing can be added later.
+- The editor never changes campaign levels, campaign records or campaign ghosts.
+
+Ghost racing:
+- Every completed campaign run records pose, rotation and speed samples at 10 Hz against the race timer, interpolated smoothly during playback. Up to 3600 samples (six minutes) are kept per run.
+- Saved ghosts: personal best and previous attempt for each campaign world. Custom editor levels do not store ghosts.
+- Pick No ghost, Personal best or Previous attempt on the Levels card before starting a race. The choice is saved.
+- The ghost is a translucent cyan copy of the cart and rider with no physics body, so it never collides with the player or obstacles. A HUD chip shows AHEAD or BEHIND with the live time gap, and the Levels cards show ghost times.
+
+Cinematic crash replay:
+- Gameplay poses are recorded into a short ring buffer at 30 Hz using the real physics body. Replays play that recorded motion, so the replay shows the actual crash and the physics body stays where it was.
+- Only meaningful crashes trigger a replay (hazard impacts above the threshold, flips and big falls). Tiny bumps are ignored, and a cool-down stops the same crash from triggering repeatedly.
+- Camera picks itself from the crash: side view for barriers and ramps, wide cinematic for barrels and falls, elevated for flips and moving barriers, close-up for crates and cones. Replay speed eases into slow motion around the impact.
+- Cinematic letterbox bars, a crash replay badge, camera name, slow-motion tag, progress bar and a clear Skip button. Skip with the button, Space, Esc or Enter. Letterboxed HUD is dimmed while replaying.
+- Flips and falls return to the track after the replay (or immediately on skip); other crashes resume from the frozen pose. A short ramp returns the camera smoothly to gameplay, and the race timer and physics pause during playback.
+
+Online leaderboard:
+- Uses the existing DampGames.dk Firebase project (damp-2406a), loading the site's own vendor Firebase SDK (/vendor/firebase/firebase-app.js, firebase-auth.js, firebase-firestore.js) with a same-version gstatic 10.14.1 fallback. No second Firebase project and no new auth system.
+- Players are identified by the existing Damp account login (Email/Password accounts from the Damp site). The player name comes from the people/{uid} document, then localStorage damp-name, then the email prefix, trimmed to 24 characters. Guests can view every board but cannot post; the finish screen tells them to sign in on DampGames.dk.
+- Firestore data: cartchaos_times/{levelId}/scores/{uid} = { name, ms, at }, where levelId is one of sky, desert, frost or magma. Reads are public; each signed-in owner writes only their own row with a server timestamp.
+- Leaderboard screen (main menu button): Global tab merges the top times from all four worlds and shows player name, rank, completed world and time. Per-world tabs rank times from that world only. Tabs, refresh button, loading spinner, error and retry states, empty states, and signed-in / guest / offline status are shown.
+- Top three rows use gold, silver and bronze styling. The player's own row is highlighted with a YOU badge and pinned under the list when the player is outside the loaded top 40. The side panel shows each world's personal best, previous best, improvement, and whether the best is posted online.
+- Finishing a campaign level validates the run, updates your local record (best, previous best, improvement), then posts to the board if signed in. Only a faster time replaces an existing Firestore row; duplicate and slower submissions are skipped on the client and rejected by the rules. The finish screen shows the posting result.
+- Firestore security rules live in firestore.rules (the full DampGames.dk rules with the Cart Chaos block added, existing rules unchanged). The rules allow reads only for the four campaign worlds, require the signed-in owner and matching uid document, validate name (1 to 24 characters), integer milliseconds (10000 to 1800000), only the name/ms/at fields, and request.time as the timestamp. Create is refused if a row already exists, updates must be strictly faster, and deletes are always refused.
+- To go live, the DampGames.dk owner must publish firestore.rules to the damp-2406a project (Firebase console or firebase deploy --only firestore:rules). Until then the game shows real loading and error states and does not fake any data. Campaign times under 10 seconds or over 30 minutes stay local only.
 
 Test: node test.mjs && node ui.mjs
 

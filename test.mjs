@@ -209,3 +209,18 @@ console.log('Stage 2 checks passed');
   assert(Object.keys(CATALOG).filter(id=>CATALOG[id].cat==='cart').length===8,'eight carts including Blue Classic');
   assert(Object.keys(CATALOG).filter(id=>CATALOG[id].cat==='trail').length===6,'six trail choices');
   console.log('Stage 3 customisation asset checks passed'); }
+
+// --- Stage 8: character rig, funny events, horns and audio
+{ const models=fs.readFileSync('models.js','utf8');
+  for(const kind of ['bird','billboard','duck']) assert(models.includes('"'+kind+'":"'),'GLB for '+kind+' is in models.js');
+  const buf=fs.readFileSync('character.glb'),jl=buf.readUInt32LE(12),gltf=JSON.parse(buf.slice(20,20+jl).toString('utf8'));
+  const nodeNames=gltf.nodes.map(n=>n.name||'');
+  for(const n of ['CharHead','CharTorso','CharLegs','CC_character']) assert(nodeNames.includes(n),'character rig node '+n+' exists');
+  const clips=(gltf.animations||[]).map(a=>a.name.toLowerCase());
+  for(const c of ['idle','air','crash','finish']) assert(clips.some(n=>n.includes(c)),'character animation clip '+c+' exists');
+  const html=fs.readFileSync('index.html','utf8');
+  for(const token of ['function honk()','MUSIC_TRACKS','function spawnFlock','#wipe.go','function cartPersonalitySfx','function setRiderAnim','ensureBirdProto','eggPos','SECRET_LINES','Secret shortcut!','DEFAULT_KEYS={left:\'KeyA\',right:\'KeyD\',up:\'KeyW\',down:\'KeyS\',jump:\'Space\',boost:\'ShiftLeft\',restart:\'KeyR\',pause:\'KeyP\',horn:\'KeyH\'']) assert(html.includes(token),'Stage 8 code has '+token);
+  assert(html.includes("['horn','Cart horn']"),'horn key is listed in the controls');
+  for(const id of ['sky','desert','frost','magma']) assert(new RegExp(id+':\\[-\\d+,\\s*-?1\\]').test(html),'secret shortcut line is set for '+id);
+  assert(/stats\.shortcuts=\(save\.stats\.shortcuts\|\|0\)\+1/.test(html),'finding a shortcut counts toward Explorer');
+  console.log('Stage 8 character rig, funny events and audio checks passed'); }

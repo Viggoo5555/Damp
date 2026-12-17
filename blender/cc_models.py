@@ -241,59 +241,108 @@ def build_wheel(coll):
     return b.build(coll)
 
 # ---------------------------------------------------------------- CHARACTER (seated in the cart)
+# ---------------------------------------------------------------- CHARACTER RIG (root + legs + torso + head, with NLA clips)
+CHAR_TORSO_PIVOT = (0, -.45, 1.0)
+CHAR_HEAD_PIVOT = (0, -.45, 1.31)
+
+def _char_part(coll, name, pivot, build_fn):
+    b = Mesh(name)
+    build_fn(b)
+    ob = b.build(coll)
+    ob.data.transform(Matrix.Translation(-Vector(pivot)))
+    ob.location = pivot
+    ob.rotation_mode = 'XYZ'
+    return ob
+
+def _char_clip(ob, clip, keys):
+    """keys: [(frame, (rx, ry, rz)), ...] -> action pushed onto an NLA track named clip."""
+    ad = ob.animation_data_create()
+    act = bpy.data.actions.new(ob.name + '_' + clip)
+    ad.action = act
+    for f, rot in keys:
+        ob.rotation_euler = rot
+        ob.keyframe_insert('rotation_euler', frame=f)
+    ad.action = None
+    ob.rotation_euler = (0, 0, 0)
+    tr = ad.nla_tracks.new(); tr.name = clip
+    st = tr.strips.new(clip, int(keys[0][0]), act); st.name = clip
+    st.action_frame_start = keys[0][0]; st.action_frame_end = keys[-1][0]
+
 def build_character(coll):
-    b = Mesh('character')
     skin, hood, dhood, hair = mat('#f2b98d', .8), mat(RED, .85), mat(DRED, .85), mat('#5a3320', .9)
     jeans, shoe, sole = mat('#34507a', .9), mat(CREAM, .7), mat(NAVY, .8)
     toe = mat(RED, .6)
     strap, lens, eye, mouth = mat(NAVY, .6), mat('#6fd6ff', .15, .0, .45, 'lens'), mat(BLACK, .5), mat('#b5483a', .8)
-    hc = (0, -.45, 1.52)   # head centre
-    # pelvis + torso + hoodie details
-    b.box(jeans, (0, -.45, .82), (.42, .3, .2), bevel=.04)
-    b.box(hood, (0, -.47, 1.06), (.46, .3, .4), bevel=.07)
-    b.box(dhood, (0, -.47, .89), (.48, .32, .06), bevel=.02)                 # hem
-    b.sphere(dhood, (0, -.58, 1.27), .2, sc=(1.1, .65, .55), seg=8, rings=5)  # hood bunched behind the neck
-    b.box(dhood, (0, -.33, .98), (.28, .06, .13), bevel=.02)                  # pocket
-    b.cyl(skin, (0, -.45, 1.22), (0, -.45, 1.33), .075, sides=7)              # neck
-    # head
-    b.ico(skin, hc, .24, sc=(1.05, .98, 1.0), sub=2)
-    for s in (-1, 1):
-        b.sphere(skin, (s * .25, -.45, 1.5), .06, sc=(.5, .8, 1), seg=6, rings=4)       # ears
-        b.sphere(eye, (s * .09, -.217, 1.5), .028, seg=6, rings=4)                       # eyes
-    b.sphere(skin, (0, -.215, 1.46), .04, seg=6, rings=4)                                # nose
-    b.box(mouth, (0, -.222, 1.4), (.1, .02, .03))
-    # hair (cap covers the top + back of the head) and tufts
-    b.ico(hair, (0, -.5, 1.575), .26, sc=(1.02, .98, .78), sub=2)
-    rnd = random.Random(4)
-    for k, (x, y, rz) in enumerate([(-.15, -.45, .5), (-.03, -.38, -.2), (.12, -.47, .3), (.02, -.58, -.5), (-.14, -.6, .6), (.15, -.6, -.3)]):
-        b.pyramid(hair, (x, y, 1.72 + rnd.uniform(-.02, .02)), .075, .15 + rnd.uniform(0, .05), sides=5, twist=rz)
-    # goggles pushed up on the forehead: strap around the head + two lenses
-    for i in range(14):
-        a = 2 * math.pi * i / 14
-        px, py = .265 * math.cos(a), -.45 + .245 * math.sin(a)
-        b.box(strap, (px, py, 1.645), (.075, .075, .07), rot=(0, 0, a + math.pi / 2))
-    for s in (-1, 1):
-        b.cyl(strap, (s * .1, -.2, 1.65), (s * .1, -.255, 1.65), .08, sides=8)
-        b.cyl(lens, (s * .1, -.195, 1.65), (s * .1, -.22, 1.65), .056, sides=8)
-    # arms: shoulder -> elbow -> hands resting on the basket rim
-    for s in (-1, 1):
-        sh, el, hd = (s * .27, -.45, 1.2), (s * .43, -.33, 1.02), (s * .52, .02, 1.1)
-        b.sphere(hood, sh, .1, seg=7, rings=5)
-        b.cyl(hood, sh, el, .08, .072, sides=7)
-        b.cyl(hood, el, hd, .072, .066, sides=7)
-        b.cyl(dhood, lerp(el, hd, .8), hd, .07, .07, sides=7)                    # cuff
-        b.sphere(skin, (hd[0], hd[1] + .05, hd[2]), .068, seg=7, rings=5)       # hand
-    # legs: thigh -> knee -> ankle, sneakers
-    for s in (-1, 1):
-        hip, knee, ank = (s * .12, -.4, .82), (s * .13, .1, .88), (s * .14, .26, .58)
-        b.sphere(jeans, hip, .105, seg=7, rings=5)
-        b.cyl(jeans, hip, knee, .1, .088, sides=7)
-        b.sphere(jeans, knee, .09, seg=7, rings=5)
-        b.cyl(jeans, knee, ank, .086, .068, sides=7)
-        b.box(shoe, (s * .14, .33, .53), (.15, .28, .12), bevel=.03)
-        b.box(sole, (s * .14, .33, .475), (.16, .29, .03))
-        b.box(toe, (s * .14, .42, .54), (.12, .08, .1), bevel=.025)   # toe cap
-    return b.build(coll)
+    root = bpy.data.objects.new('CharRoot', None); coll.objects.link(root)
+    # legs, pelvis and sneakers stay planted in the cart
+    def legs(b):
+        b.box(jeans, (0, -.45, .82), (.42, .3, .2), bevel=.04)
+        for s in (-1, 1):
+            hip, knee, ank = (s * .12, -.4, .82), (s * .13, .1, .88), (s * .14, .26, .58)
+            b.sphere(jeans, hip, .105, seg=7, rings=5)
+            b.cyl(jeans, hip, knee, .1, .088, sides=7)
+            b.sphere(jeans, knee, .09, seg=7, rings=5)
+            b.cyl(jeans, knee, ank, .086, .068, sides=7)
+            b.box(shoe, (s * .14, .33, .53), (.15, .28, .12), bevel=.03)
+            b.box(sole, (s * .14, .33, .475), (.16, .29, .03))
+            b.box(toe, (s * .14, .42, .54), (.12, .08, .1), bevel=.025)
+    # torso, hoodie and arms pivot at the waist
+    def torso(b):
+        b.box(hood, (0, -.47, 1.06), (.46, .3, .4), bevel=.07)
+        b.box(dhood, (0, -.47, .89), (.48, .32, .06), bevel=.02)
+        b.sphere(dhood, (0, -.58, 1.27), .2, sc=(1.1, .65, .55), seg=8, rings=5)
+        b.box(dhood, (0, -.33, .98), (.28, .06, .13), bevel=.02)
+        b.cyl(skin, (0, -.45, 1.22), (0, -.45, 1.33), .075, sides=7)
+        for s in (-1, 1):
+            sh, el, hd = (s * .27, -.45, 1.2), (s * .43, -.33, 1.02), (s * .52, .02, 1.1)
+            b.sphere(hood, sh, .1, seg=7, rings=5)
+            b.cyl(hood, sh, el, .08, .072, sides=7)
+            b.cyl(hood, el, hd, .072, .066, sides=7)
+            b.cyl(dhood, lerp(el, hd, .8), hd, .07, .07, sides=7)
+            b.sphere(skin, (hd[0], hd[1] + .05, hd[2]), .068, seg=7, rings=5)
+    # head, hair and goggles pivot at the neck
+    def head(b):
+        hc = (0, -.45, 1.52)
+        b.ico(skin, hc, .24, sc=(1.05, .98, 1.0), sub=2)
+        for s in (-1, 1):
+            b.sphere(skin, (s * .25, -.45, 1.5), .06, sc=(.5, .8, 1), seg=6, rings=4)
+            b.sphere(eye, (s * .09, -.217, 1.5), .028, seg=6, rings=4)
+        b.sphere(skin, (0, -.215, 1.46), .04, seg=6, rings=4)
+        b.box(mouth, (0, -.222, 1.4), (.1, .02, .03))
+        b.ico(hair, (0, -.5, 1.575), .26, sc=(1.02, .98, .78), sub=2)
+        rnd = random.Random(4)
+        for k, (x, y, rz) in enumerate([(-.15, -.45, .5), (-.03, -.38, -.2), (.12, -.47, .3), (.02, -.58, -.5), (-.14, -.6, .6), (.15, -.6, -.3)]):
+            b.pyramid(hair, (x, y, 1.72 + rnd.uniform(-.02, .02)), .075, .15 + rnd.uniform(0, .05), sides=5, twist=rz)
+        for i in range(14):
+            a = 2 * math.pi * i / 14
+            px, py = .265 * math.cos(a), -.45 + .245 * math.sin(a)
+            b.box(strap, (px, py, 1.645), (.075, .075, .07), rot=(0, 0, a + math.pi / 2))
+        for s in (-1, 1):
+            b.cyl(strap, (s * .1, -.2, 1.65), (s * .1, -.255, 1.65), .08, sides=8)
+            b.cyl(lens, (s * .1, -.195, 1.65), (s * .1, -.22, 1.65), .056, sides=8)
+    legs_ob = _char_part(coll, 'CharLegs', (0, 0, 0), legs)
+    torso_ob = _char_part(coll, 'CharTorso', CHAR_TORSO_PIVOT, torso)
+    head_ob = _char_part(coll, 'CharHead', CHAR_HEAD_PIVOT, head)
+    for ob in (legs_ob, torso_ob, head_ob): ob.parent = root
+    # Blender clips (24 fps): idle, air, crash, finish. Torso and head share track names so NLA export merges them.
+    clips = {
+        'idle': {
+            'torso': [(1, (0, 0, 0)), (16, (.03, .045, .02)), (31, (0, 0, 0)), (46, (-.025, -.04, -.02)), (61, (0, 0, 0))],
+            'head': [(1, (0, 0, 0)), (16, (-.03, -.05, .05)), (31, (.02, .16, -.08)), (46, (.02, .06, .06)), (61, (0, 0, 0))]},
+        'air': {
+            'torso': [(1, (-.42, 0, 0)), (11, (-.5, .06, .03)), (21, (-.42, 0, 0))],
+            'head': [(1, (.18, 0, 0)), (11, (.24, -.08, -.04)), (21, (.18, 0, 0))]},
+        'crash': {
+            'torso': [(1, (.35, .3, .25)), (6, (-.28, -.36, -.3)), (11, (.32, .26, .22)), (16, (-.2, -.22, -.16)), (22, (.2, .14, .1)), (31, (0, 0, 0))],
+            'head': [(1, (-.2, -.3, -.25)), (6, (.26, .36, .3)), (11, (-.22, -.26, -.2)), (16, (.16, .2, .15)), (22, (-.1, -.1, -.08)), (31, (0, 0, 0))]},
+        'finish': {
+            'torso': [(1, (0, 0, 0)), (7, (.12, .1, 0)), (13, (-.3, -.12, 0)), (19, (-.12, .12, 0)), (25, (-.32, -.1, 0)), (31, (-.14, .1, 0)), (37, (-.28, -.08, 0)), (43, (-.1, .05, 0)), (49, (0, 0, 0))],
+            'head': [(1, (0, 0, 0)), (7, (-.08, -.08, 0)), (13, (.22, .12, 0)), (19, (.08, -.12, 0)), (25, (.24, .1, 0)), (31, (.1, -.1, 0)), (37, (.2, .08, 0)), (43, (.08, -.04, 0)), (49, (0, 0, 0))]},
+    }
+    for clip, parts in clips.items():
+        _char_clip(torso_ob, clip, parts['torso'])
+        _char_clip(head_ob, clip, parts['head'])
+    return root
 
 # ---------------------------------------------------------------- RAMP  (origin: centre of the floor, low end at -Y, 6 wide x 5 long x 1.8 high)
 def build_ramp(coll):
@@ -2310,6 +2359,74 @@ def build_magmatower(coll):
         b.ico(rock2 if rad > .42 else obsid, (x, y, .24), rad, sc=(1.2, 1, .75), sub=1, rot=(0, 0, x * 2))
     return b.build(coll)
 
+# ================================================================ FUN DETAILS (Stage 8)
+def build_bird(coll):
+    b = Mesh('bird')
+    white, grey, tip, beak, eye, foot = mat('#f7fbff', .85), mat('#c6d6e8', .85), mat('#2c334a', .7), mat('#ffb02e', .55), mat('#1b1d26', .5), mat('#ff8a1f', .6)
+    b.ico(white, (0, .02, 0), .22, sc=(.9, 1.55, .82), sub=1)
+    b.ico(grey, (0, .12, -.06), .17, sc=(1.0, 1.2, .7), sub=1)
+    b.ico(white, (0, -.3, .12), .145, sub=2)
+    b.cyl(beak, (0, -.4, .11), (0, -.64, .085), .065, .012, sides=5)
+    for s in (-1, 1):
+        b.ico(eye, (s * .09, -.385, .165), .028, sub=1)
+        b.box(white, (s * .47, .03, .17), (.78, .38, .065), rot=(0, -s * .34, s * .06), bevel=.03)
+        b.box(grey, (s * .34, -.03, .14), (.46, .44, .05), rot=(0, -s * .24, s * .04), bevel=.02)
+        b.box(tip, (s * .83, .09, .3), (.3, .3, .055), rot=(0, -s * .48, s * .08), bevel=.025)
+        b.box(grey, (s * .62, .06, .23), (.22, .25, .055), rot=(0, -s * .38, s * .05), bevel=.02)
+        b.cyl(foot, (s * .07, .02, -.16), (s * .08, -.11, -.23), .02, sides=4)
+    b.box(white, (0, .42, .04), (.38, .28, .06), rot=(-.25, 0, 0), bevel=.02)
+    b.box(tip, (0, .55, .09), (.28, .12, .05), rot=(-.3, 0, 0), bevel=.015)
+    return b.build(coll)
+
+def build_billboard(coll):
+    b = Mesh('billboard')
+    wood, dwood, cream, red, dark = mat('#a86b3d', .9), mat('#6f4429', .92), mat('#fff1d0', .82), mat('#e5322d', .7), mat('#232a3d', .7)
+    yellow, gold, iron, white, beak = mat('#ffd23e', .6), mat('#ffc928', .5, .25), mat('#4a4048', .6, .3), mat('#f7fbff', .85), mat('#ffb02e', .55)
+    for s in (-1, 1):
+        b.box(dwood, (s * 1.35, 0, 1.15), (.22, .22, 2.3), bevel=.03)
+        b.box(iron, (s * 1.35, 0, .12), (.55, .55, .24), bevel=.06)
+        b.bar(wood, (s * 1.48, .22, .4), (s * 1.48, .22, 2.0), .12, .12)
+    b.box(dwood, (0, 0, 2.5), (3.75, .24, 1.85), bevel=.07)
+    b.box(wood, (0, 0, 2.5), (3.9, .18, .16), bevel=.04)
+    for z in (1.62, 3.38): b.box(wood, (0, 0, z), (3.9, .26, .22), bevel=.05)
+    b.box(cream, (0, -.135, 2.5), (3.36, .07, 1.48), bevel=.04)
+    # painted warning triangle with exclamation mark
+    b.prism(yellow, [(-.64, -.42), (.64, -.42), (0, .46)], -.24, -.155, axis='y')
+    b.box(dark, (0, -.255, 2.42), (.15, .05, .44), bevel=.03)
+    b.box(dark, (0, -.255, 2.22), (.17, .05, .13), bevel=.03)
+    # little red cart pictogram on the left and a star on the right
+    b.box(red, (-1.02, -.2, 2.42), (.44, .06, .26), rot=(0, .12, 0), bevel=.03)
+    b.box(dark, (-1.02, -.2, 2.23), (.5, .07, .07), rot=(0, .12, 0), bevel=.02)
+    for x in (-1.17, -.9): b.cyl(dark, (x, -.21, 2.09), (x, -.27, 2.09), .085, sides=7)
+    b.box(gold, (1.1, -.2, 2.62), (.36, .06, .36), rot=(0, 0, math.pi / 4), bevel=.04)
+    b.box(gold, (.98, -.2, 2.85), (.24, .06, .24), rot=(0, 0, math.pi / 4), bevel=.03)
+    # a silly seagull perched on top of the board
+    b.ico(white, (.9, 0, 3.58), .22, sc=(1.0, 1.2, .9), sub=1); b.ico(white, (.9, -.17, 3.72), .14, sub=1)
+    b.cyl(beak, (.9, -.26, 3.72), (.9, -.44, 3.69), .055, .012, sides=5)
+    for s in (-1, 1):
+        b.ico(dark, (.9 + s * .085, -.25, 3.76), .026, sub=1)
+        b.box(mat('#c6d6e8', .85), (.9 + s * .28, .02, 3.55), (.34, .22, .06), rot=(0, -s * .35, 0), bevel=.02)
+    b.box(mat('#2c334a', .7), (1.2, .08, 3.62), (.14, .16, .05), rot=(0, -.42, 0))
+    # glow lamps above the board corners
+    for s in (-1, 1):
+        b.cyl(iron, (s * 1.35, 0, 3.5), (s * 1.35, 0, 3.78), .06, sides=5)
+        b.box(gold, (s * 1.35, 0, 3.86), (.3, .3, .06), bevel=.02); b.box(mat('#ffd66b', .35, 0, 1.2, 'lamp'), (s * 1.35, 0, 3.72), (.22, .22, .24), bevel=.02)
+    return b.build(coll)
+
+def build_duck(coll):
+    b = Mesh('duck')
+    yellow, yellow2, orange, dark, white = mat('#ffd23e', .62), mat('#f2b400', .66), mat('#ff8a1f', .55), mat('#1b1d26', .5), mat('#fff6d6', .6)
+    b.ico(yellow, (0, .04, .38), .36, sc=(1.25, .95, .9), sub=2)
+    b.ico(yellow2, (0, .1, .3), .3, sc=(1.2, .95, .7), sub=1)
+    b.ico(yellow, (0, .38, .54), .2, sc=(.9, 1.1, .75), sub=1, rot=(.5, 0, 0))
+    b.cyl(yellow, (0, -.14, .5), (0, -.27, .72), .17, .15, sides=9)
+    b.ico(yellow, (0, -.29, .78), .24, sub=2)
+    b.box(orange, (0, -.52, .75), (.19, .2, .08), bevel=.03); b.box(orange, (0, -.53, .7), (.15, .16, .045), bevel=.02)
+    for s in (-1, 1):
+        b.ico(dark, (s * .11, -.47, .84), .038, sub=1); b.ico(white, (s * .095, -.5, .855), .014, sub=1)
+        b.ico(yellow2, (s * .33, .06, .4), .2, sc=(.32, .9, .68), sub=1, rot=(0, 0, s * .15))
+    return b.build(coll)
+
 # ---------------------------------------------------------------- orchestration
 ASSETS = [('cart', build_cart), ('wheel', build_wheel), ('character', build_character), ('ramp', build_ramp), ('crate', build_crate),
           ('cart_gold', build_cart_gold), ('cart_racing', build_cart_racing), ('cart_wood', build_cart_wood), ('cart_neon', build_cart_neon),
@@ -2331,14 +2448,21 @@ ASSETS = [('cart', build_cart), ('wheel', build_wheel), ('character', build_char
           ('cactus', build_cactus), ('desertrock', build_desertrock), ('desertisland', build_desertisland), ('mesaruins', build_mesaruins),
           ('sandcloud', build_sandcloud), ('tumbleweed', build_tumbleweed), ('sandcrate', build_sandcrate), ('deserttower', build_deserttower), ('desertarch', build_desertarch),
           ('snowpine', build_snowpine), ('frostrock', build_frostrock), ('frozenwaterfall', build_frozenwaterfall), ('icepeak', build_icepeak), ('frosttower', build_frosttower),
-          ('volcanorock', build_volcanorock), ('lavafall', build_lavafall), ('lavariver', build_lavariver), ('volcano', build_volcano), ('magmatower', build_magmatower)]
+          ('volcanorock', build_volcanorock), ('lavafall', build_lavafall), ('lavariver', build_lavariver), ('volcano', build_volcano), ('magmatower', build_magmatower),
+          ('bird', build_bird), ('billboard', build_billboard), ('duck', build_duck)]
+
+def _select_tree(ob):
+    ob.select_set(True)
+    for c in ob.children: _select_tree(c)
 
 def export_glb(ob, path):
     for o in bpy.context.view_layer.objects: o.select_set(False)
-    ob.select_set(True)
+    _select_tree(ob)
     bpy.context.view_layer.objects.active = ob
-    bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True, export_apply=True,
-                              export_cameras=False, export_lights=False)
+    kw = dict(filepath=path, export_format='GLB', use_selection=True, export_apply=True, export_cameras=False, export_lights=False)
+    if ob.animation_data or any(c.animation_data for c in ob.children_recursive):
+        kw.update(export_animations=True, export_animation_mode='NLA_TRACKS', export_nla_strips=True, export_force_sampling=True, export_frame_range=False)
+    bpy.ops.export_scene.gltf(**kw)
 
 def write_models_js(out_dir, names):
     data = {n: base64.b64encode(open(os.path.join(out_dir, n + '.glb'), 'rb').read()).decode() for n in names}

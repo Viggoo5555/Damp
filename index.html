@@ -83,7 +83,7 @@ section{position:fixed;inset:0;z-index:5;overflow:auto;overscroll-behavior:conta
 /* help line */
 #help{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:8;max-width:min(760px,92vw);padding:8px 14px;border-radius:14px;background:rgba(6,14,32,.74);border:1px solid var(--line);font:700 11.5px/1.35 var(--body);color:#b9c9e8;text-align:center;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);pointer-events:none}
 #help.error{display:block!important;background:#5a1414;color:#ffd9d9;font-size:15px;z-index:99;animation:none!important;opacity:1!important;visibility:visible!important}
-body[data-mode="menu"] #help,body[data-mode="levels"] #help,body[data-mode="garage"] #help,body[data-mode="settings"] #help,body[data-mode="paused"] #help{display:none}
+body[data-mode="menu"] #help,body[data-mode="levels"] #help,body[data-mode="garage"] #help,body[data-mode="settings"] #help,body[data-mode="paused"] #help,body[data-mode="daily"] #help,body[data-mode="achievements"] #help,body[data-mode="stats"] #help{display:none}
 body[data-mode="play"] #help{animation:helpFade 9s ease forwards}
 @keyframes helpFade{0%,78%{opacity:1}100%{opacity:0;visibility:hidden}}
 /* gameplay HUD */
@@ -366,10 +366,99 @@ body[data-mode="play"] #help{animation:helpFade 9s ease forwards}
   .settings-card{padding:14px}
   .set-group{padding:11px}
 }
+/* progression hubs: daily challenges, achievements, stats */
+.menu-row-2 .btn{font-size:12.5px;padding:11px 10px;border-radius:15px;min-width:0;position:relative}
+.nav-badge{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:20px;padding:0 6px;border-radius:999px;background:linear-gradient(180deg,#ffd23e,#ff8a1f);color:#2a1500;font:900 10px/1 var(--body);letter-spacing:.03em;box-shadow:0 2px 0 #a64600}
+.nav-badge.quiet{background:rgba(8,18,42,.7);color:#cfe0ff;box-shadow:none;border:1px solid var(--line)}
+.hub-card{width:min(1020px,100%)}
+.hub-count{min-width:46px;padding:8px 12px;border-radius:999px;background:rgba(4,10,24,.55);border:1px solid var(--line);font:800 12px/1 var(--body);letter-spacing:.06em;color:#dbe7ff;text-align:center;white-space:nowrap}
+.hub-count b{font:400 18px/1 var(--disp);color:var(--yellow)}
+.daily-info{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font:800 12px/1.35 var(--body);color:#b9c9e8}
+.daily-bonus{padding:5px 11px;border-radius:999px;background:rgba(255,201,40,.12);border:1px solid rgba(255,201,40,.35);color:#ffe08a;font:800 10.5px/1 var(--body);letter-spacing:.08em;text-transform:uppercase;white-space:nowrap}
+.daily-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.daily-card{position:relative;display:flex;flex-direction:column;gap:9px;padding:14px;border-radius:20px;background:linear-gradient(180deg,rgba(30,54,102,.76),rgba(10,22,48,.9));border:1px solid var(--line);box-shadow:0 10px 22px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.1);transition:transform .18s,border-color .18s,box-shadow .18s;overflow:hidden}
+.daily-card:hover{transform:translateY(-3px);border-color:rgba(255,201,40,.45)}
+.daily-card.done{border-color:rgba(69,224,138,.55);background:linear-gradient(180deg,rgba(24,72,74,.78),rgba(10,34,42,.9));box-shadow:0 0 26px rgba(69,224,138,.18),inset 0 1px 0 rgba(255,255,255,.12)}
+.daily-card.just{animation:cardBought .65s cubic-bezier(.2,1.5,.3,1)}
+.dc-top{display:flex;align-items:center;gap:10px}
+.dc-ico,.ach-ico,.stat-ico,.toast-ico{display:grid;place-items:center;width:42px;height:42px;border-radius:14px;flex:0 0 auto;font-size:21px;line-height:1;background:linear-gradient(180deg,rgba(255,201,40,.24),rgba(255,138,31,.1));border:1px solid rgba(255,201,40,.38);box-shadow:inset 0 1px 0 rgba(255,255,255,.16)}
+.daily-card.done .dc-ico{background:linear-gradient(180deg,rgba(69,224,138,.35),rgba(20,90,60,.25));border-color:rgba(69,224,138,.55)}
+.dc-title{font:400 19px/1.08 var(--disp);letter-spacing:.02em;color:#fff}
+.dc-reward{margin-left:auto;display:inline-flex;align-items:center;gap:4px;padding:5px 8px;border-radius:999px;background:rgba(4,10,24,.55);border:1px solid rgba(255,201,40,.32);font:800 10.5px/1 var(--body);color:#ffe08a;white-space:nowrap}
+.dc-reward .coin-ico{width:14px;height:14px;border-width:2px;box-shadow:0 1px 0 #8a5300}
+.dc-reward .coin-ico::after{display:none}
+.dc-text{font:800 12px/1.4 var(--body);color:#cfdcf7;flex:1}
+.dc-bar{height:10px;border-radius:999px;background:rgba(4,10,24,.72);border:1px solid rgba(255,255,255,.1);overflow:hidden;box-shadow:inset 0 2px 4px rgba(0,0,0,.45)}
+.dc-fill{height:100%;width:0;border-radius:999px;background:linear-gradient(90deg,#ffc928,#ff8a1f);box-shadow:0 0 10px rgba(255,150,30,.5);transition:width .4s cubic-bezier(.2,.9,.3,1)}
+.daily-card.done .dc-fill{background:linear-gradient(90deg,#6ff0a8,#2fc276);box-shadow:0 0 10px rgba(69,224,138,.55)}
+.dc-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;font:800 10.5px/1 var(--body);letter-spacing:.08em;text-transform:uppercase;color:#9fb3d9}
+.daily-card.done .dc-status{color:var(--green)}
+.hub-note{padding:10px 14px;border-radius:14px;background:rgba(5,12,28,.5);border:1px solid var(--line);font:800 12px/1.35 var(--body);color:#cfe0ff;text-align:center}
+.hub-note.good{border-color:rgba(69,224,138,.45);color:#c9ffe0;background:rgba(20,80,48,.28)}
+.daily-resets{margin-left:auto;font:800 10px/1 var(--body);letter-spacing:.08em;text-transform:uppercase;color:#9fb3d9}
+.ach-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ach-card{position:relative;display:flex;align-items:center;gap:12px;padding:12px;border-radius:18px;background:linear-gradient(180deg,rgba(28,50,96,.66),rgba(9,21,46,.88));border:1px solid var(--line);box-shadow:inset 0 1px 0 rgba(255,255,255,.08);transition:transform .18s,border-color .18s}
+.ach-card:hover{transform:translateY(-2px)}
+.ach-ico{width:50px;height:50px;font-size:25px;border-radius:16px}
+.ach-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.ach-name{font:400 19px/1 var(--disp);letter-spacing:.02em;color:#fff}
+.ach-desc{font:700 11.5px/1.3 var(--body);color:#aebfe2}
+.ach-bar{height:7px;margin-top:3px;border-radius:999px;background:rgba(4,10,24,.7);overflow:hidden;border:1px solid rgba(255,255,255,.08)}
+.ach-fill{height:100%;width:0;border-radius:999px;background:linear-gradient(90deg,#ffc928,#ff8a1f)}
+.ach-prog{font:800 10px/1 var(--body);letter-spacing:.08em;text-transform:uppercase;color:#ffd76a;white-space:nowrap}
+.ach-card.locked{filter:saturate(.35);opacity:.78}
+.ach-card.locked .ach-ico{background:rgba(4,10,24,.45);border-color:var(--line);box-shadow:none}
+.ach-card.locked .ach-name{color:#c4d2ee}
+.ach-card.unlocked{border-color:rgba(255,201,40,.5);background:linear-gradient(180deg,rgba(62,80,112,.72),rgba(16,32,64,.9));box-shadow:0 0 22px rgba(255,170,40,.12),inset 0 1px 0 rgba(255,255,255,.16)}
+.ach-card.unlocked .ach-ico{background:linear-gradient(180deg,#ffe15a,#ff9a1f);border-color:#fff3c4;box-shadow:0 4px 0 #a64600,0 0 18px rgba(255,170,40,.45)}
+.ach-card.unlocked .ach-fill{background:linear-gradient(90deg,#6ff0a8,#2fc276)}
+.ach-card.unlocked .ach-prog{color:var(--green)}
+.ach-medal{position:absolute;right:9px;top:8px;width:18px;height:18px;border-radius:50%;display:grid;place-items:center;background:var(--green);color:#06301a;font:900 11px/1 var(--body);box-shadow:0 2px 0 #0b6a3a}
+.stats-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.stat-card{display:flex;flex-direction:column;gap:7px;padding:12px;border-radius:18px;background:linear-gradient(180deg,rgba(28,50,96,.66),rgba(9,21,46,.88));border:1px solid var(--line);box-shadow:inset 0 1px 0 rgba(255,255,255,.08);min-width:0}
+.stat-top{display:flex;align-items:center;gap:8px}
+.stat-ico{width:32px;height:32px;border-radius:10px;font-size:17px}
+.stat-lbl{font:800 9.5px/1.25 var(--body);letter-spacing:.12em;text-transform:uppercase;color:#a7b9dd}
+.stat-val{font:400 27px/1 var(--disp);letter-spacing:.02em;color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.35);font-variant-numeric:tabular-nums}
+.stat-val small{font:800 12px/1 var(--body);color:#b9c9e8;letter-spacing:.03em;margin-left:3px}
+.stats-worlds{display:flex;flex-direction:column;gap:8px}
+.sw-row{display:flex;align-items:center;gap:12px;padding:10px 13px;border-radius:16px;background:rgba(5,12,28,.5);border:1px solid var(--line)}
+.sw-name{font:400 19px/1 var(--disp);letter-spacing:.02em;color:#fff;flex:1;min-width:0}
+.sw-stars{font-size:17px;letter-spacing:2px;color:#33456e;white-space:nowrap}
+.sw-stars .on{color:var(--yellow);text-shadow:0 0 10px rgba(255,201,40,.55)}
+.sw-time{min-width:86px;text-align:right;font:400 19px/1 var(--disp);color:#fff;font-variant-numeric:tabular-nums}
+.sw-time.none{color:#8fa6cf;font-size:15px}
+.sw-tries{min-width:62px;text-align:right;font:800 10px/1 var(--body);letter-spacing:.08em;text-transform:uppercase;color:#9fb3d9}
+#toasts{position:fixed;right:16px;top:16px;z-index:40;display:flex;flex-direction:column;gap:9px;width:min(348px,calc(100vw - 32px));pointer-events:none}
+.toast{display:flex;align-items:center;gap:11px;padding:11px 13px;border-radius:18px;background:linear-gradient(180deg,rgba(30,54,102,.97),rgba(9,20,44,.97));border:1px solid rgba(255,201,40,.62);box-shadow:0 18px 36px rgba(0,0,0,.5),0 0 26px rgba(255,170,40,.2);animation:toastIn .45s cubic-bezier(.2,1.3,.3,1) both}
+.toast.out{animation:toastOut .35s ease forwards}
+.toast-ico{width:44px;height:44px;font-size:22px;background:linear-gradient(180deg,#ffe15a,#ff9a1f);border-color:#fff3c4;box-shadow:0 3px 0 #a64600}
+.toast.daily{border-color:rgba(62,224,255,.55);box-shadow:0 18px 36px rgba(0,0,0,.5),0 0 26px rgba(62,224,255,.16)}
+.toast.daily .toast-ico{background:linear-gradient(180deg,#8ff3ff,#3ea8ff);border-color:#e4fbff;box-shadow:0 3px 0 #1c5b96}
+.toast div{display:flex;flex-direction:column;gap:2px;min-width:0}
+.toast small{font:800 9px/1 var(--body);letter-spacing:.18em;text-transform:uppercase;color:var(--yellow)}
+.toast.daily small{color:var(--cyan)}
+.toast b{font:400 19px/1.05 var(--disp);letter-spacing:.02em;color:#fff}
+.toast span{font:700 11px/1.3 var(--body);color:#b9c9e8}
+@keyframes toastIn{from{opacity:0;transform:translateX(42px) scale(.92)}to{opacity:1;transform:none}}
+@keyframes toastOut{to{opacity:0;transform:translateX(42px) scale(.95)}}
+@media (max-width:760px){
+  .daily-list{grid-template-columns:1fr}
+  .ach-grid{grid-template-columns:1fr}
+  .stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .hub-card{padding:14px}
+  .sw-row{gap:8px;padding:9px 10px;flex-wrap:wrap}
+  .sw-name{font-size:17px;flex:1 1 46%}
+  .sw-time{font-size:17px;min-width:72px}
+  .sw-tries{display:none}
+  #toasts{top:10px;right:10px;width:min(320px,calc(100vw - 20px))}
+}
+@media (prefers-reduced-motion:reduce){.toast,.daily-card,.ach-card{animation:none!important}}
 </style>
 <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet"></head><body>
 <div id="help">Loading…</div>
 <div id="fx" aria-hidden="true"></div>
+<div id="toasts" aria-live="polite" aria-atomic="false"></div>
 <div id="hudRoot" hidden>
   <div id="coins" class="hud-pill" title="Coins collected"><span class="coin-ico"></span><span class="coin-num"><b id="coinNow">0</b><small>/<span id="coinMax">0</span></small></span><span id="coinPop" class="coin-pop" aria-hidden="true">+1</span></div>
   <div id="hudTop">
@@ -448,6 +537,11 @@ body[data-mode="play"] #help{animation:helpFade 9s ease forwards}
           <button class="btn btn-ghost" data-go="levels"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4m0 1h12l-2.4 4L17 13H5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Levels</button>
           <button class="btn btn-ghost" data-go="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="15" cy="7" r="2.2" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="9" cy="12" r="2.2" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="17" cy="17" r="2.2" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>Settings</button>
         </div>
+        <div class="menu-row menu-row-2">
+          <button class="btn btn-ghost" data-go="daily"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M3.5 10h17M8 3v4M16 3v4M9 15l2 2 4-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Challenges <span id="dailyBadge" class="nav-badge" hidden>0/3</span></button>
+          <button class="btn btn-ghost" data-go="achievements"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v4a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 12v4M8.5 20h7M10 16h4v4h-4z" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>Awards <span id="achBadge" class="nav-badge quiet">0/12</span></button>
+          <button class="btn btn-ghost" data-go="stats"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-7" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/><path d="M3 20h18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>Stats</button>
+        </div>
       </nav>
     </div>
   </div>
@@ -464,6 +558,40 @@ body[data-mode="play"] #help{animation:helpFade 9s ease forwards}
       <div class="coin-panel" title="Your coins"><span class="coin-ico"></span><div><small>COINS</small><b id="levelsCoins">0</b></div></div>
     </div>
     <div id="levelList" class="level-grid"></div>
+  </div>
+</section>
+<section id="daily" class="screen" hidden>
+  <div class="screen-card glass hub-card">
+    <div class="screen-head">
+      <button class="icon-btn" data-go="menu" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <h2>Daily Challenges</h2>
+      <span class="hub-count" id="dailyTimer">Resets at midnight</span>
+    </div>
+    <div class="daily-info"><span>Three fresh challenges every day. Complete all three to open the bonus chest.</span><span class="daily-bonus">All 3 · +60 bonus coins</span></div>
+    <div id="dailyList" class="daily-list"></div>
+    <div id="dailyNote" class="hub-note">Challenges refresh automatically at midnight.</div>
+  </div>
+</section>
+<section id="achievements" class="screen" hidden>
+  <div class="screen-card glass hub-card">
+    <div class="screen-head">
+      <button class="icon-btn" data-go="menu" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <h2>Achievements</h2>
+      <span class="hub-count"><b id="achCount">0</b>/<span id="achTotal">12</span></span>
+    </div>
+    <div id="achList" class="ach-grid"></div>
+  </div>
+</section>
+<section id="stats" class="screen" hidden>
+  <div class="screen-card glass hub-card">
+    <div class="screen-head">
+      <button class="icon-btn" data-go="menu" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <h2>Records &amp; Stats</h2>
+      <span class="hub-count" id="statsFinishes">0 clears</span>
+    </div>
+    <div id="statsGrid" class="stats-grid"></div>
+    <div class="garage-sub">Best times by world</div>
+    <div id="statsWorlds" class="stats-worlds"></div>
   </div>
 </section>
 <section id="garage" hidden>
@@ -1263,7 +1391,7 @@ function reset(){
   for(const pl of planks){pl.state=0;pl.timer=0;pl.b.setBodyType(RAPIER.RigidBodyType.KinematicPositionBased,true);pl.b.setTranslation(pl.home,true);pl.b.setRotation(pl.q,true);pl.b.setLinvel({x:0,y:0,z:0},true);pl.b.setAngvel({x:0,y:0,z:0},true);pl.g.position.copy(pl.home);pl.g.quaternion.copy(pl.q)}
 }
 //SAVE
-const SAVE_DEFAULTS=()=>({coins:0,speed:0,grip:0,stab:0,color:'steel',char:'red',owned:['steel','red'],times:{},stars:{},cart:'steel',outfit:'red',pants:'pants_jeans',shoes:'shoe_sneakers',hair:'hair_short',hairColor:'hc_chestnut',hat:'hat_none',accessory:'acc_none',wheels:{color:'wc_steel',design:'wd_standard',material:'wm_rubber'},trail:'trail_none',ach:{},stats:{runs:0,finishes:0,distance:0,crashes:0,bestRunCoins:0,topSpeed:0,coinsCollected:0,perfectRuns:0,shortcuts:0},daily:null});
+const SAVE_DEFAULTS=()=>({coins:0,speed:0,grip:0,stab:0,color:'steel',char:'red',owned:['steel','red'],times:{},stars:{},cart:'steel',outfit:'red',pants:'pants_jeans',shoes:'shoe_sneakers',hair:'hair_short',hairColor:'hc_chestnut',hat:'hat_none',accessory:'acc_none',wheels:{color:'wc_steel',design:'wd_standard',material:'wm_rubber'},trail:'trail_none',ach:{},stats:{runs:0,finishes:0,distance:0,crashes:0,bestRunCoins:0,topSpeed:0,coinsCollected:0,coinsEarned:0,perfectRuns:0,shortcuts:0},daily:null});
 function normalizeSave(raw){
   const d=SAVE_DEFAULTS(),r=raw&&typeof raw==='object'&&!Array.isArray(raw)?raw:{},s={...r};
   if(Array.isArray(s.times))s.times={sky:s.times}; // saves before Stage 8 only had one level
@@ -1282,6 +1410,7 @@ function normalizeSave(raw){
   s.outfit=typeof r.outfit==='string'&&r.outfit?r.outfit:s.char;
   s.stats={...(r.stats&&typeof r.stats==='object'?r.stats:{})};
   for(const [k,v] of Object.entries(d.stats))if(!Number.isFinite(s.stats[k])||s.stats[k]<0)s.stats[k]=v;
+  if(!Number.isFinite((r.stats||{}).coinsEarned))s.stats.coinsEarned=(s.stats.coinsCollected||0)+Math.max(0,Math.floor(s.coins||0));
   if(s.daily!==null&&(typeof s.daily!=='object'||Array.isArray(s.daily)))s.daily=null;
   for(const id of [s.cart,s.outfit,...d.owned,'steel','red'])if(!s.owned.includes(id))s.owned.push(id);
   return s;
@@ -1389,7 +1518,7 @@ function show(next){
   if(next!=='settings')captureKey=null;
   if(!inGame){const fx=$('fx');if(fx){fx.style.opacity='0';fx.classList.remove('boost')}}
   document.body.dataset.mode=next;
-  if(next==='menu'||next==='levels'||next==='garage'||next==='settings')render();
+  if(next==='menu'||next==='levels'||next==='garage'||next==='settings'||next==='daily'||next==='achievements'||next==='stats')render();
   if(!(next==='play'&&!$('finish').hidden))document.activeElement?.blur?.();
   const first=document.querySelector('section:not([hidden]) button:not(:disabled)');
   if(first&&next!=='play'){try{first.focus({preventScroll:true})}catch{}}
@@ -1411,7 +1540,7 @@ addEventListener('click',e=>{
     const bought=isUp?(save[id]||0)>prevLv:(!wasOwned&&save.owned.includes(id));
     const equipped=isUp?bought:(save.color===id||save.char===id);
     if(bought||equipped){
-      persist();render();applyLook();paintShow();
+      persist();render();applyLook();paintShow();grantAchievements({type:'buy'});
       if(isUp){uiSound('buy');bumpCoins();garageNote(UPGRADES[id]+' upgraded to level '+save[id]+'!')}
       else if(bought){uiSound('buy');bumpCoins();garageNote(ITEMS[id].name+' unlocked and equipped!')}
       else{uiSound('click');garageNote(ITEMS[id].name+' equipped')}
@@ -1517,8 +1646,65 @@ function render(){
   $('menuCoins').textContent=save.coins;
   $('menuPlaySub').textContent='Level '+(curLevel+1)+' · '+LEVELS[curLevel].name;
   renderSettings();
+  renderDaily();renderAchievements();renderStats();
   applyLook();paintShow();
 }
+function dailyResetText(){
+  const now=new Date(),mid=new Date(now);mid.setHours(24,0,0,0);
+  const ms=Math.max(0,mid-now),h=Math.floor(ms/3600000),m=Math.floor(ms/60000)%60;
+  return 'Resets in '+h+'h '+m+'m';
+}
+function renderDaily(){
+  ensureDaily(save);
+  const d=save.daily,done=d.list.filter(c=>c.done).length;
+  const icons={coins:'🪙',time:'⏱️',clean:'✨',speed:'⚡',cart:'🛒',stars:'⭐',finish:'🏁'};
+  const titles={coins:'Coin Rush',time:'Quick Finish',clean:'Clean Sweep',speed:'Speed Trap',cart:'Cart Test',stars:'Star Run',finish:'Double Finish'};
+  $('dailyList').innerHTML=d.list.map(c=>{
+    const pct=Math.max(0,Math.min(100,Math.round((c.progress||0)/Math.max(1,c.goal)*100)));
+    const prog=c.type==='speed'?c.progress+' / '+c.goal+' km/h':c.type==='coins'?c.progress+' / '+c.goal+' coins':c.type==='finish'?c.progress+' / '+c.goal+' levels':c.done?'Complete':'Not yet';
+    return '<article class="daily-card'+(c.done?' done':'')+'"><div class="dc-top"><span class="dc-ico">'+(icons[c.type]||'🎯')+'</span><span class="dc-title">'+(titles[c.type]||'Challenge')+'</span><span class="dc-reward"><span class="coin-ico"></span>+'+c.reward+'</span></div><p class="dc-text">'+c.text+'</p><div class="dc-bar"><div class="dc-fill" style="width:'+pct+'%"></div></div><div class="dc-foot"><span>'+prog+'</span><span class="dc-status">'+(c.done?'✓ Claimed':'In progress')+'</span></div></article>';
+  }).join('');
+  $('dailyTimer').textContent=dailyResetText();
+  const note=$('dailyNote');
+  if(d.allDone){note.className='hub-note good';note.textContent='All three daily challenges complete! The +60 bonus chest is claimed. New challenges arrive at midnight.'}
+  else{note.className='hub-note';note.textContent=done+' of 3 complete. Finish all three for +60 bonus coins. Completed challenges pay out automatically.'}
+  const badge=$('dailyBadge');if(badge){badge.hidden=done===0;badge.textContent=done+'/3';badge.classList.toggle('quiet',done===0)}
+}
+function renderAchievements(){
+  const unlocked=ACHIEVEMENTS.filter(a=>save.ach[a.id]).length;
+  $('achList').innerHTML=ACHIEVEMENTS.map(a=>{
+    const ok=!!save.ach[a.id],pr=achievementProgress(a.id,save),p=pr[0],g=pr[1],pct=Math.max(0,Math.min(100,Math.round(p/Math.max(1,g)*100)));
+    const prog=ok?'Unlocked':g===1?'Locked':p+' / '+g;
+    return '<article class="ach-card '+(ok?'unlocked':'locked')+'">'+(ok?'<span class="ach-medal">✓</span>':'')+'<span class="ach-ico">'+a.icon+'</span><div class="ach-body"><b class="ach-name">'+a.name+'</b><span class="ach-desc">'+a.desc+'</span><div class="ach-bar"><div class="ach-fill" style="width:'+pct+'%"></div></div></div><span class="ach-prog">'+prog+'</span></article>';
+  }).join('');
+  $('achCount').textContent=unlocked;$('achTotal').textContent=ACHIEVEMENTS.length;
+  const badge=$('achBadge');if(badge)badge.textContent=unlocked+'/'+ACHIEVEMENTS.length;
+}
+function renderStats(){
+  const st=save.stats||{},all=Object.values(save.times).flat().filter(Number.isFinite),bestAll=all.length?Math.min(...all):0;
+  const dist=st.distance||0,distVal=dist>=1000?(dist/1000).toFixed(2):Math.round(dist),distUnit=dist>=1000?'km':'m';
+  const card=(ico,lbl,val,unit)=>'<div class="stat-card"><div class="stat-top"><span class="stat-ico">'+ico+'</span><span class="stat-lbl">'+lbl+'</span></div><div class="stat-val">'+val+(unit?'<small>'+unit+'</small>':'')+'</div></div>';
+  $('statsGrid').innerHTML=[
+    card('⏱️','Best completion time',bestAll?clock(bestAll):'--:--.-',''),
+    card('🪙','Most coins in one run',st.bestRunCoins||0,''),
+    card('⚡','Highest speed',Math.round(st.topSpeed||0),'km/h'),
+    card('🏁','Total levels completed',st.finishes||0,''),
+    card('🛣️','Total distance travelled',distVal,distUnit),
+    card('💥','Number of crashes',st.crashes||0,''),
+    card('✨','Perfect runs',st.perfectRuns||0,''),
+    card('🧭','Secret shortcuts',st.shortcuts||0,''),
+    card('🎮','Runs started',st.runs||0,''),
+    card('💰','Coins earned in total',st.coinsEarned||0,''),
+    card('📦','Coins collected in levels',st.coinsCollected||0,''),
+    card('🏆','Achievements',ACHIEVEMENTS.filter(a=>save.ach[a.id]).length, '/'+ACHIEVEMENTS.length)
+  ].join('');
+  $('statsWorlds').innerHTML=LEVELS.map(l=>{
+    const times=save.times[l.id]||[],t=times[0]||0,stars=t?Math.max(save.stars[l.id]||0,starsFor(l.id,t)):0;
+    return '<div class="sw-row"><span class="sw-name">'+l.name+'</span><span class="sw-stars" title="'+stars+' stars">'+[1,2,3].map(i=>'<span class="'+(i<=stars?'on':'')+'">★</span>').join('')+'</span><span class="sw-time'+(t?'':' none')+'">'+(t?clock(t):'No time yet')+'</span><span class="sw-tries">'+(times.length?times.length+(times.length===1?' run':' runs'):'Not cleared')+'</span></div>';
+  }).join('');
+  $('statsFinishes').textContent=(st.finishes||0)+' clears';
+}
+setInterval(()=>{const fresh=ensureDaily(save);if(fresh){persist();if(mode!=='play'&&mode!=='paused')render()}else if(mode==='daily'){const el=$('dailyTimer');if(el)el.textContent=dailyResetText()}},60000);
 // ---------- settings: audio, graphics quality, camera/steering sensitivity, key bindings ----------
 let captureKey=null;
 const KEY_ACTIONS=[['up','Accelerate'],['down','Brake / reverse'],['left','Steer left'],['right','Steer right'],['jump','Jump'],['boost','Boost'],['restart','Restart'],['pause','Pause']];
@@ -1567,15 +1753,161 @@ $('setSfx').addEventListener('change',()=>uiSound('click'));
 $('setCam').addEventListener('input',e=>{opts.camSens=+e.target.value/100;$('outCam').textContent=e.target.value+'%';saveOpts()});
 $('setSteer').addEventListener('input',e=>{opts.steerSens=+e.target.value/100;$('outSteer').textContent=e.target.value+'%';saveOpts()});
 //PROGRESS
-const levelOpen=(i,levels,times)=>i===0||(times[levels[i-1].id]||[]).length>0;
+const levelOpen=(i,levels,times)=>i===0||((times[levels[i-1].id]||[]).length>0)||((times[levels[i].id]||[]).length>0);
 //END PROGRESS
 const open=i=>levelOpen(i,LEVELS,save.times);
+//ACH
+const ACHIEVEMENTS=[
+  {id:'first_finish',name:'First Finish',desc:'Complete your first level.',icon:'🏁'},
+  {id:'speed_demon',name:'Speed Demon',desc:'Reach 70 km/h.',icon:'⚡'},
+  {id:'coin_collector',name:'Coin Collector',desc:'Earn 100 coins in total.',icon:'🪙'},
+  {id:'perfect_run',name:'Perfect Run',desc:'Finish a level without crashing.',icon:'✨'},
+  {id:'explorer',name:'Explorer',desc:'Discover a secret shortcut.',icon:'🧭'},
+  {id:'comeback',name:'Comeback',desc:'Recover from a big crash and reach a checkpoint.',icon:'💪'},
+  {id:'pro_driver',name:'Professional Driver',desc:'Complete a difficult level (difficulty 3 or more).',icon:'🏆'},
+  {id:'all_worlds',name:'World Tour',desc:'Finish all four worlds.',icon:'🌍'},
+  {id:'cart_collector',name:'Garage Boss',desc:'Own 3 different shopping carts.',icon:'🛒'},
+  {id:'style_icon',name:'Style Icon',desc:'Unlock 8 carts or cosmetics.',icon:'🎨'},
+  {id:'daily_dynamo',name:'Daily Dynamo',desc:'Complete all 3 daily challenges in one day.',icon:'📅'},
+  {id:'frequent_flyer',name:'Road Regular',desc:'Finish 10 runs.',icon:'🥇'}
+];
+const ACH_CART_IDS=['steel','blue','gold','racing','wood','neon','heavy','future'],ACH_WORLD_IDS=['sky','desert','frost','magma'];
+function achievementCount(save,ids){const owned=(save&&save.owned)||[];return ids.filter(id=>owned.includes(id)).length}
+function achievementProgress(id,save){
+  const st=(save&&save.stats)||{},ach=(save&&save.ach)||{},owned=(save&&save.owned)||[];
+  switch(id){
+    case 'first_finish':return [Math.min(1,st.finishes||0),1];
+    case 'speed_demon':return [Math.min(70,Math.round(st.topSpeed||0)),70];
+    case 'coin_collector':return [Math.min(100,Math.round(st.coinsEarned||0)),100];
+    case 'perfect_run':return [Math.min(1,st.perfectRuns||0),1];
+    case 'explorer':return [Math.min(1,st.shortcuts||0),1];
+    case 'comeback':return [ach.comeback?1:0,1];
+    case 'pro_driver':return [ach.pro_driver?1:0,1];
+    case 'all_worlds':return [ACH_WORLD_IDS.filter(w=>(save&&save.times&&save.times[w]||[]).length>0).length,4];
+    case 'cart_collector':return [Math.min(3,achievementCount(save,ACH_CART_IDS)),3];
+    case 'style_icon':return [Math.min(8,owned.filter(x=>x!=='steel'&&x!=='red').length),8];
+    case 'daily_dynamo':return [ach.daily_dynamo||(save&&save.daily&&save.daily.allDone)?1:0,1];
+    case 'frequent_flyer':return [Math.min(10,st.finishes||0),10];
+  }
+  return [0,1];
+}
+function checkAchievements(save,ev={}){
+  save.stats=save.stats||{};save.ach=save.ach||{};
+  if(typeof ev.kmh==='number'&&ev.kmh>(save.stats.topSpeed||0))save.stats.topSpeed=ev.kmh;
+  const out=[];
+  for(const a of ACHIEVEMENTS){
+    if(save.ach[a.id])continue;
+    let ok=false;
+    switch(a.id){
+      case 'first_finish':ok=(save.stats.finishes||0)>=1||ev.type==='finish';break;
+      case 'speed_demon':ok=Math.max(save.stats.topSpeed||0,ev.kmh||0)>=70;break;
+      case 'coin_collector':ok=(save.stats.coinsEarned||0)>=100;break;
+      case 'perfect_run':ok=(save.stats.perfectRuns||0)>=1||(ev.type==='finish'&&!!ev.clean);break;
+      case 'explorer':ok=(save.stats.shortcuts||0)>=1;break;
+      case 'comeback':ok=(ev.type==='checkpoint'||ev.type==='finish')&&!!ev.recovering;break;
+      case 'pro_driver':ok=ev.type==='finish'&&(ev.diff||0)>=3;break;
+      case 'all_worlds':ok=ACH_WORLD_IDS.every(w=>(save.times&&save.times[w]||[]).length>0);break;
+      case 'cart_collector':ok=achievementCount(save,ACH_CART_IDS)>=3;break;
+      case 'style_icon':ok=(save.owned||[]).filter(x=>x!=='steel'&&x!=='red').length>=8;break;
+      case 'daily_dynamo':ok=!!(save.daily&&save.daily.allDone)||ev.type==='daily_all';break;
+      case 'frequent_flyer':ok=(save.stats.finishes||0)>=10;break;
+    }
+    if(ok){save.ach[a.id]=ev.now||1;out.push(a.id)}
+  }
+  return out;
+}
+//END ACH
+//DAILY
+const DAILY_LEVELS=[{id:'sky',name:'Green Highlands',gold:50},{id:'desert',name:'Desert Rush',gold:56},{id:'frost',name:'Snowy Summit',gold:58},{id:'magma',name:'Volcano Valley',gold:62}];
+const DAILY_CARTS={steel:'Classic Metal',blue:'Blue Classic',gold:'Golden Cart',racing:'Racing Cart',wood:'Wooden Cart',neon:'Neon Cart',heavy:'Industrial Cart',future:'Futuristic Cart'};
+function dailyDayKey(d=new Date()){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function dailyRng(seed){let a=seed>>>0;return()=>{a=(a+0x6D2B79F5)|0;let t=Math.imul(a^(a>>>15),1|a);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296}}
+function fmtDailyTime(s){return String(Math.floor(s/60)).padStart(2,'0')+':'+String(Math.floor(s%60)).padStart(2,'0')}
+function makeDailies(day,save){
+  const rnd=dailyRng([...String(day)].reduce((a,c)=>((a*33)^c.charCodeAt(0))>>>0,5381));
+  const times=(save&&save.times)||{},owned=(save&&save.owned)||[];
+  const openLevels=DAILY_LEVELS.filter(l=>l.id==='sky'||(times[l.id]||[]).length>0);
+  const lv=openLevels[Math.floor(rnd()*openLevels.length)]||DAILY_LEVELS[0];
+  const cartIds=Object.keys(DAILY_CARTS).filter(id=>owned.includes(id));
+  const cartId=(cartIds.length?cartIds:['steel'])[Math.floor(rnd()*Math.max(1,cartIds.length))];
+  const coinGoal=[35,50,70][Math.floor(rnd()*3)],limit=lv.gold+8,speedGoal=65;
+  const pool=[
+    {type:'coins',goal:coinGoal,reward:40,text:'Collect '+coinGoal+' coins today'},
+    {type:'time',goal:1,reward:50,param:{levelId:lv.id,limit},text:'Finish '+lv.name+' in under '+fmtDailyTime(limit)},
+    {type:'clean',goal:1,reward:50,text:'Finish any level without crashing'},
+    {type:'speed',goal:speedGoal,reward:40,text:'Reach '+speedGoal+' km/h in one run'},
+    {type:'cart',goal:1,reward:45,param:{cartId},text:'Finish a level with the '+DAILY_CARTS[cartId]},
+    {type:'stars',goal:2,reward:45,text:'Earn 2 stars in one run'},
+    {type:'finish',goal:2,reward:45,text:'Finish 2 levels today'}
+  ];
+  for(let i=pool.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]]}
+  return pool.slice(0,3).map((c,i)=>({...c,id:day+'-'+i,progress:0,done:false}));
+}
+function ensureDaily(save,now=new Date()){
+  const day=dailyDayKey(now);
+  if(!save.daily||save.daily.day!==day||!Array.isArray(save.daily.list)||save.daily.list.length!==3){save.daily={day,list:makeDailies(day,save),allDone:false};return true}
+  return false;
+}
+function dailyEvent(save,ev={}){
+  const d=save.daily;if(!d||!Array.isArray(d.list))return {newly:[],changed:false,allDone:false,coins:0};
+  let changed=false;const newly=[];const st=save.stats||(save.stats={});
+  for(const c of d.list){
+    if(c.done)continue;let hit=false;
+    if(c.type==='coins'&&ev.type==='coin'){const nv=Math.min(c.goal,(c.progress||0)+(ev.n||1));if(nv!==c.progress){c.progress=nv;changed=true}if(c.progress>=c.goal)hit=true}
+    else if(c.type==='speed'&&ev.type==='speed'){const nv=Math.min(c.goal,Math.floor(ev.kmh||0));if(nv>c.progress){c.progress=nv;changed=true}if(c.progress>=c.goal)hit=true}
+    else if(c.type==='time'&&ev.type==='finish'){if(ev.levelId===c.param.levelId&&ev.time<=c.param.limit){c.progress=1;changed=true;hit=true}}
+    else if(c.type==='clean'&&ev.type==='finish'){if(ev.clean){c.progress=1;changed=true;hit=true}}
+    else if(c.type==='cart'&&ev.type==='finish'){if(ev.cart===c.param.cartId){c.progress=1;changed=true;hit=true}}
+    else if(c.type==='stars'&&ev.type==='finish'){if((ev.stars||0)>=c.goal){c.progress=1;changed=true;hit=true}}
+    else if(c.type==='finish'&&ev.type==='finish'){const nv=Math.min(c.goal,(c.progress||0)+1);if(nv!==c.progress){c.progress=nv;changed=true}if(c.progress>=c.goal)hit=true}
+    if(hit&&!c.done){c.done=true;changed=true;newly.push(c);save.coins=(save.coins||0)+(c.reward||0);st.coinsEarned=(st.coinsEarned||0)+(c.reward||0)}
+  }
+  let allDone=false;const coins=newly.reduce((n,c)=>n+(c.reward||0),0);let bonus=0;
+  if(d.list.length&&d.list.every(c=>c.done)&&!d.allDone){d.allDone=true;changed=true;allDone=true;bonus=60;save.coins=(save.coins||0)+bonus;st.coinsEarned=(st.coinsEarned||0)+bonus}
+  return {newly,changed,allDone,coins:coins+bonus};
+}
+//END DAILY
+function achById(id){return ACHIEVEMENTS.find(a=>a.id===id)}
+function toastMsg(o){
+  const box=$('toasts');if(!box)return;
+  while(box.children.length>=4)box.firstElementChild.remove();
+  const el=document.createElement('div');el.className='toast'+(o.kind?' '+o.kind:'');
+  el.innerHTML='<span class="toast-ico">'+(o.icon||'🏆')+'</span><div><small>'+o.eyebrow+'</small><b>'+o.title+'</b><span>'+o.sub+'</span></div>';
+  box.appendChild(el);setTimeout(()=>{el.classList.add('out');setTimeout(()=>el.remove(),380)},4200);
+}
+function grantAchievements(ev={}){
+  const ids=checkAchievements(save,ev);if(!ids.length)return ids;
+  persist();
+  for(const id of ids){const a=achById(id);if(a)toastMsg({icon:a.icon,eyebrow:ev.type==='daily_all'?'Daily bonus unlocked':'Achievement unlocked',title:a.name,sub:a.desc})}
+  if(mode!=='play'&&mode!=='paused')render();
+  return ids;
+}
+function applyDaily(ev={}){
+  ensureDaily(save);const res=dailyEvent(save,ev);
+  for(const c of res.newly)toastMsg({kind:'daily',icon:'📅',eyebrow:'Daily challenge complete',title:'+'+c.reward+' coins',sub:c.text});
+  if(res.allDone)toastMsg({kind:'daily',icon:'🎁',eyebrow:'Bonus chest opened',title:'+60 coins',sub:'All three daily challenges complete!'});
+  if(res.changed||res.allDone){persist();if(mode!=='play'&&mode!=='paused')render()}
+  grantAchievements({...ev,dailyAll:res.allDone});
+  return res;
+}
+function onCoinPickup(c){applyDaily({type:'coin',n:1})}
+function onRunStep(dt){
+  if(running&&!run.counted){run.counted=true;save.stats.runs=(save.stats.runs||0)+1;persist()}
+  ensureDaily(save);
+  const kmh=Math.abs((typeof s!=='undefined'&&s?s.v||s.speed:0))*3.6;
+  const dc=save.daily&&save.daily.list.find(c=>c.type==='speed'&&!c.done);
+  if(dc&&Math.floor(kmh)>dc.progress)applyDaily({type:'speed',kmh});
+  if(kmh>=70&&!save.ach.speed_demon)grantAchievements({type:'speed',kmh});
+}
 function finished(n,t){
   const first=!(save.times[L.id]||[]).length,clean=run.crashes===0,prevBest=bestOf(L.id);
   const rw=calcFinishReward(L,t,n,first,clean);
   lastReward={...rw,first,clean,levelId:L.id,levelName:L.name,prevBest,time:t};
   save.coins+=rw.total;save.times[L.id]=[...(save.times[L.id]||[]),t].sort((a,b)=>a-b).slice(0,5);save.stars[L.id]=Math.max(save.stars[L.id]||0,rw.stars);
-  const st=save.stats;st.finishes++;st.bestRunCoins=Math.max(st.bestRunCoins||0,n);st.coinsCollected=(st.coinsCollected||0)+n;st.distance=(st.distance||0)+run.distance;st.crashes=(st.crashes||0)+run.crashes;st.topSpeed=Math.max(st.topSpeed||0,run.maxSpeed);if(clean)st.perfectRuns=(st.perfectRuns||0)+1;
+  const st=save.stats;st.finishes++;st.bestRunCoins=Math.max(st.bestRunCoins||0,n);st.coinsCollected=(st.coinsCollected||0)+n;st.coinsEarned=(st.coinsEarned||0)+rw.total;st.distance=(st.distance||0)+run.distance;st.crashes=(st.crashes||0)+run.crashes;st.topSpeed=Math.max(st.topSpeed||0,run.maxSpeed);if(clean)st.perfectRuns=(st.perfectRuns||0)+1;
+  const ev={type:'finish',levelId:L.id,diff:L.diff||1,time:t,stars:rw.stars,clean,got:n,cart:save.cart,recovering:run.recovering,kmh:run.maxSpeed};
+  const dres=applyDaily(ev);if(dres.coins)lastReward.dailyBonus=dres.coins;
+  grantAchievements({...ev,now:Date.now()});
   persist();render();bumpCoins();
   return first&&LEVELS[curLevel+1]?LEVELS[curLevel+1].name+' unlocked! ':'';
 }
@@ -1870,7 +2202,7 @@ function step(dt){
   if(typeof onRunStep==='function')onRunStep(dt);
   if(!done){const tp=body.translation();if(run.lastX!==null)run.distance+=Math.hypot(tp.x-run.lastX,tp.z-run.lastZ);run.lastX=tp.x;run.lastZ=tp.z;const kmhNow=Math.abs(s.v||s.speed)*3.6;if(kmhNow>run.maxSpeed)run.maxSpeed=kmhNow;if(kmhNow>(save.stats.topSpeed||0))save.stats.topSpeed=kmhNow}
   if(got>was[0]) beep(900,1500,0.12);
-  if(spawn.z!==was[1]) beep(500,1000,0.3);
+  if(spawn.z!==was[1]){beep(500,1000,0.3);if(run.recovering){run.recovering=false;grantAchievements({type:'checkpoint',recovering:true})}}
   if(done&&!was[2]) beep(600,1800,0.7);
 }
 let last=performance.now(),acc=0,finishT=0;
@@ -1912,7 +2244,7 @@ renderer.setAnimationLoop(now=>{
 window.__cc={get s(){return s},get steer(){return steerCur},get p(){return body.translation()},get rot(){return body.rotation()},get vel(){return body.linvel()},get angvel(){return body.angvel()},get wheels(){return wheelState},get impact(){return lastImpact},get L(){return L},get got(){return got},get done(){return done},get time(){return time},get spawn(){return spawn},get boost(){return boostT},get track(){return TRK},get planks(){return planks},get movers(){return movers},get pads(){return boostPads},
   get loose(){return loose},get barrels(){return barrels},get coins(){return coins},get world(){return world},get props(){return props},get stats(){return renderer.info.render},roadY,roadAt:z=>trackPose(z),trackAt:z=>trackAt(TRK,z),trackRef:z=>trackRef(TRK,z),lateralAt:(x,z)=>lateralAt(TRK,z,x),secAt:z=>trackAt(TRK,z),
   teleport(z,off=0){const p=trackAt(TRK,z)||trackRef(TRK,z),yaw=Math.atan2(-p.tx,-p.tz),q=new THREE.Quaternion().setFromAxisAngle(_Y,yaw);body.setTranslation({x:p.x+p.rx*off,y:p.y+RIDE+.35,z:p.z+p.rz*off},true);body.setRotation({x:q.x,y:q.y,z:q.z,w:q.w},true);body.setLinvel({x:0,y:0,z:0},true);body.setAngvel({x:0,y:0,z:0},true);for(const w of wheelState){w.hit=false;w.len=SUSP.rest;w.comp=0;w.vn=0;w.force=0} s.yaw=yaw;camYaw=yaw;boostT=0;camera.position.set(p.x+Math.sin(yaw)*6,p.y+3.5,p.z+Math.cos(yaw)*6)},
-  force(i){forced=i},push(lin,ang){body.applyImpulse(lin,true);body.applyTorqueImpulse(ang,true)},step(n=1){for(let k=0;k<n;k++)step(1/60)},start(i){startLevel(i)},get save(){return save},get run(){return run},get reward(){return lastReward},get mode(){return mode},ready:true}; // test hook
+  force(i){forced=i},push(lin,ang){body.applyImpulse(lin,true);body.applyTorqueImpulse(ang,true)},step(n=1){for(let k=0;k<n;k++)step(1/60)},start(i){startLevel(i)},  get save(){return save},get run(){return run},get reward(){return lastReward},get mode(){return mode},get daily(){return save.daily},get ach(){return save.ach},ready:true}; // test hook
 $('help').textContent='WASD or arrows to drive, Space to jump, Shift to boost, R to restart. Esc or P to pause. Gamepad: RT go, LT brake, stick steer, A jump, X boost, Start pause, Back restart.'+(window.CC_MODELS?' Blender models on.':' Blender models off: models.js not found.');
 }catch(e){$('help').textContent='Could not start the game: '+e.message}
 </script></body></html>

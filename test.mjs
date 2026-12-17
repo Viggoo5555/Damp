@@ -162,3 +162,32 @@ console.log('Stage 2 checks passed');
   assert(slow.stars===1&&slow.total===20&&slow.bonus===10,'slow non-first reward: '+slow.total);
   assert(fast.total>slow.total,'faster and cleaner runs pay more');
   console.log('Stage 1 save and reward checks passed'); }
+
+// --- Stage 2: achievements, daily challenges and legacy unlock handling
+{ const {normalizeSave}=new Function(h.split('//SAVE')[1].split('//END SAVE')[0]+';return{normalizeSave}')();
+  const {levelOpen}=new Function(h.split('//PROGRESS')[1].split('//END PROGRESS')[0]+';return{levelOpen}')();
+  const lv=[{id:'sky'},{id:'desert'},{id:'frost'},{id:'magma'}];
+  assert(levelOpen(1,lv,{sky:[40]})&&!levelOpen(2,lv,{sky:[40]})&&levelOpen(3,lv,{magma:[50]}),'progression opens the next world and keeps old saves open');
+  const {ACHIEVEMENTS,checkAchievements,achievementProgress}=new Function(h.split('//ACH')[1].split('//END ACH')[0]+';return{ACHIEVEMENTS,checkAchievements,achievementProgress}')();
+  assert(ACHIEVEMENTS.length>=10&&['first_finish','speed_demon','coin_collector','perfect_run','explorer','comeback','pro_driver'].every(id=>ACHIEVEMENTS.some(a=>a.id===id)),'required achievements exist');
+  const s=normalizeSave({owned:['steel','red']});
+  let u=checkAchievements(s,{type:'finish',diff:1,clean:true,levelId:'sky',stars:3,kmh:74,time:44});
+  assert(u.includes('first_finish')&&u.includes('speed_demon')&&u.includes('perfect_run')&&!u.includes('pro_driver'),'finish unlocks first finish, speed demon and perfect run: '+u);
+  s.stats.finishes=1;s.stats.coinsEarned=120;s.stats.shortcuts=1;s.owned.push('blue','gold','racing');
+  u=checkAchievements(s,{type:'finish',diff:3,clean:false,recovering:true});
+  assert(u.includes('coin_collector')&&u.includes('explorer')&&u.includes('pro_driver')&&u.includes('comeback')&&u.includes('cart_collector'),'more achievements unlock from their conditions: '+u);
+  assert(achievementProgress('coin_collector',s)[0]===100&&achievementProgress('cart_collector',s)[0]===3,'achievement progress is reported');
+  const {makeDailies,ensureDaily,dailyEvent,dailyDayKey}=new Function(h.split('//DAILY')[1].split('//END DAILY')[0]+';return{makeDailies,ensureDaily,dailyEvent,dailyDayKey}')();
+  const ds=normalizeSave({owned:['steel','red','blue']});
+  const d1=dailyDayKey(new Date(2026,11,17,12)),d2=dailyDayKey(new Date(2026,11,18,12));
+  assert(makeDailies(d1,ds).map(c=>c.type).join()===makeDailies(d1,ds).map(c=>c.type).join(),'daily challenges are stable for one day');
+  for(const day of ['2026-12-17','2026-12-18','2026-12-19','2026-12-20','2026-12-21']){const list=makeDailies(day,ds);assert(list.length===3&&new Set(list.map(c=>c.type)).size===3,'three different daily challenge types');for(const c of list)if(c.type==='cart')assert(['steel','blue'].includes(c.param.cartId),'daily cart challenge only asks for an owned cart');}
+  assert(ensureDaily(ds,new Date(2026,11,17,12))&&!ensureDaily(ds,new Date(2026,11,17,23)),'daily refreshes once per day and stays saved');
+  assert(ensureDaily(ds,new Date(2026,11,18,8)),'daily refreshes on the next day');
+  const t={coins:0,stats:{coinsEarned:0},daily:{day:'test',allDone:false,list:[
+    {type:'coins',goal:2,reward:40,progress:0,done:false},{type:'speed',goal:65,reward:40,progress:0,done:false},{type:'finish',goal:2,reward:45,progress:0,done:false}]}};
+  dailyEvent(t,{type:'coin'});assert(t.daily.list[0].progress===1&&t.coins===0,'coin progress saves');
+  dailyEvent(t,{type:'coin'});assert(t.daily.list[0].done&&t.coins===40,'coin challenge pays coins');
+  dailyEvent(t,{type:'speed',kmh:70});assert(t.daily.list[1].done&&t.coins===80,'speed challenge pays coins');
+  dailyEvent(t,{type:'finish'});let r=dailyEvent(t,{type:'finish'});assert(r.allDone&&t.coins===80+45+60,'all three dailies pay rewards and the bonus chest: '+t.coins);
+  console.log('Stage 2 achievement and daily checks passed'); }

@@ -3,7 +3,7 @@ const h=fs.readFileSync('index.html','utf8').replace(/\r\n/g,'\n');
 const ids=[...h.matchAll(/<section id="(\w+)"/g)].map(m=>m[1]).concat('play','new');
 for(const m of h.matchAll(/data-go="(\w+)"/g)) assert(ids.includes(m[1]),'button leads nowhere: '+m[1]);
 for(const m of h.matchAll(/\$\('(\w+)'\)/g)) assert(h.includes('id="'+m[1]+'"'),'missing element '+m[1]);
-for(const id of ['levelList','paintList','charList','upgradeList','keyList','setMusic','setSfx','setQuality','setCam','setSteer','finish','finNext','finRetry','finLevels','finReward','hudRoot','speedo','progressTrack','boostBar']) assert(h.includes('id="'+id+'"'),'missing UI element '+id);
+for(const id of ['levelList','paintList','charList','upgradeList','keyList','setMusic','setSfx','setQuality','setCam','setSteer','finish','finNext','finRetry','finLevels','finReward','hudRoot','speedo','progressTrack','boostBar','dailyList','dailyBadge','dailyTimer','achList','achBadge','achCount','achTotal','statsGrid','statsWorlds','toasts']) assert(h.includes('id="'+id+'"'),'missing UI element '+id);
 for(const f of ['img/sky.jpg','img/frost.jpg','img/magma.jpg']) assert(fs.existsSync(f),'missing level preview '+f);
 console.log('Menu checks passed');
 const {buy}=new Function(h.split('//SHOP')[1].split('//END SHOP')[0]+';return{buy}')();

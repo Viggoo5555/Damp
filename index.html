@@ -819,7 +819,7 @@ const QUALITY_PROFILES=[
   {pixel:1,   shadowSize:0,    distMul:.55, lodMul:.55, particles:.45, decor:.45, grass:.28, secAhead:2, secBehind:1},
   {pixel:1.5, shadowSize:1024, distMul:.78, lodMul:.78, particles:.7,  decor:.72, grass:.62, secAhead:2, secBehind:1},
   {pixel:2,   shadowSize:2048, distMul:1,   lodMul:1,   particles:1,   decor:1,   grass:1,   secAhead:2, secBehind:1},
-  {pixel:2,   shadowSize:4096, distMul:1.35,lodMul:1.35,particles:1.25,decor:1.25,grass:1.25,secAhead:3, secBehind:2},
+  {pixel:2,   shadowSize:4096, distMul:1.35,lodMul:1.35,particles:1.25,decor:1,   grass:1,   secAhead:3, secBehind:2},
 ];
 let qualityIdx=1;
 const qProfile=()=>QUALITY_PROFILES[Math.max(0,Math.min(3,qualityIdx))];
@@ -1136,7 +1136,7 @@ function sceneryCategory(kind){
 }
 const _visFrustum=new THREE.Frustum(),_visProj=new THREE.Matrix4(),_visSphere=new THREE.Sphere();
 // base draw distances in metres, before the graphics profile multiplier
-const DIST_BASE={grass:52,small:82,rock:128,tree:168,background:245,large:330};
+const DIST_BASE={grass:52,small:82,rock:128,tree:168,background:245,large:330,moving:Infinity}; // moving obstacles are never distance culled
 const DIST_SHADOW_BASE=46;
 // LOD switches: full model, merged mid mesh (1 draw call), far low-poly silhouette
 const LOD_BASE={grass:{mid:18,far:34},small:{mid:34,far:62},rock:{mid:46,far:92},tree:{mid:55,far:112},background:{mid:120,far:200},large:{mid:130,far:235}};
@@ -1207,16 +1207,48 @@ function makeFarGeo(kind,cat,bb,avg){
   if(!pos.length)return null;
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.computeVertexNormals();g.computeBoundingBox();g.computeBoundingSphere();return g;
 }
+// simplified mid LOD: cluster nearby vertices on a grid, average colours and drop collapsed triangles
+function simplifyMergedGeo(src){
+  const bb=src.boundingBox;if(!bb)return src;
+  const srcPos=src.attributes.position.array,srcCol=src.attributes.color.array,srcTris=srcPos.length/9;
+  if(srcTris<40)return src;
+  const size=Math.max(bb.max.x-bb.min.x,bb.max.y-bb.min.y,bb.max.z-bb.min.z);
+  for(const frac of [.022,.034,.048,.065]){
+    const cell=Math.max(.025,size*frac),map=new Map(),recs=[],vmap=new Uint32Array(srcTris*3);
+    for(let v=0;v<srcTris*3;v++){
+      const x=srcPos[v*3],y=srcPos[v*3+1],z=srcPos[v*3+2];
+      const key=Math.floor(x/cell)+','+Math.floor(y/cell)+','+Math.floor(z/cell);
+      let id=map.get(key);
+      if(id===undefined){id=recs.length;map.set(key,id);recs.push({x:0,y:0,z:0,r:0,g:0,b:0,n:0})}
+      const rec=recs[id];rec.x+=x;rec.y+=y;rec.z+=z;rec.r+=srcCol[v*3];rec.g+=srcCol[v*3+1];rec.b+=srcCol[v*3+2];rec.n++;
+      vmap[v]=id;
+    }
+    const pos=[],col=[],seen=new Set();
+    for(let t=0;t<srcTris;t++){
+      const a=vmap[t*3],b=vmap[t*3+1],c=vmap[t*3+2];
+      if(a===b||b===c||a===c)continue;
+      const k=[a,b,c].sort((p,q)=>p-q).join('_');
+      if(seen.has(k))continue;seen.add(k);
+      for(const id of [a,b,c]){const rec=recs[id],inv=1/rec.n;pos.push(rec.x*inv,rec.y*inv,rec.z*inv);col.push(rec.r*inv,rec.g*inv,rec.b*inv)}
+    }
+    const newTris=pos.length/9;
+    if(newTris>0&&newTris<=srcTris*0.72){
+      const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.computeVertexNormals();g.computeBoundingBox();g.computeBoundingSphere();return g;
+    }
+  }
+  return src;
+}
 function buildLod(kind){
   if(kind in lodCache)return lodCache[kind];
   const raw=rawCache[kind];if(!raw||!raw.scene)return lodCache[kind]=null;
-  const mid=mergeModelGeo(raw);if(!mid)return lodCache[kind]=null;
+  const merged=mergeModelGeo(raw);if(!merged)return lodCache[kind]=null;
+  const bb=merged.boundingBox.clone(),mid=simplifyMergedGeo(merged);
   const raw2=rawCache[kind];let rs=0,gs=0,bs=0,wt=0;
   raw2.scene.traverse(o=>{if(o.isMesh&&o.material){const m=Array.isArray(o.material)?o.material[0]:o.material;if(m&&m.color){const w=o.geometry&&o.geometry.attributes.position?o.geometry.attributes.position.count:1;rs+=m.color.r*w;gs+=m.color.g*w;bs+=m.color.b*w;wt+=w}}});
   const avg='#'+new THREE.Color(wt?rs/wt:.6,wt?gs/wt:.6,wt?bs/wt:.6).getHexString();
-  const far=makeFarGeo(kind,sceneryCategory(kind),mid.boundingBox,avg);
-  sharedRes.add(mid);if(far)sharedRes.add(far);
-  return lodCache[kind]={mid,far:far||mid,bb:mid.boundingBox.clone()};
+  const far=makeFarGeo(kind,sceneryCategory(kind),bb,avg)||mid;
+  sharedRes.add(mid);sharedRes.add(far);if(mid!==merged)merged.dispose();
+  return lodCache[kind]={mid,far,bb};
 }
 // ---------- level section streaming (9 sections, look-ahead buffer, physics sleep far away) ----------
 const SECTION_COUNT=9;
@@ -1399,7 +1431,7 @@ function prop(kind,x,y,z,w,h,d,c){
       }else{
         g.clear();const c=m.clone(true);c.traverse(o=>{if(o.isMesh)o.frustumCulled=true});g.add(c);
         if(!gp){const ld=buildLod(kind);if(ld&&ld.far){
-          const mid=new THREE.Mesh(ld.mid,lodMaterial);mid.frustumCulled=true;mid.receiveShadow=true;mid.castShadow=true;mid.visible=false;
+          const mid=new THREE.Mesh(ld.mid,lodMaterial);mid.frustumCulled=true;mid.receiveShadow=true;mid.castShadow=!SOFT.includes(kind);mid.visible=false;
           const far=new THREE.Mesh(ld.far,lodMaterial);far.frustumCulled=true;far.receiveShadow=false;far.castShadow=false;far.visible=false;
           g.add(mid,far);info.full=c;info.mid=mid;info.far=far;info.lod=0;
         }}
@@ -1770,19 +1802,19 @@ function buildLevel(idx){
 const surfaceAt=p=>{if(!PATCHES.length)return ROAD;const at=trackAt(TRK,p.z);if(!at)return ROAD;const lat=lateralAt(TRK,p.z,p.x);return PATCHES.find(f=>Math.abs(p.z-f.z)<(f.d||14)/2&&Math.abs(lat-(f.off||0))<(f.w||9)/2)||ROAD};
 
 // weather particles: snow on Snowy Summit, blowing dust on Desert Rush, embers and ash on Volcano Valley
-const SN=700,weatherPos=new Float32Array(SN*3),weatherGeo=new THREE.BufferGeometry();
-for(let i=0;i<SN;i++){weatherPos[i*3]=(Math.random()-0.5)*60;weatherPos[i*3+1]=Math.random()*25-5;weatherPos[i*3+2]=(Math.random()-0.5)*60}
+const SN=700,SN_CAP=Math.ceil(SN*1.25),weatherPos=new Float32Array(SN_CAP*3),weatherGeo=new THREE.BufferGeometry();
+for(let i=0;i<SN_CAP;i++){weatherPos[i*3]=(Math.random()-0.5)*60;weatherPos[i*3+1]=Math.random()*25-5;weatherPos[i*3+2]=(Math.random()-0.5)*60}
 weatherGeo.setAttribute('position',new THREE.BufferAttribute(weatherPos,3));
 const flake=(()=>{const c=document.createElement('canvas');c.width=c.height=32;const g=c.getContext('2d');g.fillStyle='#fff';g.beginPath();g.arc(16,16,14,0,7);g.fill();return new THREE.CanvasTexture(c)})();
 const weatherPts=new THREE.Points(weatherGeo,new THREE.PointsMaterial({color:'#ffffff',map:flake,alphaTest:0.4,size:0.24,transparent:true,opacity:0.9,depthWrite:false}));
 weatherPts.frustumCulled=false;weatherPts.visible=false;scene.add(weatherPts);
 function resetWeather(p){
-  for(let i=0;i<SN;i++){const j=i*3;weatherPos[j]=p.x+(Math.random()-.5)*60;weatherPos[j+1]=p.y-6+Math.random()*25;weatherPos[j+2]=p.z+(Math.random()-.5)*60}
+  for(let i=0;i<SN_CAP;i++){const j=i*3;weatherPos[j]=p.x+(Math.random()-.5)*60;weatherPos[j+1]=p.y-6+Math.random()*25;weatherPos[j+2]=p.z+(Math.random()-.5)*60}
   weatherGeo.attributes.position.needsUpdate=true;
 }
 function updateWeather(dt,p){
   const a=weatherGeo.attributes.position.array,ember=!!T.ember,desert=!!T.desert,t=performance.now();
-  const cnt=Math.min(SN,weatherGeo.drawRange.count||SN);
+  const cnt=Math.min(SN_CAP,weatherGeo.drawRange.count||SN_CAP);
   for(let i=0;i<cnt;i++){
     const j=i*3;
     if(ember){a[j]+=Math.sin(i*1.7+t/700)*0.55*dt;a[j+1]+=(1.1+(i%5)*0.45)*dt;if(a[j+1]>p.y+14)a[j+1]-=25;else if(a[j+1]<p.y-12)a[j+1]+=25}
@@ -1794,18 +1826,18 @@ function updateWeather(dt,p){
   weatherGeo.attributes.position.needsUpdate=true;
 }
 // grey ash flakes drifting down through the embers on Volcano Valley
-const ASHN=260,ashPos=new Float32Array(ASHN*3),ashGeo=new THREE.BufferGeometry();
-for(let i=0;i<ASHN;i++){ashPos[i*3]=(Math.random()-.5)*60;ashPos[i*3+1]=Math.random()*25-5;ashPos[i*3+2]=(Math.random()-.5)*60}
+const ASHN=260,ASH_CAP=Math.ceil(ASHN*1.25),ashPos=new Float32Array(ASH_CAP*3),ashGeo=new THREE.BufferGeometry();
+for(let i=0;i<ASH_CAP;i++){ashPos[i*3]=(Math.random()-.5)*60;ashPos[i*3+1]=Math.random()*25-5;ashPos[i*3+2]=(Math.random()-.5)*60}
 ashGeo.setAttribute('position',new THREE.BufferAttribute(ashPos,3));
 const ashPts=new THREE.Points(ashGeo,new THREE.PointsMaterial({color:'#c9bcc4',map:flake,alphaTest:0.2,size:0.12,transparent:true,opacity:0.72,depthWrite:false}));
 ashPts.frustumCulled=false;ashPts.visible=false;scene.add(ashPts);
 function resetAsh(p){
-  for(let i=0;i<ASHN;i++){const j=i*3;ashPos[j]=p.x+(Math.random()-.5)*60;ashPos[j+1]=p.y-5+Math.random()*24;ashPos[j+2]=p.z+(Math.random()-.5)*60}
+  for(let i=0;i<ASH_CAP;i++){const j=i*3;ashPos[j]=p.x+(Math.random()-.5)*60;ashPos[j+1]=p.y-5+Math.random()*24;ashPos[j+2]=p.z+(Math.random()-.5)*60}
   ashGeo.attributes.position.needsUpdate=true;
 }
 function updateAsh(dt,p){
   const a=ashGeo.attributes.position.array,t=performance.now();
-  const cnt=Math.min(ASHN,ashGeo.drawRange.count||ASHN);
+  const cnt=Math.min(ASH_CAP,ashGeo.drawRange.count||ASH_CAP);
   for(let i=0;i<cnt;i++){
     const j=i*3;
     a[j]+=(1.5+(i%4)*.35+Math.sin(i*1.3+t/1100)*.6)*dt;a[j+1]-=(.7+(i%5)*.24)*dt;a[j+2]+=(.55+(i%3)*.25)*dt;
@@ -1930,6 +1962,7 @@ function pollPad(){
 let s,squash=0,wasGrounded=true,fall=0,camYaw=0,coyote=0,jumpLatch=false,crashCd=0,upsideT=0,lastImpact=0,steerCur=0,steerSt={steer:0,hold:0,dir:0};
 function reset(){
   for(const arr of [loose,barrels,movers,planks])for(const o of arr)setStreamBody(o,true);
+  lastStreamSec=-1;lastStreamLo=-1;lastStreamHi=-1; // re-apply section body state at the respawn position
   s={speed:0,yaw:0,lean:0,wobble:0,steer:0,hold:0,vx:0,vz:0,v:0,power:1+0.08*save.speed,turn:1+0.1*save.grip,stab:1+0.14*(save.stab||0)};camYaw=0;coyote=0;jumpLatch=false;surface=ROAD;crashCd=0;upsideT=0;squash=0;wasGrounded=true;steerCur=0;steerSt.steer=0;steerSt.hold=0;steerSt.dir=0;boostT=0;simT=0;boostHeld=0;
   const base=trackPose(spawn.z),rx=spawn.x??base.x,rz=spawn.z,ry=(spawn.y??base.y)+RIDE+0.05;
   body.setTranslation({x:rx,y:ry,z:rz},true);body.setRotation({x:0,y:0,z:0,w:1},true);body.setLinvel({x:0,y:0,z:0},true);body.setAngvel({x:0,y:0,z:0},true);
@@ -2544,7 +2577,7 @@ function renderSettings(){
     'Low: short view distance, no shadows, sparse grass and particles.',
     'Medium: balanced view, 1024 shadows, reduced grass and particles.',
     'High: full view, sharp 2048 shadows, full grass and particles.',
-    'Ultra: farthest view, 4096 shadows, extra grass, particles and longer LODs.'
+    'Ultra: farthest view, 4096 shadows, extra particles and longer LODs and streaming buffers.'
   ][Math.max(0,Math.min(3,opts.quality|0))];
   $('setShake').textContent='Camera shake: '+(opts.shake?'On':'Off');$('setShake').classList.toggle('on',!!opts.shake);
   $('setFar').textContent='Camera: '+(opts.far?'Far':'Close');$('setFar').classList.toggle('on',!!opts.far);
@@ -2553,8 +2586,8 @@ function renderSettings(){
 function applyWorldQuality(){
   const prof=qProfile();
   if(L&&T){scene.fog.near=T.fogNear*prof.distMul;scene.fog.far=T.fogFar*prof.distMul;camera.far=Math.max(280,scene.fog.far*1.3);camera.updateProjectionMatrix()}
-  if(weatherPts){weatherPts.visible=!!(T&&(T.snow||T.ember||T.desert));weatherGeo.setDrawRange(0,Math.max(20,Math.round(SN*prof.particles)))}
-  if(ashPts){ashPts.visible=!!(T&&T.magma);ashGeo.setDrawRange(0,Math.max(10,Math.round(ASHN*prof.particles)))}
+  if(weatherPts){weatherPts.visible=!!(T&&(T.snow||T.ember||T.desert));weatherGeo.setDrawRange(0,Math.max(20,Math.min(SN_CAP,Math.round(SN*prof.particles))))}
+  if(ashPts){ashPts.visible=!!(T&&T.magma);ashGeo.setDrawRange(0,Math.max(10,Math.min(ASH_CAP,Math.round(ASHN*prof.particles))))}
 }
 function applyQuality(){
   qualityIdx=Math.max(0,Math.min(3,opts.quality|0));opts.quality=qualityIdx;

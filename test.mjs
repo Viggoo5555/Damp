@@ -282,11 +282,12 @@ console.log('Stage 2 checks passed');
   assert(html.includes('Discover a secret speed line.'),'Explorer achievement uses secret speed line wording');
   assert(!/Discover a secret shortcut/.test(html),'no UI achievement text says secret shortcut');
   assert(html.includes("card('🧭','Secret speed lines'")&&html.includes("say('Secret speed line!')"),'stats and pickup toast use secret speed line wording');
-  assert(/got>was\[0\]\)\{if\(typeof uiSound==='function'\)uiSound\('coin'\)/.test(html),'coin pickup plays the coin chime');
+  assert(html.includes("function onCoinPickup(c){uiSound('coin');applyDaily({type:'coin',n:1})}")&&!/if\(got>was\[0\]\)/.test(html),'coin pickup plays the coin chime directly');
   assert(html.includes('function boostWhoosh()')&&html.includes('if(bfx&&!boostFxOn){boostFxOn=true;boostWhoosh()}'),'boost start plays the whoosh');
   assert(html.includes("if(finOpen&&(e.code==='Escape'||e.code===K.pause)){e.preventDefault();return}"),'Escape and pause are blocked behind the finish screen');
   assert(html.includes("if(!finOpen&&e.code===K.horn&&!e.repeat){honk();e.preventDefault();return}"),'horn is blocked behind the finish screen');
   assert(html.includes('if(edge(9)&&!finOpen)')&&html.includes("if(mode==='play'&&!finOpen&&edge(3))honk()"),'gamepad pause and horn are blocked behind the finish screen');
-  assert(/const dailyBonus=rw\.dailyBonus\|\|0;[^\n]*rw\.total\+dailyBonus/.test(html)&&html.includes("dailyBonus?' · +'+dailyBonus+' daily bonus'"),'finish reward total includes the daily bonus and lists it');
+  assert(html.includes('if(dres.coins){lastReward.dailyBonus=dres.coins;lastReward.total+=dres.coins}'),'finish reward total includes the daily bonus paid');
+  assert(/const dailyBonus=rw\.dailyBonus\|\|0;[^\n]*rEl\.innerHTML='<b>\+'+\+rw\.total\+' coins<\/b>/.test(html)&&html.includes("dailyBonus?' · +'+dailyBonus+' daily bonus'"),'finish reward screen shows the single total and lists the daily bonus');
   assert(readme.includes('secret speed line')&&!/shortcut/i.test(readme),'README uses secret speed line wording only');
   console.log('Final polish checks passed'); }

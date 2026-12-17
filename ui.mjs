@@ -18,8 +18,6 @@ for(const t of ['Low: short view distance','Medium: balanced view','High: full v
 // Secret speed line wording and final polish copy in the UI markup.
 assert(h.includes('Discover a secret speed line.')&&!h.includes('Discover a secret shortcut'),'Explorer achievement uses secret speed line wording');
 assert(h.includes('Secret speed lines')&&h.includes('Secret speed line!'),'stats and toast use secret speed line wording');
-const readme=fs.readFileSync('README.txt','utf8');
-assert(readme.includes('secret speed line')&&!/shortcut/i.test(readme),'README uses secret speed line wording only');
 console.log('Menu checks passed');
 const {buy,equippedId,resolveLook,CATALOG,UPGRADES}=new Function(h.split('//SHOP')[1].split('//END SHOP')[0]+';return{buy,equippedId,resolveLook,CATALOG,UPGRADES}')();
 const v={coins:70,speed:0,grip:0,stab:0,cart:'steel',outfit:'red',color:'steel',char:'red',owned:['steel','red']};

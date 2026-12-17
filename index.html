@@ -2749,7 +2749,7 @@ function applyDaily(ev={}){
   grantAchievements({...ev,dailyAll:res.allDone});
   return res;
 }
-function onCoinPickup(c){applyDaily({type:'coin',n:1})}
+function onCoinPickup(c){uiSound('coin');applyDaily({type:'coin',n:1})}
 function onRunStep(dt){
   if(running&&!run.counted){run.counted=true;save.stats.runs=(save.stats.runs||0)+1;persist()}
   ensureDaily(save);
@@ -2765,7 +2765,7 @@ function finished(n,t){
   save.coins+=rw.total;save.times[L.id]=[...(save.times[L.id]||[]),t].sort((a,b)=>a-b).slice(0,5);save.stars[L.id]=Math.max(save.stars[L.id]||0,rw.stars);
   const st=save.stats;st.finishes++;st.bestRunCoins=Math.max(st.bestRunCoins||0,n);st.coinsCollected=(st.coinsCollected||0)+n;st.coinsEarned=(st.coinsEarned||0)+rw.total;st.distance=(st.distance||0)+run.distance;st.crashes=(st.crashes||0)+run.crashes;st.topSpeed=Math.max(st.topSpeed||0,run.maxSpeed);if(clean)st.perfectRuns=(st.perfectRuns||0)+1;
   const ev={type:'finish',levelId:L.id,diff:L.diff||1,time:t,stars:rw.stars,clean,got:n,cart:save.cart,recovering:run.recovering,kmh:run.maxSpeed};
-  const dres=applyDaily(ev);if(dres.coins)lastReward.dailyBonus=dres.coins;
+  const dres=applyDaily(ev);if(dres.coins){lastReward.dailyBonus=dres.coins;lastReward.total+=dres.coins}
   grantAchievements({...ev,now:Date.now()});
   persist();render();bumpCoins();
   return first&&LEVELS[curLevel+1]?LEVELS[curLevel+1].name+' unlocked! ':'';
@@ -2980,7 +2980,7 @@ function showFinish(){
   const st=$('finStars');if(st)[...st.children].forEach((el,i)=>{el.classList.remove('on');void el.offsetWidth;el.classList.toggle('on',i<rw.stars)});
   const record=rw.prevBest>0&&time<rw.prevBest;
   const badge=$('finBadge');if(badge){const txt=record?'NEW BEST!':rw.first?'FIRST CLEAR!':rw.clean?'CLEAN RUN!':'';badge.hidden=!txt;if(txt)badge.textContent=txt}
-  const rEl=$('finReward');if(rEl){const dailyBonus=rw.dailyBonus||0;rEl.hidden=false;rEl.innerHTML='<b>+'+(rw.total+dailyBonus)+' coins</b><span>'+rw.got+' collected · +'+rw.base+' finish · +'+rw.starBonus+' stars · +'+rw.fastBonus+' fast'+(rw.firstBonus?' · +'+rw.firstBonus+' first clear':'')+(rw.cleanBonus?' · +'+rw.cleanBonus+' clean run':'')+(dailyBonus?' · +'+dailyBonus+' daily bonus':'')+'</span>'}
+  const rEl=$('finReward');if(rEl){const dailyBonus=rw.dailyBonus||0;rEl.hidden=false;rEl.innerHTML='<b>+'+rw.total+' coins</b><span>'+rw.got+' collected · +'+rw.base+' finish · +'+rw.starBonus+' stars · +'+rw.fastBonus+' fast'+(rw.firstBonus?' · +'+rw.firstBonus+' first clear':'')+(rw.cleanBonus?' · +'+rw.cleanBonus+' clean run':'')+(dailyBonus?' · +'+dailyBonus+' daily bonus':'')+'</span>'}
   const fn=$('finNext');if(fn){fn.hidden=!hasNext;fn.textContent='Next Level';fn.title=hasNext?LEVELS[nextI].name:''}
   const fr=$('finRetry');if(fr){fr.textContent='Play Again';fr.classList.toggle('btn-primary',!hasNext);fr.classList.toggle('btn-ghost',hasNext)}
   $('finish').hidden=false;burstConfetti();uiSound('finish');
@@ -3124,13 +3124,12 @@ function step(dt){
   wasGrounded=grounded;fall=Math.max(0,-lin.y);
   _up.set(0,1,0).applyQuaternion(_q);if(_up.y<0.2) upsideT+=dt;else upsideT=0;
   if(!done&&(tnow.y<roadY(tnow.z)-6.5||tnow.y<deathY||upsideT>0.9)){run.crashes++;run.major=true;run.recovering=true;run.resets++;reset();wipe();riderReactionT=.5}
-  const was=[got,spawn.z,done];
+  const was=[spawn.z,done];
   progress(body.translation(),i,dt);
   if(typeof onRunStep==='function')onRunStep(dt);
   if(!done){const tp=body.translation();if(run.lastX!==null)run.distance+=Math.hypot(tp.x-run.lastX,tp.z-run.lastZ);run.lastX=tp.x;run.lastZ=tp.z;const kmhNow=Math.abs(s.v||s.speed)*3.6;if(kmhNow>run.maxSpeed)run.maxSpeed=kmhNow;if(kmhNow>(save.stats.topSpeed||0))save.stats.topSpeed=kmhNow}
-  if(got>was[0]){if(typeof uiSound==='function')uiSound('coin');else beep(900,1500,0.12)}
-  if(spawn.z!==was[1]){beep(500,1000,0.3);if(run.recovering){run.recovering=false;grantAchievements({type:'checkpoint',recovering:true})}}
-  if(done&&!was[2]) beep(600,1800,0.7);
+  if(spawn.z!==was[0]){beep(500,1000,0.3);if(run.recovering){run.recovering=false;grantAchievements({type:'checkpoint',recovering:true})}}
+  if(done&&!was[1]) beep(600,1800,0.7);
 }
 let last=performance.now(),acc=0,finishT=0,riderReactionT=0,crashCamT=0,boostFxOn=false;
 const SURF_SFX={t:0,sq:0};

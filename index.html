@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><title>Cart Chaos</title>
-<meta name="claude:search" content="Cart Chaos is a 3D arcade driving game where you steer, boost and jump a shopping cart downhill through obstacle courses, collect coins and reach the finish. It has four themed worlds (Green Highlands, Desert Rush, Snowy Summit and Volcano Valley), each with its own Blender-built scenery, obstacles, music and 36 sections. Players earn coins, stars and best times, unlock achievements and daily challenges, collect eight cart styles and rider, wheel and trail cosmetics in a 3D garage, and can play with keyboard or gamepad. Funny touches include cart horns, a rigged rider with reactions, wheel squeaks, surface sounds, birds, billboards, a secret duck, a hidden coin trail and a secret speed line.">
+<meta name="claude:search" content="Cart Chaos is a 3D arcade driving game where you steer, jump and ride boost pads in a shopping cart downhill through obstacle courses, collect coins and reach the finish. It has four themed worlds (Green Highlands, Desert Rush, Snowy Summit and Volcano Valley), each with its own Blender-built scenery, obstacles, music and 36 sections. Players earn coins, stars and best times, unlock achievements and daily challenges, collect eight cart styles and rider, wheel and trail cosmetics in a 3D garage, and can play with keyboard or gamepad. Funny touches include cart horns, a rigged rider with reactions, wheel squeaks, surface sounds, birds, billboards, a secret duck, a hidden coin trail and a secret speed line.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
 :root{color-scheme:dark;--navy:#0b1734;--ink:#f5f9ff;--muted:#a7b9dd;--orange:#ff8a1f;--yellow:#ffc928;--cyan:#3ee0ff;--green:#45e08a;--red:#ff5252;--line:rgba(255,255,255,.12);--disp:'Lilita One',system-ui,sans-serif;--body:'Nunito',system-ui,sans-serif}
@@ -1918,7 +1918,7 @@ function padInput(gp){
   const dz=v=>Math.abs(v)<.18?0:(v-Math.sign(v)*.18)/.82,ax=gp.axes||[];
   return {throttle:Math.max(-1,Math.min(1,val(7)-val(6)-dz(ax[1]||0)+press(12)-press(13))),
     steer:Math.max(-1,Math.min(1,-dz(ax[0]||0)+press(14)-press(15))),
-    boost:press(2)||press(5)?1:0,jump:press(0)?1:0};
+    jump:press(0)?1:0};
 }
 function activePad(){
   const pads=navigator.getGamepads?.()||[];
@@ -1930,9 +1930,9 @@ let forced=null,padPrev={};
 const input=()=>{
   if(forced) return forced;
   const K=opts.keys;
-  const k={throttle:down(K.up,'ArrowUp')-down(K.down,'ArrowDown'),steer:down(K.left,'ArrowLeft')-down(K.right,'ArrowRight'),boost:down(K.boost,'ShiftRight'),jump:down(K.jump)};
+  const k={throttle:down(K.up,'ArrowUp')-down(K.down,'ArrowDown'),steer:down(K.left,'ArrowLeft')-down(K.right,'ArrowRight'),jump:down(K.jump)};
   const g=padInput(activePad());if(!g) return k;
-  return {throttle:Math.max(-1,Math.min(1,k.throttle+g.throttle)),steer:Math.max(-1,Math.min(1,k.steer+g.steer)),boost:k.boost||g.boost?1:0,jump:k.jump||g.jump?1:0};
+  return {throttle:Math.max(-1,Math.min(1,k.throttle+g.throttle)),steer:Math.max(-1,Math.min(1,k.steer+g.steer)),jump:k.jump||g.jump?1:0};
 };
 function pollPad(){
   const gp=activePad();if(!gp){padPrev={};return}
@@ -2052,12 +2052,12 @@ function restart(){
 function startLevel(i){buildLevel(i);best=bestOf(L.id);restart()}
 startLevel(0);ensureBirdProto();
 let mode='menu';
-const DEFAULT_KEYS={left:'KeyA',right:'KeyD',up:'KeyW',down:'KeyS',jump:'Space',boost:'ShiftLeft',restart:'KeyR',pause:'KeyP',horn:'KeyH'};
+const DEFAULT_KEYS={left:'KeyA',right:'KeyD',up:'KeyW',down:'KeyS',jump:'Space',restart:'KeyR',pause:'KeyP',horn:'KeyH'};
 const opts={music:.55,sfx:.8,quality:1,camSens:1,steerSens:1,shake:1,far:0,keys:{...DEFAULT_KEYS}};
 try{
   const o=JSON.parse(localStorage.getItem('cc-opts'))||{};
   if(o.sound!==undefined&&o.sfx===undefined)o.sfx=o.sound?0.8:0;
-  delete o.sound;Object.assign(opts,o);opts.keys={...DEFAULT_KEYS,...(o.keys||{})};
+  delete o.sound;Object.assign(opts,o);opts.keys={...DEFAULT_KEYS,...(o.keys||{})};delete opts.keys.boost;
 }catch{}
 const saveOpts=()=>{try{localStorage.setItem('cc-opts',JSON.stringify(opts))}catch{}};
 var ac,engine,vol,musicGain,musicTimer=null,musicStep=0,noiseBuf=null;
@@ -2550,7 +2550,7 @@ function renderStats(){
 setInterval(()=>{const fresh=ensureDaily(save);if(fresh){persist();if(mode!=='play'&&mode!=='paused')render()}else if(mode==='daily'){const el=$('dailyTimer');if(el)el.textContent=dailyResetText()}},60000);
 // ---------- settings: audio, graphics quality, camera/steering sensitivity, key bindings ----------
 let captureKey=null;
-const KEY_ACTIONS=[['up','Accelerate'],['down','Brake / reverse'],['left','Steer left'],['right','Steer right'],['jump','Jump'],['boost','Boost'],['horn','Cart horn'],['restart','Restart'],['pause','Pause']];
+const KEY_ACTIONS=[['up','Accelerate'],['down','Brake / reverse'],['left','Steer left'],['right','Steer right'],['jump','Jump'],['horn','Cart horn'],['restart','Restart'],['pause','Pause']];
 function keyLabel(c){
   if(!c)return '—';
   if(c.startsWith('Key'))return c.slice(3);
@@ -3219,6 +3219,6 @@ window.__cc={get s(){return s},get scene(){return scene},get renderer(){return r
   get rider(){return riderSlots.game},get flocks(){return flocks},get egg(){return eggPos},spawnFlock(){spawnFlock(body.translation())},honkTest(){honk()},
   get showInfo(){return {mode,cart:showCart.children.length,stage:showStage.children.length,root:showRoot.children.length,slot:showRiderSlot&&{built:showRiderSlot.built,anim:showRiderSlot.anim,cos:showRiderSlot.cos.length},off:showOff,cam:showCam.position.toArray(),sceneKids:showScene.children.length,canvas:[renderer.domElement.width,renderer.domElement.height]}},
   force(i){forced=i},push(lin,ang){body.applyImpulse(lin,true);body.applyTorqueImpulse(ang,true)},step(n=1){for(let k=0;k<n;k++)step(1/60)},start(i){startLevel(i)},  get save(){return save},get run(){return run},get reward(){return lastReward},get mode(){return mode},get daily(){return save.daily},get ach(){return save.ach},ready:true}; // test hook
-$('help').textContent='WASD or arrows to drive, Space to jump, Shift to boost, H to honk, R to restart. Esc or P to pause. Gamepad: RT go, LT brake, stick steer, A jump, X boost, Y horn, Start pause, Back restart.'+(window.CC_MODELS?' Blender models on.':' Blender models off: models.js not found.');
+$('help').textContent='WASD or arrows to drive, Space to jump, H to honk, R to restart. Boost pads give a burst of speed. Esc or P to pause. Gamepad: RT go, LT brake, stick steer, A jump, Y horn, Start pause, Back restart.'+(window.CC_MODELS?' Blender models on.':' Blender models off: models.js not found.');
 }catch(e){$('help').textContent='Could not start the game: '+e.message}
 </script></body></html>

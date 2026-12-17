@@ -72,7 +72,7 @@ const w=drive({speed:10,yaw:0,lean:0,wobble:1},{...go,steer:1},1/60,true),c=driv
   let p=padInput(pad([0,-1],idle));assert(p.throttle===1&&p.steer===0&&!p.jump&&!p.boost,'left stick up accelerates');
   p=padInput(pad([0,0],idle.map((b,i)=>i===7?B(true,1):b)));assert(p.throttle===1,'RT accelerates');
   p=padInput(pad([0,0],idle.map((b,i)=>i===6?B(true,0):b)));assert(p.throttle===-1,'LT brakes even when value is 0');
-  p=padInput(pad([-1,0],idle.map((b,i)=>i===0||i===2?B(true,1):b)));assert(p.steer===1&&p.jump===1&&p.boost===1,'stick left, A jumps, X boosts');
+  p=padInput(pad([-1,0],idle.map((b,i)=>i===0||i===2||i===5?B(true,1):b)));assert(p.steer===1&&p.jump===1&&!p.boost,'stick left, A jumps, X and RB do not boost');
   p=padInput(pad([0,0],idle));assert(p.throttle===0&&p.steer===0&&!p.jump&&!p.boost,'idle pad is neutral');
   assert(padInput(null)===null,'no pad returns null');
   console.log('Gamepad input checks passed'); }
@@ -219,7 +219,7 @@ console.log('Stage 2 checks passed');
   const clips=(gltf.animations||[]).map(a=>a.name.toLowerCase());
   for(const c of ['idle','air','crash','finish']) assert(clips.some(n=>n.includes(c)),'character animation clip '+c+' exists');
   const html=fs.readFileSync('index.html','utf8');
-  for(const token of ['function honk()','MUSIC_TRACKS','function spawnFlock','#wipe.go','function cartPersonalitySfx','function setRiderAnim','ensureBirdProto','eggPos','SECRET_LINES','Secret speed line!','DEFAULT_KEYS={left:\'KeyA\',right:\'KeyD\',up:\'KeyW\',down:\'KeyS\',jump:\'Space\',boost:\'ShiftLeft\',restart:\'KeyR\',pause:\'KeyP\',horn:\'KeyH\'']) assert(html.includes(token),'Stage 8 code has '+token);
+  for(const token of ['function honk()','MUSIC_TRACKS','function spawnFlock','#wipe.go','function cartPersonalitySfx','function setRiderAnim','ensureBirdProto','eggPos','SECRET_LINES','Secret speed line!','DEFAULT_KEYS={left:\'KeyA\',right:\'KeyD\',up:\'KeyW\',down:\'KeyS\',jump:\'Space\',restart:\'KeyR\',pause:\'KeyP\',horn:\'KeyH\'']) assert(html.includes(token),'Stage 8 code has '+token);
   assert(html.includes("['horn','Cart horn']"),'horn key is listed in the controls');
   for(const id of ['sky','desert','frost','magma']) assert(new RegExp(id+':\\[-\\d+,\\s*-?1\\]').test(html),'secret speed line is set for '+id);
   assert(/stats\.shortcuts=\(save\.stats\.shortcuts\|\|0\)\+1/.test(html),'finding a secret speed line counts toward Explorer');
@@ -291,3 +291,14 @@ console.log('Stage 2 checks passed');
   assert(/const dailyBonus=rw\.dailyBonus\|\|0;[^\n]*rEl\.innerHTML='<b>\+'+\+rw\.total\+' coins<\/b>/.test(html)&&html.includes("dailyBonus?' · +'+dailyBonus+' daily bonus'"),'finish reward screen shows the single total and lists the daily bonus');
   assert(readme.includes('secret speed line')&&!/shortcut/i.test(readme),'README uses secret speed line wording only');
   console.log('Final polish checks passed'); }
+
+// --- Boost pads only: no Shift or gamepad boost control
+{ const html=fs.readFileSync('index.html','utf8'),readme=fs.readFileSync('README.txt','utf8');
+  assert(html.includes("const DEFAULT_KEYS={left:'KeyA',right:'KeyD',up:'KeyW',down:'KeyS',jump:'Space',restart:'KeyR',pause:'KeyP',horn:'KeyH'};"),'boost is not in default key bindings');
+  assert(!/const KEY_ACTIONS=\[[^\n]*'boost'/.test(html),'boost is not in the key binding list');
+  assert(!/down\(K\.boost|boost:down\(|k\.boost|g\.boost|boost:press\(/.test(html),'keyboard and gamepad input have no boost control');
+  assert(html.includes("delete opts.keys.boost"),'old saved boost bindings are dropped');
+  assert(html.includes("else if(grounded&&boostPads.length)")&&html.includes("boostT=Math.max(boostT,1.15)")&&html.includes("boostPads.push({z:bp.z"),'boost pads still trigger boost');
+  assert(!/Shift to boost|Shift boosts|X boost/.test(html)&&!/Shift boosts|X boost/.test(readme),'help text and README list no manual boost keys');
+  assert(readme.includes('Boost pads give a burst of speed'),'README says boost pads give speed');
+  console.log('Boost pad-only checks passed'); }

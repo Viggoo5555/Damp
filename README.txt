@@ -24,12 +24,12 @@ Worlds and details:
 - Snowy Summit: snow pines, ice peaks, frozen waterfalls, snow weather and icy bridges.
 - Volcano Valley: dark volcanic rocks, lava falls and rivers, glowing cracks, ash and volcanoes.
 - The rider is a rigged Blender character with idle, air, crash and finish animations; hair, hats and accessories follow the head and torso.
-- Every cart has its own horn (classic, fanfare, zoom, creak, synth, airhorn, warp). Wheels squeak, the cart rattles, surfaces change the sound, pickups play a coin chime, boosting has an ignition whoosh, and each world has its own music.
-- Boost adds extra sparks and a stronger screen effect.
+- Every cart has its own horn (classic, fanfare, zoom, creak, synth, airhorn, warp). Wheels squeak, the cart rattles, surfaces change the sound, pickups play a coin chime, a boost pad plays an ignition whoosh, and each world has its own music.
+- Boost pads give a burst of speed and add extra sparks and a stronger screen effect.
 - Harmless random events: a flock of birds, funny billboards, a hidden coin trail, a rubber duck near the finish and a hidden secret speed line on one bend in every world (awards Explorer).
 - Crashes show a short camera kick, a crash animation and a smooth restart wipe.
 
-Controls: WASD or arrows drive, Space jumps, Shift boosts, H honks the horn, R restarts, Esc or P pauses. F3 toggles the developer performance overlay. Gamepad: RT go, LT brake, left stick steer, A jump, X boost, Y horn, Start pause, Back restart. Menus work with mouse, keyboard or gamepad. Keys can be rebound in Settings.
+Controls: WASD or arrows drive, Space jumps, H honks the horn, R restarts, Esc or P pauses. Boost pads give a burst of speed. F3 toggles the developer performance overlay. Gamepad: RT go, LT brake, left stick steer, A jump, Y horn, Start pause, Back restart. Menus work with mouse, keyboard or gamepad. Keys can be rebound in Settings.
 
 Interface:
 - Main menu with animated 3D cart showcase, logo, Play, Garage, Levels, Settings, Challenges, Awards, Stats and coin balance.

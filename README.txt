@@ -24,9 +24,9 @@ Worlds and details:
 - Snowy Summit: snow pines, ice peaks, frozen waterfalls, snow weather and icy bridges.
 - Volcano Valley: dark volcanic rocks, lava falls and rivers, glowing cracks, ash and volcanoes.
 - The rider is a rigged Blender character with idle, air, crash and finish animations; hair, hats and accessories follow the head and torso.
-- Every cart has its own horn (classic, fanfare, zoom, creak, synth, airhorn, warp). Wheels squeak, the cart rattles, surfaces change the sound, and each world has its own music.
+- Every cart has its own horn (classic, fanfare, zoom, creak, synth, airhorn, warp). Wheels squeak, the cart rattles, surfaces change the sound, pickups play a coin chime, boosting has an ignition whoosh, and each world has its own music.
 - Boost adds extra sparks and a stronger screen effect.
-- Harmless random events: a flock of birds, funny billboards, a hidden coin trail, a rubber duck near the finish and a secret speed line shortcut in every world (awards Explorer).
+- Harmless random events: a flock of birds, funny billboards, a hidden coin trail, a rubber duck near the finish and a hidden secret speed line on one bend in every world (awards Explorer).
 - Crashes show a short camera kick, a crash animation and a smooth restart wipe.
 
 Controls: WASD or arrows drive, Space jumps, Shift boosts, H honks the horn, R restarts, Esc or P pauses. Gamepad: RT go, LT brake, left stick steer, A jump, X boost, Y horn, Start pause, Back restart. Menus work with mouse, keyboard or gamepad. Keys can be rebound in Settings.
@@ -34,7 +34,7 @@ Controls: WASD or arrows drive, Space jumps, Shift boosts, H honks the horn, R r
 Interface:
 - Main menu with animated 3D cart showcase, logo, Play, Garage, Levels, Settings, Challenges, Awards, Stats and coin balance.
 - Gameplay HUD: speedometer, coin counter, progress bar with checkpoints, timer, best time, boost meter, speed effect, toasts and pause.
-- Finish screen: stars, time, best time, coins, world progress, rewards, confetti and Play Again / Next Level / Main Menu buttons.
+- Finish screen: stars, time, best time, coins, world progress, rewards (including any daily bonus), confetti and Play Again / Next Level / Main Menu buttons.
 - Level select cards show preview images (img/sky.jpg, img/desert.jpg, img/frost.jpg, img/magma.jpg), difficulty, best time, earned stars, star times, coin count, cleared badge and lock state.
 - Settings: music and SFX volume, graphics quality, camera sensitivity, steering sensitivity, camera shake, camera distance and key bindings.
 

@@ -219,7 +219,7 @@ console.log('Stage 2 checks passed');
   const clips=(gltf.animations||[]).map(a=>a.name.toLowerCase());
   for(const c of ['idle','air','crash','finish']) assert(clips.some(n=>n.includes(c)),'character animation clip '+c+' exists');
   const html=fs.readFileSync('index.html','utf8');
-  for(const token of ['function honk()','MUSIC_TRACKS','function spawnFlock','#wipe.go','function cartPersonalitySfx','function setRiderAnim','ensureBirdProto','eggPos','SECRET_LINES','Secret shortcut!','DEFAULT_KEYS={left:\'KeyA\',right:\'KeyD\',up:\'KeyW\',down:\'KeyS\',jump:\'Space\',boost:\'ShiftLeft\',restart:\'KeyR\',pause:\'KeyP\',horn:\'KeyH\'']) assert(html.includes(token),'Stage 8 code has '+token);
+  for(const token of ['function honk()','MUSIC_TRACKS','function spawnFlock','#wipe.go','function cartPersonalitySfx','function setRiderAnim','ensureBirdProto','eggPos','SECRET_LINES','Secret speed line!','DEFAULT_KEYS={left:\'KeyA\',right:\'KeyD\',up:\'KeyW\',down:\'KeyS\',jump:\'Space\',boost:\'ShiftLeft\',restart:\'KeyR\',pause:\'KeyP\',horn:\'KeyH\'']) assert(html.includes(token),'Stage 8 code has '+token);
   assert(html.includes("['horn','Cart horn']"),'horn key is listed in the controls');
   for(const id of ['sky','desert','frost','magma']) assert(new RegExp(id+':\\[-\\d+,\\s*-?1\\]').test(html),'secret shortcut line is set for '+id);
   assert(/stats\.shortcuts=\(save\.stats\.shortcuts\|\|0\)\+1/.test(html),'finding a shortcut counts toward Explorer');

@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><title>Cart Chaos</title>
-<meta name="claude:search" content="Cart Chaos is a 3D arcade driving game where you steer, boost and jump a shopping cart downhill through obstacle courses, collect coins and reach the finish. It has four themed worlds (Green Highlands, Desert Rush, Snowy Summit and Volcano Valley), each with its own Blender-built scenery, obstacles, music and 36 sections. Players earn coins, stars and best times, unlock achievements and daily challenges, collect eight cart styles and rider, wheel and trail cosmetics in a 3D garage, and can play with keyboard or gamepad. Funny touches include cart horns, a rigged rider with reactions, wheel squeaks, surface sounds, birds, billboards, a secret duck, hidden coin trails and secret shortcuts.">
+<meta name="claude:search" content="Cart Chaos is a 3D arcade driving game where you steer, boost and jump a shopping cart downhill through obstacle courses, collect coins and reach the finish. It has four themed worlds (Green Highlands, Desert Rush, Snowy Summit and Volcano Valley), each with its own Blender-built scenery, obstacles, music and 36 sections. Players earn coins, stars and best times, unlock achievements and daily challenges, collect eight cart styles and rider, wheel and trail cosmetics in a 3D garage, and can play with keyboard or gamepad. Funny touches include cart horns, a rigged rider with reactions, wheel squeaks, surface sounds, birds, billboards, a secret duck, a hidden coin trail and a secret speed line.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
 :root{color-scheme:dark;--navy:#0b1734;--ink:#f5f9ff;--muted:#a7b9dd;--orange:#ff8a1f;--yellow:#ffc928;--cyan:#3ee0ff;--green:#45e08a;--red:#ff5252;--line:rgba(255,255,255,.12);--disp:'Lilita One',system-ui,sans-serif;--body:'Nunito',system-ui,sans-serif}
@@ -1542,7 +1542,8 @@ let gameCartKey='',gameWheelKey='';
 const keys={};
 addEventListener('keydown',e=>{
   if(captureKey){e.preventDefault();e.stopPropagation();if(e.code==='Escape'){captureKey=null;renderKeys();return}setKey(captureKey,e.code);captureKey=null;renderKeys();uiSound('click');return}
-  const K=opts.keys;
+  const K=opts.keys,finOpen=mode==='play'&&$('finish')&&!$('finish').hidden;
+  if(finOpen&&(e.code==='Escape'||e.code===K.pause)){e.preventDefault();return}
   if(e.code==='Escape'||(e.code===K.pause&&(mode==='play'||mode==='paused'))){if(mode==='play')show('paused');else if(mode==='paused')show('play');return}
   if(mode!=='play'){
     if((e.code==='ArrowDown'||e.code==='ArrowUp')&&!(e.target&&e.target.tagName==='INPUT')){const b=[...document.querySelectorAll('section:not([hidden]) button:not(:disabled)')];b[(b.indexOf(document.activeElement)+(e.code==='ArrowDown'?1:b.length-1))%b.length]?.focus();e.preventDefault()}
@@ -1556,7 +1557,7 @@ addEventListener('keydown',e=>{
       if(e.code===K.jump&&document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#finish')){e.preventDefault();document.activeElement.click();return}
     }
   }
-  if(e.code===K.horn&&!e.repeat){honk();e.preventDefault();return}
+  if(!finOpen&&e.code===K.horn&&!e.repeat){honk();e.preventDefault();return}
   keys[e.code]=true;if(e.code===K.jump||e.code.startsWith('Arrow'))e.preventDefault();if(e.code===K.restart)restart()});
 addEventListener('keyup',e=>keys[e.code]=false);
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
@@ -1587,9 +1588,10 @@ const input=()=>{
 function pollPad(){
   const gp=activePad();if(!gp){padPrev={};return}
   const p=n=>!!(gp.buttons&&gp.buttons[n]&&gp.buttons[n].pressed),edge=n=>p(n)&&!padPrev[n];
-  if(edge(9)){if(mode==='play')show('paused');else if(mode==='paused')show('play')}
-  if(mode==='play'&&edge(8))restart();
-  if(mode==='play'&&edge(3))honk();
+  const finOpen=mode==='play'&&$('finish')&&!$('finish').hidden;
+  if(edge(9)&&!finOpen){if(mode==='play')show('paused');else if(mode==='paused')show('play')}
+  if(mode==='play'&&!finOpen&&edge(8))restart();
+  if(mode==='play'&&!finOpen&&edge(3))honk();
   if(mode==='play'&&!$('finish').hidden){
     const b=[...document.querySelectorAll('#finish button:not([hidden]):not(:disabled)')];
     if(b.length){
@@ -1760,6 +1762,7 @@ function honk(){
   else if(h==='warp'){beep(900,170,.36,'sine',.11);beep(170,1150,.26,'sine',.075,.16)}
   else{beep(392,392,.16,'square',.09);beep(494,523,.24,'square',.09,.12)}
 }
+function boostWhoosh(){if(!ac||opts.sfx<=0)return;beep(220,1040,.3,'sawtooth',.065);noise(.36,.06,900,1.1);beep(520,1560,.22,'triangle',.04,.05)}
 function victoryTune(){
   if(!ac||opts.sfx<=0)return;
   [523,659,784,1047,1319].forEach((f,i)=>beep(f,f*1.006,.28,'triangle',.1,i*.11));
@@ -1966,7 +1969,7 @@ sanitizeLook(save);
 // ---------- cosmetic look pipeline: cart, rider, wheels, display slots ----------
 let lookPreview=null,lastLook=null,gameCartToken=0,gameWheelToken=0;
 const CHAR_HEAD_PIV={y:1.31,z:.45},CHAR_TORSO_PIV={y:1.0,z:.45};
-function makeRiderSlot(name,group,yOff){return {name,group,yOff,built:false,loading:false,cos:[],cosKey:'',cosToken:0,look:null,root:null,head:null,torso:null,mixer:null,actions:{},anim:'',animT:0}}
+function makeRiderSlot(name,group,yOff){return {name,group,yOff,built:false,loading:false,cos:[],cosKey:'',cosToken:0,look:null,root:null,head:null,torso:null,mixer:null,actions:{},anim:''}}
 const riderSlots={game:makeRiderSlot('game',rider,-RIDE)};
 function paintCartGroup(group,look){
   const map={};if(look&&look.cartTint)map['#aeb4c2']=look.cartTint;
@@ -2180,7 +2183,7 @@ function renderStats(){
     card('🛣️','Total distance travelled',distVal,distUnit),
     card('💥','Number of crashes',st.crashes||0,''),
     card('✨','Perfect runs',st.perfectRuns||0,''),
-    card('🧭','Secret shortcuts',st.shortcuts||0,''),
+    card('🧭','Secret speed lines',st.shortcuts||0,''),
     card('🎮','Runs started',st.runs||0,''),
     card('💰','Coins earned in total',st.coinsEarned||0,''),
     card('📦','Coins collected in levels',st.coinsCollected||0,''),
@@ -2610,7 +2613,7 @@ function showFinish(){
   const st=$('finStars');if(st)[...st.children].forEach((el,i)=>{el.classList.remove('on');void el.offsetWidth;el.classList.toggle('on',i<rw.stars)});
   const record=rw.prevBest>0&&time<rw.prevBest;
   const badge=$('finBadge');if(badge){const txt=record?'NEW BEST!':rw.first?'FIRST CLEAR!':rw.clean?'CLEAN RUN!':'';badge.hidden=!txt;if(txt)badge.textContent=txt}
-  const rEl=$('finReward');if(rEl){rEl.hidden=false;rEl.innerHTML='<b>+'+rw.total+' coins</b><span>'+rw.got+' collected · +'+rw.base+' finish · +'+rw.starBonus+' stars · +'+rw.fastBonus+' fast'+(rw.firstBonus?' · +'+rw.firstBonus+' first clear':'')+(rw.cleanBonus?' · +'+rw.cleanBonus+' clean run':'')+'</span>'}
+  const rEl=$('finReward');if(rEl){const dailyBonus=rw.dailyBonus||0;rEl.hidden=false;rEl.innerHTML='<b>+'+(rw.total+dailyBonus)+' coins</b><span>'+rw.got+' collected · +'+rw.base+' finish · +'+rw.starBonus+' stars · +'+rw.fastBonus+' fast'+(rw.firstBonus?' · +'+rw.firstBonus+' first clear':'')+(rw.cleanBonus?' · +'+rw.cleanBonus+' clean run':'')+(dailyBonus?' · +'+dailyBonus+' daily bonus':'')+'</span>'}
   const fn=$('finNext');if(fn){fn.hidden=!hasNext;fn.textContent='Next Level';fn.title=hasNext?LEVELS[nextI].name:''}
   const fr=$('finRetry');if(fr){fr.textContent='Play Again';fr.classList.toggle('btn-primary',!hasNext);fr.classList.toggle('btn-ghost',hasNext)}
   $('finish').hidden=false;burstConfetti();uiSound('finish');
@@ -2654,7 +2657,7 @@ function step(dt){
   if(done){i.throttle=i.steer=i.jump=0;s.vx=-Math.sin(actualYaw)*vF;s.vz=-Math.cos(actualYaw)*vF;finishBrake(s,dt);boostT=0;}
   else if(grounded&&boostPads.length){
     const lat=lateralAt(TRK,rawP.z,rawP.x);
-    for(const bp of boostPads)if(Math.abs(rawP.z-bp.z)<=(bp.d||6)/2&&Math.abs(lat-bp.off)<=(bp.w||4)/2){if(boostT<=.15)beep(420,1050,.22,'sawtooth',.12);boostT=Math.max(boostT,1.15);if(bp.secret&&!run.shortcut){run.shortcut=true;save.stats.shortcuts=(save.stats.shortcuts||0)+1;boostT=Math.max(boostT,2.0);say('Secret shortcut!');if(typeof uiSound==='function')uiSound('toast');if(typeof grantAchievements==='function')grantAchievements({type:'shortcut',now:Date.now()})}}
+    for(const bp of boostPads)if(Math.abs(rawP.z-bp.z)<=(bp.d||6)/2&&Math.abs(lat-bp.off)<=(bp.w||4)/2){if(boostT<=.15)beep(420,1050,.22,'sawtooth',.12);boostT=Math.max(boostT,1.15);if(bp.secret&&!run.shortcut){run.shortcut=true;save.stats.shortcuts=(save.stats.shortcuts||0)+1;boostT=Math.max(boostT,2.0);say('Secret speed line!');if(typeof uiSound==='function')uiSound('toast');if(typeof grantAchievements==='function')grantAchievements({type:'shortcut',now:Date.now()})}}
   }
   if(boostT>0)boostT=Math.max(0,boostT-dt);
   const ci=!done&&boostT>0?{...i,throttle:i.throttle<0?i.throttle:1,boost:1}:i; // boost keeps you fast, but you can still brake
@@ -2758,7 +2761,7 @@ function step(dt){
   progress(body.translation(),i,dt);
   if(typeof onRunStep==='function')onRunStep(dt);
   if(!done){const tp=body.translation();if(run.lastX!==null)run.distance+=Math.hypot(tp.x-run.lastX,tp.z-run.lastZ);run.lastX=tp.x;run.lastZ=tp.z;const kmhNow=Math.abs(s.v||s.speed)*3.6;if(kmhNow>run.maxSpeed)run.maxSpeed=kmhNow;if(kmhNow>(save.stats.topSpeed||0))save.stats.topSpeed=kmhNow}
-  if(got>was[0]) beep(900,1500,0.12);
+  if(got>was[0]){if(typeof uiSound==='function')uiSound('coin');else beep(900,1500,0.12)}
   if(spawn.z!==was[1]){beep(500,1000,0.3);if(run.recovering){run.recovering=false;grantAchievements({type:'checkpoint',recovering:true})}}
   if(done&&!was[2]) beep(600,1800,0.7);
 }
@@ -2800,9 +2803,11 @@ renderer.setAnimationLoop(now=>{
     if(eggPos&&!run.egg&&p.z<eggPos.z+1.8&&Math.hypot(p.x-eggPos.x,p.z-eggPos.z)<11){run.egg=true;say('Quack! Secret duck found!');uiSound('toast')}
   }
   for(let i=flocks.length-1;i>=0;i--){const f=flocks[i];f.life+=dt;f.g.position.x+=f.dir*f.speed*dt;f.g.children.forEach((b,j)=>{b.rotation.z=Math.sin(now/85+j*1.15)*.62;b.position.y=b.userData.by+Math.sin(now/230+b.userData.ph)*.32});if(f.life>7||Math.abs(f.g.position.x-p.x)>75){scene.remove(f.g);flocks.splice(i,1)}}
-  {const bfx=mode==='play'&&!done&&(boostT>0||boostHeld>0);if(bfx)boostFxOn=true;
+  {const bfx=mode==='play'&&!done&&(boostT>0||boostHeld>0);
+   if(bfx&&!boostFxOn){boostFxOn=true;boostWhoosh()}
+   if(!bfx)boostFxOn=false;
    if(bfx){setTrailSystemMode(boostTrail,'blue',['#3ee0ff','#ffb02e','#fff3a0']);const q=cart.quaternion;for(const sx of [-.32,.32]){_trA.set(sx,.24,.92).applyQuaternion(q).add(cart.position);_trB.set(0,0,1).applyQuaternion(q);emitTrail(boostTrail,_trA.x,_trA.y,_trA.z,_trB.x,_trB.z,10,dt,44)}}
-   updateTrailSystem(boostTrail,dt);if(!bfx&&boostFxOn&&boostTrail.pts.visible===false)boostFxOn=false;}
+   updateTrailSystem(boostTrail,dt);}
   for(let k=0;k<4;k++){const w=wheelState[k],v=wheelVisuals[k];v.pivot.position.set(WHEEL_DEFS[k].x,HARD_Y-w.len,WHEEL_DEFS[k].z);v.pivot.rotation.y=w.steer;v.spin.rotation.x=w.spin}
   squash*=Math.exp(-7*dt);
   tilt.rotation.z=-s.lean*0.18+Math.sin(now/55)*s.wobble*0.22; // controlled body lean in turns plus crash wobble
@@ -2838,7 +2843,7 @@ renderer.setAnimationLoop(now=>{
   renderer.render(scene,camera);
 });
 window.__cc={get s(){return s},get steer(){return steerCur},get p(){return body.translation()},get rot(){return body.rotation()},get vel(){return body.linvel()},get angvel(){return body.angvel()},get wheels(){return wheelState},get impact(){return lastImpact},get L(){return L},get got(){return got},get done(){return done},get time(){return time},get spawn(){return spawn},get boost(){return boostT},get track(){return TRK},get planks(){return planks},get movers(){return movers},get pads(){return boostPads},
-  get loose(){return loose},get barrels(){return barrels},get coins(){return coins},get world(){return world},get props(){return props},get stats(){return renderer.info.render},roadY,roadAt:z=>trackPose(z),trackAt:z=>trackAt(TRK,z),trackRef:z=>trackRef(TRK,z),lateralAt:(x,z)=>lateralAt(TRK,z,x),secAt:z=>trackAt(TRK,z),
+  get loose(){return loose},get barrels(){return barrels},get coins(){return coins},get world(){return world},get props(){return props},get stats(){return renderer.info.render},get baseline(){let meshes=0,shadows=0;scene.traverse(o=>{if(o.isMesh){meshes++;if(o.castShadow)shadows++}});return {calls:renderer.info.render.calls,tris:renderer.info.render.triangles,meshes,shadows,bodies:world?world.bodies.len():0,colliders:world?world.colliders.len():0}},roadY,roadAt:z=>trackPose(z),trackAt:z=>trackAt(TRK,z),trackRef:z=>trackRef(TRK,z),lateralAt:(x,z)=>lateralAt(TRK,z,x),secAt:z=>trackAt(TRK,z),
   teleport(z,off=0){const p=trackAt(TRK,z)||trackRef(TRK,z),yaw=Math.atan2(-p.tx,-p.tz),q=new THREE.Quaternion().setFromAxisAngle(_Y,yaw);body.setTranslation({x:p.x+p.rx*off,y:p.y+RIDE+.35,z:p.z+p.rz*off},true);body.setRotation({x:q.x,y:q.y,z:q.z,w:q.w},true);body.setLinvel({x:0,y:0,z:0},true);body.setAngvel({x:0,y:0,z:0},true);for(const w of wheelState){w.hit=false;w.len=SUSP.rest;w.comp=0;w.vn=0;w.force=0} s.yaw=yaw;camYaw=yaw;boostT=0;camera.position.set(p.x+Math.sin(yaw)*6,p.y+3.5,p.z+Math.cos(yaw)*6)},
   get rider(){return riderSlots.game},get flocks(){return flocks},get egg(){return eggPos},spawnFlock(){spawnFlock(body.translation())},honkTest(){honk()},
   get showInfo(){return {mode,cart:showCart.children.length,stage:showStage.children.length,root:showRoot.children.length,slot:showRiderSlot&&{built:showRiderSlot.built,anim:showRiderSlot.anim,cos:showRiderSlot.cos.length},off:showOff,cam:showCam.position.toArray(),sceneKids:showScene.children.length,canvas:[renderer.domElement.width,renderer.domElement.height]}},

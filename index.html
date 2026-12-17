@@ -1622,7 +1622,7 @@ function buildLevel(idx){
   {const sz=L.start.z-1.5,c=trackAt(TRK,sz);if(c){const q=trackQuat(sz),w=c.w-1.2,n=12,cw=w/n;for(let k=0;k<n;k++){const off=-w/2+(k+.5)*cw,pos=trackSide(sz,off,.05);const me=new THREE.Mesh(new THREE.BoxGeometry(cw*.94,.03,.85),mat(k%2?'#f7efe0':'#232a3d'));me.position.set(pos.x,pos.y,pos.z);me.quaternion.copy(q);me.receiveShadow=true;levelRoot.add(me)}for(const sd of [-1,1]){const off=sd*(c.w/2-.9),pos=trackSide(sz,off,0),g=prop('flag',pos.x,pos.y,pos.z);g.quaternion.copy(q)}}}
   for(const s of L.signs||[]){const c=trackAt(TRK,s.z);if(!c)continue;const lim=Math.max(.2,c.w/2-1.15),off=Math.max(-lim,Math.min(lim,s.off)),pos=trackSide(s.z,off,0),g=prop('sign',pos.x,pos.y,pos.z);g.quaternion.copy(trackQuat(s.z));if(s.dir<0)g.scale.x=-1;}
   for(const bp of L.boostPads||[]){const c=trackAt(TRK,bp.z);if(!c)continue;const pos=trackSide(bp.z,bp.off||0,.045),g=prop('boostpad',pos.x,pos.y,pos.z);g.quaternion.copy(trackQuat(bp.z));g.scale.set((bp.w||4)/4,1,(bp.d||6)/6);boostPads.push({z:bp.z,off:bp.off||0,w:bp.w||4,d:bp.d||6,g})}
-  // secret shortcut speed line: a subtle row of three pads hugging the inside edge of one bend per world
+  // secret speed line: a subtle row of three pads hugging the inside edge of one bend per world
   {const cfg=SECRET_LINES[L.id]||[-64,1];let z0=cfg[0];const side=cfg[1];
    for(let tries=0;tries<14;tries++,z0-=3){const zs=[z0,z0-4.4,z0-8.8];let ok=true;
      for(const z of zs){const c=trackAt(TRK,z);if(!c||c.style==='wood'||c.w<9.4||z<=L.finishZ+42){ok=false;break}if((L.tunnels||[]).some(tn=>z<tn.z0+3&&z>tn.z1-3)){ok=false;break}if((L.boostPads||[]).some(bp=>Math.abs(bp.z-z)<5)){ok=false;break}}
@@ -2621,7 +2621,7 @@ const ACHIEVEMENTS=[
   {id:'speed_demon',name:'Speed Demon',desc:'Reach 70 km/h.',icon:'⚡'},
   {id:'coin_collector',name:'Coin Collector',desc:'Earn 100 coins in total.',icon:'🪙'},
   {id:'perfect_run',name:'Perfect Run',desc:'Finish a level without crashing.',icon:'✨'},
-  {id:'explorer',name:'Explorer',desc:'Discover a secret shortcut.',icon:'🧭'},
+  {id:'explorer',name:'Explorer',desc:'Discover a secret speed line.',icon:'🧭'},
   {id:'comeback',name:'Comeback',desc:'Recover from a big crash and reach a checkpoint.',icon:'💪'},
   {id:'pro_driver',name:'Professional Driver',desc:'Complete a difficult level (difficulty 3 or more).',icon:'🏆'},
   {id:'all_worlds',name:'World Tour',desc:'Finish all four worlds.',icon:'🌍'},

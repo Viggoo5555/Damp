@@ -221,8 +221,8 @@ console.log('Stage 2 checks passed');
   const html=fs.readFileSync('index.html','utf8');
   for(const token of ['function honk()','MUSIC_TRACKS','function spawnFlock','#wipe.go','function cartPersonalitySfx','function setRiderAnim','ensureBirdProto','eggPos','SECRET_LINES','Secret speed line!','DEFAULT_KEYS={left:\'KeyA\',right:\'KeyD\',up:\'KeyW\',down:\'KeyS\',jump:\'Space\',boost:\'ShiftLeft\',restart:\'KeyR\',pause:\'KeyP\',horn:\'KeyH\'']) assert(html.includes(token),'Stage 8 code has '+token);
   assert(html.includes("['horn','Cart horn']"),'horn key is listed in the controls');
-  for(const id of ['sky','desert','frost','magma']) assert(new RegExp(id+':\\[-\\d+,\\s*-?1\\]').test(html),'secret shortcut line is set for '+id);
-  assert(/stats\.shortcuts=\(save\.stats\.shortcuts\|\|0\)\+1/.test(html),'finding a shortcut counts toward Explorer');
+  for(const id of ['sky','desert','frost','magma']) assert(new RegExp(id+':\\[-\\d+,\\s*-?1\\]').test(html),'secret speed line is set for '+id);
+  assert(/stats\.shortcuts=\(save\.stats\.shortcuts\|\|0\)\+1/.test(html),'finding a secret speed line counts toward Explorer');
   console.log('Stage 8 character rig, funny events and audio checks passed'); }
 
 // --- Stage 9: victory screen, star targets and final polish
@@ -276,3 +276,17 @@ console.log('Stage 2 checks passed');
   const readme=fs.readFileSync('README.txt','utf8');
   for(const t of ['F3','InstancedMesh','9 sections','Low, Medium, High and Ultra','disposed','no physics bodies','vertex clustering','never distance culled','extra particles','moving obstacles'])assert(readme.toLowerCase().includes(t.toLowerCase()),'README documents performance feature: '+t);
   console.log('Performance optimization checks passed'); }
+
+// --- Final polish: truthful finish reward, pickup and boost sounds, finish keys, speed line wording
+{ const html=fs.readFileSync('index.html','utf8'),readme=fs.readFileSync('README.txt','utf8');
+  assert(html.includes('Discover a secret speed line.'),'Explorer achievement uses secret speed line wording');
+  assert(!/Discover a secret shortcut/.test(html),'no UI achievement text says secret shortcut');
+  assert(html.includes("card('🧭','Secret speed lines'")&&html.includes("say('Secret speed line!')"),'stats and pickup toast use secret speed line wording');
+  assert(/got>was\[0\]\)\{if\(typeof uiSound==='function'\)uiSound\('coin'\)/.test(html),'coin pickup plays the coin chime');
+  assert(html.includes('function boostWhoosh()')&&html.includes('if(bfx&&!boostFxOn){boostFxOn=true;boostWhoosh()}'),'boost start plays the whoosh');
+  assert(html.includes("if(finOpen&&(e.code==='Escape'||e.code===K.pause)){e.preventDefault();return}"),'Escape and pause are blocked behind the finish screen');
+  assert(html.includes("if(!finOpen&&e.code===K.horn&&!e.repeat){honk();e.preventDefault();return}"),'horn is blocked behind the finish screen');
+  assert(html.includes('if(edge(9)&&!finOpen)')&&html.includes("if(mode==='play'&&!finOpen&&edge(3))honk()"),'gamepad pause and horn are blocked behind the finish screen');
+  assert(/const dailyBonus=rw\.dailyBonus\|\|0;[^\n]*rw\.total\+dailyBonus/.test(html)&&html.includes("dailyBonus?' · +'+dailyBonus+' daily bonus'"),'finish reward total includes the daily bonus and lists it');
+  assert(readme.includes('secret speed line')&&!/shortcut/i.test(readme),'README uses secret speed line wording only');
+  console.log('Final polish checks passed'); }

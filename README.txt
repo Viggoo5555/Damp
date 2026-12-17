@@ -34,7 +34,7 @@ Controls: WASD or arrows drive, Space jumps, Shift boosts, H honks the horn, R r
 Interface:
 - Main menu with animated 3D cart showcase, logo, Play, Garage, Levels, Settings, Challenges, Awards, Stats and coin balance.
 - Gameplay HUD: speedometer, coin counter, progress bar with checkpoints, timer, best time, boost meter, speed effect, toasts and pause.
-- Finish screen: stars, time, best time, coins, world progress, rewards (including any daily bonus), confetti and Play Again / Next Level / Main Menu buttons.
+- Finish screen: stars, time, best time, coins, world progress, rewards (any daily bonus is added into the shown total and listed on its own line so the total matches the coins paid), confetti and Play Again / Next Level / Main Menu buttons. Escape, pause and the horn are ignored while this screen is open.
 - Level select cards show preview images (img/sky.jpg, img/desert.jpg, img/frost.jpg, img/magma.jpg), difficulty, best time, earned stars, star times, coin count, cleared badge and lock state.
 - Settings: music and SFX volume, graphics presets Low, Medium, High and Ultra, camera sensitivity, steering sensitivity, camera shake, camera distance and key bindings.
 

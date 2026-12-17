@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><title>Cart Chaos</title>
-<meta name="claude:search" content="Cart Chaos is a 3D arcade driving game where you steer, boost and jump a shopping cart on floating obstacle courses. This Stage 11 version has a stable four-wheel suspension cart and three redesigned levels (Sky Run, Frosty Peaks and Magma Rush) with nine sections each: start, downhill, slalom, big jump, narrow bridge, moving obstacles, speed run, final challenge and finish. Low-poly Blender props, tunnels, boost pads, collapsing bridges, coin trails, checkpoints, a timer, menus, a garage with upgrades and sound are included.">
+<meta name="claude:search" content="Cart Chaos is a 3D arcade driving game where you steer, boost and jump a shopping cart on floating obstacle courses. It has speed-dependent progressive steering, a stable four-wheel suspension cart, and three levels (Sky Run, Frosty Peaks and Magma Rush) with nine sections each: start, downhill, slalom, big jump, narrow bridge, moving obstacles, speed run, final challenge and finish. It also has an animated 3D main menu, a gameplay HUD with speedometer, progress bar, boost meter and finish screen, an interactive 3D garage with cart styles and Speed/Handling/Stability upgrades, visual level cards, and settings for audio, graphics quality, sensitivity and key bindings.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
 :root{color-scheme:dark;--navy:#0b1734;--ink:#f5f9ff;--muted:#a7b9dd;--orange:#ff8a1f;--yellow:#ffc928;--cyan:#3ee0ff;--green:#45e08a;--red:#ff5252;--line:rgba(255,255,255,.12);--disp:'Lilita One',system-ui,sans-serif;--body:'Nunito',system-ui,sans-serif}
@@ -1188,9 +1188,9 @@ const keys={};
 addEventListener('keydown',e=>{
   if(captureKey){e.preventDefault();e.stopPropagation();if(e.code==='Escape'){captureKey=null;renderKeys();return}setKey(captureKey,e.code);captureKey=null;renderKeys();uiSound('click');return}
   const K=opts.keys;
-  if(e.code==='Escape'||e.code===K.pause){if(mode==='play')show('paused');else if(mode==='paused')show('play');return}
+  if(e.code==='Escape'||(e.code===K.pause&&(mode==='play'||mode==='paused'))){if(mode==='play')show('paused');else if(mode==='paused')show('play');return}
   if(mode!=='play'){
-    if(e.code==='ArrowDown'||e.code==='ArrowUp'){const b=[...document.querySelectorAll('section:not([hidden]) button:not(:disabled)')];b[(b.indexOf(document.activeElement)+(e.code==='ArrowDown'?1:b.length-1))%b.length]?.focus();e.preventDefault()}
+    if((e.code==='ArrowDown'||e.code==='ArrowUp')&&!(e.target&&e.target.tagName==='INPUT')){const b=[...document.querySelectorAll('section:not([hidden]) button:not(:disabled)')];b[(b.indexOf(document.activeElement)+(e.code==='ArrowDown'?1:b.length-1))%b.length]?.focus();e.preventDefault()}
     return;
   }
   keys[e.code]=true;if(e.code===K.jump||e.code.startsWith('Arrow'))e.preventDefault();if(e.code===K.restart)restart()});
@@ -1337,6 +1337,7 @@ function show(next){
   else $('finish').hidden=true;
   if(next==='paused')$('pauseSub').textContent=L.name;
   if(next!=='garage')$('garageNote').hidden=true;else showIdle=0;
+  if(next!=='settings')captureKey=null;
   document.body.dataset.mode=next;
   if(next==='menu'||next==='levels'||next==='garage'||next==='settings')render();
   document.activeElement?.blur?.();
@@ -1853,6 +1854,6 @@ window.__cc={get s(){return s},get steer(){return steerCur},get p(){return body.
   get loose(){return loose},get barrels(){return barrels},get coins(){return coins},get world(){return world},get props(){return props},get stats(){return renderer.info.render},roadY,roadAt:z=>trackPose(z),trackAt:z=>trackAt(TRK,z),trackRef:z=>trackRef(TRK,z),lateralAt:(x,z)=>lateralAt(TRK,z,x),secAt:z=>trackAt(TRK,z),
   teleport(z,off=0){const p=trackAt(TRK,z)||trackRef(TRK,z),yaw=Math.atan2(-p.tx,-p.tz),q=new THREE.Quaternion().setFromAxisAngle(_Y,yaw);body.setTranslation({x:p.x+p.rx*off,y:p.y+RIDE+.35,z:p.z+p.rz*off},true);body.setRotation({x:q.x,y:q.y,z:q.z,w:q.w},true);body.setLinvel({x:0,y:0,z:0},true);body.setAngvel({x:0,y:0,z:0},true);for(const w of wheelState){w.hit=false;w.len=SUSP.rest;w.comp=0;w.vn=0;w.force=0} s.yaw=yaw;camYaw=yaw;boostT=0;camera.position.set(p.x+Math.sin(yaw)*6,p.y+3.5,p.z+Math.cos(yaw)*6)},
   force(i){forced=i},push(lin,ang){body.applyImpulse(lin,true);body.applyTorqueImpulse(ang,true)},step(n=1){for(let k=0;k<n;k++)step(1/60)},start(i){startLevel(i)},ready:true}; // test hook
-$('help').textContent='WASD or arrows to drive, Space to jump, Shift to boost, R to restart. Esc to pause. Gamepad: RT go, LT brake, stick steer, A jump, X boost, Start pause, Back restart.'+(window.CC_MODELS?' Blender models on.':' Blender models off: models.js not found.');
+$('help').textContent='WASD or arrows to drive, Space to jump, Shift to boost, R to restart. Esc or P to pause. Gamepad: RT go, LT brake, stick steer, A jump, X boost, Start pause, Back restart.'+(window.CC_MODELS?' Blender models on.':' Blender models off: models.js not found.');
 }catch(e){$('help').textContent='Could not start the game: '+e.message}
 </script></body></html>

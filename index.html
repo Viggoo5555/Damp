@@ -1963,7 +1963,7 @@ let s,squash=0,wasGrounded=true,fall=0,camYaw=0,coyote=0,jumpLatch=false,crashCd
 function reset(){
   for(const arr of [loose,barrels,movers,planks])for(const o of arr)setStreamBody(o,true);
   lastStreamSec=-1;lastStreamLo=-1;lastStreamHi=-1; // re-apply section body state at the respawn position
-  s={speed:0,yaw:0,lean:0,wobble:0,steer:0,hold:0,vx:0,vz:0,v:0,power:1+0.08*save.speed,turn:1+0.1*save.grip,stab:1+0.14*(save.stab||0)};camYaw=0;coyote=0;jumpLatch=false;surface=ROAD;crashCd=0;upsideT=0;squash=0;wasGrounded=true;steerCur=0;steerSt.steer=0;steerSt.hold=0;steerSt.dir=0;boostT=0;simT=0;boostHeld=0;
+  s={speed:0,yaw:0,lean:0,wobble:0,steer:0,hold:0,vx:0,vz:0,v:0,power:1+0.08*save.speed,turn:1+0.1*save.grip,stab:1+0.14*(save.stab||0)};camYaw=0;coyote=0;jumpLatch=false;surface=ROAD;crashCd=0;upsideT=0;squash=0;wasGrounded=true;steerCur=0;steerSt.steer=0;steerSt.hold=0;steerSt.dir=0;boostT=0;simT=0;
   const base=trackPose(spawn.z),rx=spawn.x??base.x,rz=spawn.z,ry=(spawn.y??base.y)+RIDE+0.05;
   body.setTranslation({x:rx,y:ry,z:rz},true);body.setRotation({x:0,y:0,z:0,w:1},true);body.setLinvel({x:0,y:0,z:0},true);body.setAngvel({x:0,y:0,z:0},true);
   if(typeof run!=='undefined'){run.lastX=null;run.lastZ=null}
@@ -2015,7 +2015,7 @@ const persist=()=>{try{localStorage.setItem('cc-save',JSON.stringify(save))}catc
 //RUN
 let spawn,time,running,done,got,best=0,timer,lastReward=null;
 let run={crashes:0,major:false,recovering:false,maxSpeed:0,shortcut:false,distance:0,resets:0,counted:false,lastX:null,lastZ:null,egg:false};
-let finishShown=false,hudGot=-1,hudTimeTxt='',hudBestTxt='',hudPct=0,hudSpd=0,hudBoost=0,boostHeld=0;
+let finishShown=false,hudGot=-1,hudTimeTxt='',hudBestTxt='',hudPct=0,hudSpd=0,hudBoost=0;
 const bestOf=id=>(save.times[id]||[])[0]||0;
 const clock=t=>String(Math.floor(t/60)).padStart(2,'0')+':'+(t%60).toFixed(1).padStart(4,'0');
 function startBanner(){const tt=STAR_TIMES[L.id];if(!tt)return;say(L.name+'  ·  3★ under '+clock(tt[0])+'  ·  2★ under '+clock(tt[1]),'info')}
@@ -2045,7 +2045,7 @@ function restart(){
   nextBirdT=11+Math.random()*15;
   for(const c of coins) c.g.visible=true;
   clearTimeout(timer);$('msg').hidden=true;$('finish').hidden=true;
-  finishShown=false;hudGot=-1;hudTimeTxt='';hudBestTxt='';hudPct=0;hudSpd=0;hudBoost=0;boostHeld=0;
+  finishShown=false;hudGot=-1;hudTimeTxt='';hudBestTxt='';hudPct=0;hudSpd=0;hudBoost=0;
   reset();const bp=body.translation();resetWeather({x:spawn.x??bp.x,y:spawn.y??bp.y,z:spawn.z});resetAsh({x:spawn.x??bp.x,y:spawn.y??bp.y,z:spawn.z});
   buildProgressMarks();
 }
@@ -2935,9 +2935,9 @@ function updateHud(dt,now,spd){
   const arc=$('spdArc'),needle=$('spdNeedle');
   if(arc)arc.style.strokeDashoffset=String(100-ratio*100);
   if(needle)needle.style.transform='rotate('+(-120+ratio*240).toFixed(1)+'deg)';
-  const boosting=boostT>0||boostHeld>0;
+  const boosting=boostT>0;
   const speedo=$('speedo');if(speedo){speedo.classList.toggle('boost',boosting);speedo.classList.toggle('fast',!boosting&&hudSpd>52)}
-  const target=Math.max(boostT/1.15,boostHeld?1:0);hudBoost+=(target-hudBoost)*Math.min(1,dt*(target>hudBoost?16:6));
+  const target=boostT/1.15;hudBoost+=(target-hudBoost)*Math.min(1,dt*(target>hudBoost?16:6));
   $('boostFill').style.width=(Math.max(0,Math.min(1,hudBoost))*100).toFixed(1)+'%';
   const bw=$('boostWrap');if(bw){bw.classList.toggle('active',boosting);$('boostTxt').textContent=boosting?'BOOSTING!':'PADS'}
   $('progressFill').style.width=hudPct.toFixed(1)+'%';
@@ -3028,7 +3028,6 @@ function step(dt){
   }
   if(boostT>0)boostT=Math.max(0,boostT-dt);
   const ci=!done&&boostT>0?{...i,throttle:i.throttle<0?i.throttle:1,boost:1}:i; // boost keeps you fast, but you can still brake
-  boostHeld=!done&&ci.boost?1:0;
   const js=jumpState(grounded,coyote,!!i.jump,jumpLatch,dt);coyote=js.coyote;jumpLatch=js.latch;const jumpNow=js.jumpNow;
   if(grounded) surface=surfaceAt(rawP);
   const sl=grounded?Math.max(0,slopeAt(rawP.z)):0;
@@ -3169,7 +3168,7 @@ renderer.setAnimationLoop(now=>{
     if(eggPos&&!run.egg&&p.z<eggPos.z+1.8&&Math.hypot(p.x-eggPos.x,p.z-eggPos.z)<11){run.egg=true;say('Quack! Secret duck found!');uiSound('toast')}
   }
   for(let i=flocks.length-1;i>=0;i--){const f=flocks[i];f.life+=dt;f.g.position.x+=f.dir*f.speed*dt;f.g.children.forEach((b,j)=>{b.rotation.z=Math.sin(now/85+j*1.15)*.62;b.position.y=b.userData.by+Math.sin(now/230+b.userData.ph)*.32});if(f.life>7||Math.abs(f.g.position.x-p.x)>75){scene.remove(f.g);flocks.splice(i,1)}}
-  {const bfx=mode==='play'&&!done&&(boostT>0||boostHeld>0);
+  {const bfx=mode==='play'&&!done&&boostT>0;
    if(bfx&&!boostFxOn){boostFxOn=true;boostWhoosh()}
    if(!bfx)boostFxOn=false;
    if(bfx){setTrailSystemMode(boostTrail,'blue',['#3ee0ff','#ffb02e','#fff3a0']);const q=cart.quaternion;for(const sx of [-.32,.32]){_trA.set(sx,.24,.92).applyQuaternion(q).add(cart.position);_trB.set(0,0,1).applyQuaternion(q);emitTrail(boostTrail,_trA.x,_trA.y,_trA.z,_trB.x,_trB.z,10,dt,44*qProfile().particles)}}

@@ -299,6 +299,7 @@ console.log('Stage 2 checks passed');
   assert(!/down\(K\.boost|boost:down\(|k\.boost|g\.boost|boost:press\(/.test(html),'keyboard and gamepad input have no boost control');
   assert(html.includes("delete opts.keys.boost"),'old saved boost bindings are dropped');
   assert(html.includes("else if(grounded&&boostPads.length)")&&html.includes("boostT=Math.max(boostT,1.15)")&&html.includes("boostPads.push({z:bp.z"),'boost pads still trigger boost');
+  assert(!/boostHeld/.test(html),'boostT is the only boost-active state');
   assert(!/Shift to boost|Shift boosts|X boost/.test(html)&&!/Shift boosts|X boost/.test(readme),'help text and README list no manual boost keys');
   assert(readme.includes('Boost pads give a burst of speed'),'README says boost pads give speed');
   console.log('Boost pad-only checks passed'); }

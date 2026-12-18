@@ -230,7 +230,7 @@
   },
   {
     "title": "Cart Chaos",
-    "description": "A 3D arcade driving game with a stable four-wheel suspension cart: steer, boost and jump across three redesigned floating courses, each with nine sections, big jumps, narrow bridges, tunnels, boost pads and a final challenge.",
+    "description": "A 3D arcade driving game with a stable four-wheel suspension cart: race four worlds and 36 sections full of big jumps, narrow bridges, tunnels, boost pads and moving obstacles. Build your own tracks in the level editor, race your ghost, watch cinematic crash replays and post times to the online leaderboard.",
     "file": "games/cart-chaos/index.html",
     "category": "Racing",
     "image": "img/cart-chaos.png"
